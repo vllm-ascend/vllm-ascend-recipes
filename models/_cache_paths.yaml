@@ -90,3 +90,6 @@ aliases:
 
   - model_id: mistralai/Mixtral-8x7B-Instruct-v0.1
     cache_dir: mistralai/Mixtral-8x7B-Instruct-v0.1
+
+  - model_id: Eco-Tech/Qwen3.8-Flash-Next-w8a8-mtp
+    cache_dir: Eco-Tech/Qwen3.8-Flash-Next-w8a8-mtp
