@@ -73,8 +73,4 @@ aliases:
   - model_id: Qwen/Qwen3-VL-32B-Instruct
     cache_dir: Qwen/Qwen3-VL-32B-Instruct
 
-  - model_id: vllm-ascend/Qwen3-VL-8B-Instruct-W8A8
-    cache_dir: vllm-ascend/Qwen3-VL-8B-Instruct-W8A8
 
-  - model_id: Eco-Tech/Qwen3-VL-32B-Instruct-w8a8-QuaRot
-    cache_dir: Eco-Tech/Qwen3-VL-32B-Instruct-w8a8-QuaRot

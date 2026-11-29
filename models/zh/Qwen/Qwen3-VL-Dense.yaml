@@ -2,20 +2,19 @@ meta:
   title: "Qwen3-VL-Dense"
   slug: "qwen3-vl-dense"
   provider: "Qwen"
-  description: "Qwen3-VL 稠密视觉语言模型（8B / 32B），用于图文理解。自 vLLM-Ascend 官方 tutorial 迁移，覆盖 Atlas 800 A2/A3、Atlas 300I DUO 与 Ascend 950DT W8A8 单机部署。"
+  description: "Qwen3-VL 稠密视觉语言模型（8B / 32B），用于图文理解。自 vLLM-Ascend 官方 tutorial 迁移，覆盖 Atlas 800 A2/A3 与 Atlas 300I DUO 单机部署。"
   date_added: "2026-10-19"
-  date_updated: "2026-10-19"
+  date_updated: "2026-11-29"
   difficulty: intermediate
   tasks:
     - multimodal
-  performance_headline: "在 A2/A3、300I DUO 与 950DT W8A8 上的单机稠密 VL 服务"
+  performance_headline: "在 A2/A3 与 300I DUO 上的单机稠密 VL 服务"
   related_recipes:
     - "qwen3-vl-30b-a3b-instruct"
   hardware:
     atlas_800_a3: verified
     atlas_800_a2: experimental
     atlas_300i_duo: verified
-    ascend_950dt: verified
 
 model:
   model_id: "Qwen/Qwen3-VL-8B-Instruct"
@@ -40,13 +39,12 @@ model:
     atlas_800_a2: "quay.io/ascend/vllm-ascend:v0.23.0"
     atlas_800_a3: "quay.io/ascend/vllm-ascend:v0.23.0-a3"
     atlas_300i_duo: "quay.io/ascend/vllm-ascend:v0.23.0-310p"
-    ascend_950dt: "quay.io/ascend/vllm-ascend:v0.23.0-a5"
   nightly_required: false
   install:
     pip: false
     docker:
       command: "docker run --rm --net=host --shm-size=1g -v /root/.cache:/root/.cache --device /dev/davinci0 --device /dev/davinci_manager --device /dev/devmm_svm --device /dev/hisi_hdc -it quay.io/ascend/vllm-ascend:v0.23.0-a3 bash"
-      note: "按硬件选择镜像标签（A2 / A3 / 310p / a5）。完整设备挂载见 env_setup.container。"
+      note: "按硬件选择镜像标签（A2 / A3 / 310p）。完整设备挂载见 env_setup.container。"
 
 features:
   prefix_caching:
@@ -62,7 +60,7 @@ features:
       - "{\"cudagraph_mode\": \"FULL_DECODE_ONLY\", \"cudagraph_capture_sizes\": [1,2,4,8,16,32]}"
   async_scheduling:
     label: "异步调度"
-    description: "教程在 A2/A3/950DT 基线中的吞吐选项。"
+    description: "教程在 A2/A3 基线中的吞吐选项。"
     args: ["--async-scheduling"]
 
 opt_in_features: [prefix_caching]
@@ -72,27 +70,16 @@ variants:
     precision: bf16
     vram_minimum_gb: 20
     description: "BF16 Qwen3-VL-8B-Instruct（A2/A3/300I DUO 单卡）"
-  vl_8b_w8a8:
-    model_id: "vllm-ascend/Qwen3-VL-8B-Instruct-W8A8"
-    precision: W8A8
-    vram_minimum_gb: 16
-    description: "W8A8 Qwen3-VL-8B（950DT 单卡）。教程 Eco-Tech mxfp8 链接 404，改用该 ascend W8A8 权重。"
   vl_32b:
     model_id: "Qwen/Qwen3-VL-32B-Instruct"
     precision: bf16
     vram_minimum_gb: 64
     description: "BF16 Qwen3-VL-32B-Instruct（A2/A3 双卡）"
-  vl_32b_w8a8:
-    model_id: "Eco-Tech/Qwen3-VL-32B-Instruct-w8a8-QuaRot"
-    precision: W8A8
-    vram_minimum_gb: 48
-    description: "W8A8 Qwen3-VL-32B（950DT 单卡）。教程 Eco-Tech mxfp8 链接 404，改用公开 QuaRot W8A8 权重。"
 
 compatible_strategies:
   - single_node_A3
   - single_node_A2
   - single_node_310p
-  - single_node_A5
 
 hardware_overrides: {}
 strategy_overrides: {}
@@ -122,7 +109,7 @@ config_params:
     description: "HTTP 监听端口。"
 
 overview: |-
-  Qwen3-VL Dense 是 Qwen3-VL 稠密视觉语言系列（8B / 32B Instruct）。本 recipe 将官方 vLLM-Ascend tutorial 迁移为中英文配置：A2/A3 与 Atlas 300I DUO 上的 BF16 单卡 8B、A2/A3 上的 BF16 双卡 32B，以及 950DT 上的 W8A8 单卡 8B/32B。Atlas 推理产品需要 vLLM-Ascend 0.18.0+；950DT 需要 v0.23.0rc1+。
+  Qwen3-VL Dense 是 Qwen3-VL 稠密视觉语言系列（8B / 32B Instruct）。本 recipe 将官方 vLLM-Ascend tutorial 迁移为中英文配置：A2/A3 与 Atlas 300I DUO 上的 BF16 单卡 8B，以及 A2/A3 上的 BF16 双卡 32B。Atlas 推理产品需要 vLLM-Ascend 0.18.0+。
 
 weight_download:
   - weight_version: BF16 (8B)
@@ -147,25 +134,7 @@ weight_download:
       - source: GitCode
         url: ""
         command: ""
-  - weight_version: W8A8 (8B)
-    sources:
-      - source: ModelScope
-        url: https://www.modelscope.cn/models/vllm-ascend/Qwen3-VL-8B-Instruct-W8A8
-        command: |-
-          ```bash
-          pip install modelscope
-          # Tutorial Eco-Tech/Qwen3-VL-8B-Instruct-w8a8-mxfp8 returns 404.
-          modelscope download --model vllm-ascend/Qwen3-VL-8B-Instruct-W8A8
-          ```
-      - source: HuggingFace
-        url: ""
-        command: ""
-      - source: Modelers
-        url: ""
-        command: ""
-      - source: GitCode
-        url: ""
-        command: ""
+
   - weight_version: BF16 (32B)
     sources:
       - source: ModelScope
@@ -188,25 +157,6 @@ weight_download:
       - source: GitCode
         url: ""
         command: ""
-  - weight_version: W8A8 (32B)
-    sources:
-      - source: ModelScope
-        url: https://www.modelscope.cn/models/Eco-Tech/Qwen3-VL-32B-Instruct-w8a8-QuaRot
-        command: |-
-          ```bash
-          pip install modelscope
-          # Tutorial Eco-Tech/Qwen3-VL-32B-Instruct-w8a8-mxfp8 returns 404.
-          modelscope download --model Eco-Tech/Qwen3-VL-32B-Instruct-w8a8-QuaRot
-          ```
-      - source: HuggingFace
-        url: ""
-        command: ""
-      - source: Modelers
-        url: ""
-        command: ""
-      - source: GitCode
-        url: ""
-        command: ""
 
 prerequisites:
   - title: 模型权重
@@ -214,11 +164,7 @@ prerequisites:
       | Weight Version | Hardware | Download |
       |----------------|----------|----------|
       | `Qwen3-VL-8B-Instruct` | 1 card A2 / A3 / 300I DUO | [ModelScope](https://www.modelscope.cn/models/Qwen/Qwen3-VL-8B-Instruct) |
-      | `Qwen3-VL-8B-Instruct-W8A8` | 1 card 950DT | [ModelScope](https://www.modelscope.cn/models/vllm-ascend/Qwen3-VL-8B-Instruct-W8A8) |
       | `Qwen3-VL-32B-Instruct` | 2 cards A2 / A3 | [ModelScope](https://www.modelscope.cn/models/Qwen/Qwen3-VL-32B-Instruct) |
-      | `Qwen3-VL-32B-Instruct-w8a8-QuaRot` | 1 card 950DT | [ModelScope](https://www.modelscope.cn/models/Eco-Tech/Qwen3-VL-32B-Instruct-w8a8-QuaRot) |
-
-      教程中的 `Eco-Tech/...-w8a8-mxfp8` 在 ModelScope 上当前 404。请改用上表 W8A8 替代权重。
 
 env_setup:
   container:
@@ -262,18 +208,6 @@ env_setup:
           -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \
           -v /root/.cache:/root/.cache \
           -it $IMAGE bash
-        ```
-    A5:
-      content: |-
-        ```bash
-        export IMAGE=quay.io/ascend/vllm-ascend:v0.23.0-a5
-        docker run --rm --name vllm-ascend --net=host --shm-size=1g --privileged=true \
-          --device /dev/davinci0 --device /dev/davinci_manager --device /dev/hisi_hdc \
-          --device /dev/ummu --device /dev/uburma \
-          -v /usr/local/Ascend/driver:/usr/local/Ascend/driver \
-          -v /etc/ascend_install.info:/etc/ascend_install.info \
-          -v /root/.cache:/root/.cache \
-          -itd $IMAGE bash
         ```
   pip:
     content: |-
@@ -420,70 +354,6 @@ scenarios:
       - title: 服务验证
         content: |-
           使用验证章节中的图像对话请求。
-  - npu: Ascend 950DT
-    precision: W8A8
-    deployment: Single-Node
-    case: 8B W8A8 单卡
-    tags: [a5-8b-w8a8]
-    strategy: single_node_A5
-    steps:
-      - title: 启动服务
-        content: |-
-          ```bash
-          export HCCL_OP_EXPANSION_MODE="AIV"
-          export ASCEND_RT_VISIBLE_DEVICES=0
-          export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
-
-          vllm serve your_model_path \
-            --host 0.0.0.0 \
-            --port {{port}} \
-            --quantization ascend \
-            --served-model-name qwen3vl \
-            --no-enable-prefix-caching \
-            --tensor-parallel-size 1 \
-            --trust-remote-code \
-            --max-num-seqs 4 \
-            --max-model-len 4096 \
-            --max-num-batched-tokens 2048 \
-            --gpu-memory-utilization 0.8 \
-            --enforce-eager \
-            --mm-processor-cache-gb 0
-          ```
-      - title: 服务验证
-        content: |-
-          使用验证章节中的图像对话请求。
-  - npu: Ascend 950DT
-    precision: W8A8
-    deployment: Single-Node
-    case: 32B W8A8 单卡
-    tags: [a5-32b-w8a8]
-    strategy: single_node_A5
-    steps:
-      - title: 启动服务
-        content: |-
-          ```bash
-          export HCCL_OP_EXPANSION_MODE="AIV"
-          export ASCEND_RT_VISIBLE_DEVICES=0
-          export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
-
-          vllm serve your_model_path \
-            --host 0.0.0.0 \
-            --port {{port}} \
-            --quantization ascend \
-            --served-model-name qwen3vl \
-            --no-enable-prefix-caching \
-            --tensor-parallel-size 1 \
-            --trust-remote-code \
-            --max-num-seqs 4 \
-            --max-model-len 4096 \
-            --max-num-batched-tokens 2048 \
-            --gpu-memory-utilization 0.8 \
-            --enforce-eager \
-            --mm-processor-cache-gb 0
-          ```
-      - title: 服务验证
-        content: |-
-          使用验证章节中的图像对话请求。
 
 verification: |-
   服务启动后执行：
@@ -540,7 +410,7 @@ performance:
     ```
 
 tuning: |-
-  KV cache OOM 时降低 `--max-model-len`。300I DUO 上 8B 保持 TP=1。950PR 上 Triton `target_info` 警告不阻断 `--enforce-eager` W8A8 服务。ACLGraph 不可用时，用 `--enforce-eager` 替换 `--compilation-config` 与 `--async-scheduling`。
+  KV cache OOM 时降低 `--max-model-len`。300I DUO 上 8B 保持 TP=1。ACLGraph 不可用时，用 `--enforce-eager` 替换 `--compilation-config` 与 `--async-scheduling`。
 
 faq: |-
   环境与安装问题见 [Public FAQs](https://docs.vllm.ai/projects/ascend/en/latest/faqs.html)。
