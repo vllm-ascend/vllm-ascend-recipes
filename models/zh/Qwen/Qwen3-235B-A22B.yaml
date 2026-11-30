@@ -4,7 +4,8 @@ meta:
   provider: "Qwen"
   description: "Qwen3 系列最大的 MoE 变体，总参数 235B，每 token 激活 22B。在推理、指令跟随、Agent 能力和多语言支持方面有突破性提升。"
   date_added: 2026-07-01
-  performance_headline: "已在 Atlas 800 A3（128G × 8）节点上验证 W8A8 精度"
+  date_updated: 2026-11-30
+  performance_headline: "A3 PD W8A8 1P+2D：CEval 91.38 / GSM8K 96.36 / PERF nostream PASS；AIME2024 63.33 PARTIAL"
   hardware:
     atlas_800_a3: verified
     atlas_800_a2: verified
@@ -1167,3 +1168,5 @@ references:
   url: https://github.com/vllm-project/vllm-ascend/blob/main/examples/disaggregated_prefill_v1/load_balance_proxy_server_example.py
 - title: vllm-ascend GitHub
   url: https://github.com/vllm-project/vllm-ascend
+- title: LightFight1 A3 PD 验收（W8A8 1P+2D）
+  url: https://github.com/vllm-project/vllm-ascend/pull/23887
