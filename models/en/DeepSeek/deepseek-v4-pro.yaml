@@ -1,5 +1,5 @@
 # DeepSeek-V4-Pro recipe (en) — source of truth: vllm-ascend v0.23.0 tutorial docs/source/tutorials/models/DeepSeek-V4-Pro.md
-# Tutorial versions cited per section. Weights: w4a8-mtp (2xA3 128Gx8 or 4xA2 64Gx8), 0813-w4a8 (DSpark built-in), 0813-w4a4c8 (950PR/950DT, msmodelslim local quant).
+# Weights: w4a8-mtp (2x A3 128Gx8) and 0813-w4a8 (DSpark built-in).
 meta:
   title: "DeepSeek-V4-Pro"
   slug: "deepseek-v4-pro"
@@ -9,19 +9,16 @@ meta:
   difficulty: advanced
   tasks:
     - text
-  performance_headline: "2x Atlas 800 A3 (128G x 8) dp2 tp16 W4A8-MTP serving; AISBench GPQA 89.90 / GSM8K 96.21 (tutorial §7)"
+  performance_headline: "2x Atlas 800 A3 (128G x 8) dp2 tp16 W4A8-MTP serving; AISBench GPQA 89.90 / GSM8K 96.21 (the tutorial's accuracy table)"
   hardware:
-    atlas_800_a3: verified   # tutorial §5.1/§7 publish official deployment & measured accuracy on 2x A3 (repo convention per the existing GLM-5 / DeepSeek-V4-Flash recipes). First-party serving re-run (scenario 0) completed 2026-10-28 on 2x Atlas 800T A3 (64G x 8 — a lower-spec SKU than the 128G x 8 tutorial claim): smoke + benchmark passed on the pinned v0.23.0rc1-a3 image, see PR description
-    atlas_800_a2: experimental   # kept off the verified claim on purpose: no A2 scenario in this recipe; expect A2-leg skips until a decision (see PR description)
-    ascend_950pr: experimental   # w4a4c8 targets 950PR&950DT products (tutorial §3.1/§10)
-    ascend_950dt: experimental   # w4a4c8 targets 950PR&950DT products (tutorial §3.1/§10)
+    atlas_800_a3: verified   # the tutorial publishes the official 2x A3 deployment and measured accuracy (repo convention per the existing GLM-5 / DeepSeek-V4-Flash recipes). First-party serving re-run (scenario 0) completed 2026-10-28 on 2x Atlas 800T A3 (64G x 8 — a lower-spec SKU than the 128G x 8 tutorial claim): smoke + benchmark passed on the pinned v0.23.0rc1-a3 image, see PR description
 
 model:
   model_id: "vllm-ascend/DeepSeek-V4-Pro-w4a8-mtp"   # org per tutorial serve path; download org is Eco-Tech (see weight_download)
   architecture: moe
   parameter_count: "685B-class"   # source: HF model card (not stated in tutorial)
   active_parameters: "37B-class"  # source: HF model card
-  context_length: 135000          # validated serving length in tutorial §5.1 (150000 in the DSpark PD example; the MTP PD example uses 131072)
+  context_length: 135000          # validated serving length in the tutorial (150000 in the DSpark PD example)
   modality: text
   base_args:
     - "--quantization ascend"
@@ -43,30 +40,29 @@ model:
     TASK_QUEUE_ENABLE: "1"
   docker_image:
     atlas_800_a3: "quay.io/ascend/vllm-ascend:v0.23.0rc1-a3"
-    atlas_800_a2: "quay.io/ascend/vllm-ascend:v0.23.0rc1"
   nightly_required: false
   install:
     pip: false
     docker:
       command: "docker run --rm --name vllm-ascend --shm-size=512g --net=host --privileged=true -v /root/.cache:/root/.cache -it quay.io/ascend/vllm-ascend:v0.23.0rc1-a3 bash"
-      note: "Simplified; full mount set (incl. /etc/hccn.conf) in env_setup.container (tutorial §4.1)."
+      note: "Simplified; full mount set (incl. /etc/hccn.conf) in env_setup.container."
 
 features:
   expert_parallel:
-    description: "MoE expert parallelism (tutorial §5.1)"
+    description: "MoE expert parallelism"
     args: ["--enable-expert-parallel"]
   spec_decoding:
     label: "MTP / DSpark Spec Decoding"
-    description: "MTP with 1 token for the w4a8-mtp checkpoint; dspark for DeepSeek-V4-Pro-0813-w4a8 (draft built in) — use the token count declared by the checkpoint, the example uses 5. All ranks must match (tutorial §5.1)."
+    description: "MTP with 1 token for the w4a8-mtp checkpoint; dspark for DeepSeek-V4-Pro-0813-w4a8 (draft built in) — use the token count declared by the checkpoint, the example uses 5. All ranks must match."
     args: ["--speculative-config", '{"num_speculative_tokens": 1, "method": "mtp", "enforce_eager": true}']
   flashcomm1:
     label: "FlashComm1"
-    description: "FlashComm communication optimization; auto-enabled when DSA-CP is on (tutorial §5.1). The scenario below enables it via the enable_flashcomm1 member of --additional-config (equivalent to this env toggle, per the DeepSeek-V4-Flash recipe)."
+    description: "FlashComm communication optimization; auto-enabled when DSA-CP is on. The scenario below enables it via the enable_flashcomm1 member of --additional-config (equivalent to this env toggle, per the DeepSeek-V4-Flash recipe)."
     env:
       VLLM_ASCEND_ENABLE_FLASHCOMM1: "1"
   prefix_caching:
     label: "Prefix Caching"
-    description: "Kept at its default (enabled) state in the A3 baseline — tutorial §5.1 A3 tab carries no disabling flag; --no-enable-prefix-caching appears in the A2 tab and the §5.2.1 decode template, and the DSpark scenario removes it to enable the feature."
+    description: "Kept at its default (enabled) state in the A3 baseline — the tutorial's A3 baseline carries no disabling flag; --no-enable-prefix-caching appears in the PD decode template, and the DSpark scenario removes it to enable the feature."
     args: ["--enable-prefix-caching"]
     flag_when_false: "--no-enable-prefix-caching"
 
@@ -89,45 +85,37 @@ performance_model_names:
 overview: |-
   DeepSeek-V4-Pro is the maximum reasoning-effort mode of DeepSeek-V4, adding Manifold-
   Constrained Hyper-Connections (mHC) and a hybrid Compress-4/Compress-128 attention
-  architecture over the DeepSeekMoE base (tutorial §1). The W4A8-MTP checkpoint serves on
-  2x Atlas 800 A3 (128G x 8) or 4x Atlas 800 A2 (64G x 8) in a dp2 tp16 / dp4 tp8 layout;
-  the 0813-w4a8 checkpoint ships DSpark draft weights (5 tokens) with no separate draft path;
-  the w4a4c8 ultra-low-bit build targets 950PR/950DT products (quantize locally with
-  msmodelslim). PD separation uses MooncakeHybridConnector with dedicated prefill and decode
-  pools. Reference accuracy on 2x A3: AISBench GPQA 89.90, GSM8K 96.21 (§7).
+  architecture over the DeepSeekMoE base. The W4A8-MTP checkpoint serves on
+  2x Atlas 800 A3 (128G x 8) in a dp2 tp16 layout; the 0813-w4a8 checkpoint ships DSpark
+  draft weights (5 tokens) with no separate draft path. PD separation uses MooncakeConnectorV2
+  with one PP2+PCP8 Prefill engine and an external Decode pool. Reference accuracy on 2x A3:
+  AISBench GPQA 89.90, GSM8K 96.21 (tutorial accuracy table).
 
 weight_download:
   - weight_version: W4A8-MTP
     sources:
-      - source: ModelScope   # tutorial §3.1
+      - source: ModelScope
         url: "https://www.modelscope.cn/models/Eco-Tech/DeepSeek-V4-Pro-w4a8-mtp"
         command: |
-          # requires 2x Atlas 800 A3 (128G x 8) or 4x Atlas 800 A2 (64G x 8)
+          # requires 2x Atlas 800 A3 (128G x 8)
           modelscope download --model Eco-Tech/DeepSeek-V4-Pro-w4a8-mtp
   - weight_version: 0813 W4A8 (DSpark built-in)
     sources:
-      - source: ModelScope   # tutorial §3.1
+      - source: ModelScope
         url: "https://www.modelscope.cn/models/Eco-Tech/DeepSeek-V4-Pro-0813-w4a8"
         command: |
           modelscope download --model Eco-Tech/DeepSeek-V4-Pro-0813-w4a8
-  - weight_version: 0813 W4A4C8 (950PR/950DT)
-    sources:
-      - source: Local quantization with msmodelslim   # tutorial §3.1
-        url: "https://gitcode.com/Ascend/msmodelslim/blob/master/lab_practice/deepseek_v4/deepseek_v4_pro_w4a4c8.yaml"
-        command: |
-          # quantize locally with msmodelslim per the linked yaml
-
 prerequisites:
 - title: Model Weight
   content: |-
-    See the three variants in weight_download. `modelscope download` places weights under the source org directory (e.g.
+    See the two variants in weight_download. `modelscope download` places weights under the source org directory (e.g.
     `.../hub/models/Eco-Tech/DeepSeek-V4-Pro-w4a8-mtp`); keep the serve path consistent
-    with wherever the weights land (the tutorial §5 examples assume the cache root).
+    with wherever the weights land (the tutorial's examples assume the cache root).
 
 - title: Verify Multi-node Communication (Optional)
   content: |-
     Verify per [verify multi-node communication environment](https://docs.vllm.ai/projects/ascend/en/latest/installation.html#installation-multi-node-interconnect)
-    before multi-node deployment (tutorial §3.2).
+    before multi-node deployment.
 
 - title: Firewall (multi-node)
   content: |-
@@ -139,7 +127,7 @@ env_setup:
   container:
     A3:
       content: |-
-        A3 image (tutorial §4.1) — note `--shm-size=512g` and the `/etc/hccn.conf` mount:
+        A3 image — note `--shm-size=512g` and the `/etc/hccn.conf` mount:
 
         ```bash
         export IMAGE=quay.io/ascend/vllm-ascend:v0.23.0rc1-a3
@@ -178,11 +166,7 @@ env_setup:
             -it $IMAGE bash
         ```
 
-        Verify with `docker ps` after startup (tutorial §4.1).
-    A2:
-      content: |-
-        Same as A3 with `IMAGE=quay.io/ascend/vllm-ascend:v0.23.0rc1` (no suffix) and 8 devices
-        (tutorial §4.1 A2 tab).
+        Verify with `docker ps` after startup.
 
 scenarios:
   - npu: Atlas 800I A3
@@ -194,10 +178,9 @@ scenarios:
     steps:
       - title: "Start the server (node 0 = master)"
         content: |-
-          `DeepSeek-V4-Pro-w4a8-mtp` requires at least 2x Atlas 800 A3 (128G x 8) or 4x Atlas 800
-          A2 (64G x 8) (tutorial §5.1); a first-party run also completed on the lower-spec
+          `DeepSeek-V4-Pro-w4a8-mtp` requires 2x Atlas 800 A3 (128G x 8) per the tutorial; a first-party run also completed on the lower-spec
           2x Atlas 800T A3 (64G x 8) SKU — see PR description. Node 0 omits `--data-parallel-start-rank` even for rank 0
-          (§5.1 key parameters):
+          (key parameters per the tutorial):
 
           ```bash
           nic_name="xxx"
@@ -252,7 +235,7 @@ scenarios:
       - title: "Start the server (node 1, headless)"
         content: |-
           Same environment variables as node 0. The node-1 serve command adds `--headless`
-          and `--data-parallel-start-rank 1` (tutorial §5.1 Node1 block):
+          and `--data-parallel-start-rank 1` (per the tutorial's Node1 block):
 
           ```bash
           vllm serve your_model_path \
@@ -290,7 +273,7 @@ scenarios:
               "multistream_overlap_shared_expert":true}'
           ```
 
-          Key parameter facts (tutorial §5.1): never set `--data-parallel-start-rank` on node 0;
+          Key parameter facts (per the tutorial): never set `--data-parallel-start-rank` on node 0;
           `--data-parallel-rpc-port` must match on all nodes; `--max-num-seqs` x
           `--data-parallel-size` should cover the real concurrency when benchmarking;
           `--no-enable-prefix-caching` disables prefix caching — remove it to enable;
@@ -310,7 +293,7 @@ scenarios:
               }'
           ```
 
-          Expected: HTTP 200 OK with a `choices` field (tutorial §6).
+          Expected: HTTP 200 OK with a `choices` field.
   - npu: Atlas 800I A3
     precision: W4A8
     deployment: "Multi-Node"
@@ -324,7 +307,7 @@ scenarios:
           draft-model path. Keep the DP2/TP16 topology; relative to scenario 0, change the serve
           path to `your_model_path` pointing at the 0813-w4a8 checkpoint, `--block-size 32`,
           `--max-num-seqs 16`, the speculative config, and the env set below
-          (tutorial §5.1 "A3 series with DSpark"). DSpark `num_speculative_tokens` must match on
+          (the tutorial's DSpark tab of the deployment section). DSpark `num_speculative_tokens` must match on
           all ranks. `VLLM_PREFIX_CACHE_RETENTION_INTERVAL` (4096) requires prefix caching to stay
           enabled — remove `--no-enable-prefix-caching` for this scenario; the retention value must
           be a non-negative multiple of `--block-size`:
@@ -377,200 +360,208 @@ scenarios:
   - npu: Atlas 800I A3
     precision: W4A8
     deployment: "Multi-Node PD Separation"
-    case: "PD Disaggregation 1P1D, 2P+2D nodes (MooncakeHybrid)"
+    case: "PD Disaggregation 2P+2D, one PP2+PCP8 Prefill engine (Mooncake)"
     tags: [a3-pd]
     strategy: pd_cluster
     steps:
       - title: "Topology and launcher"
         content: |-
-          Official A3 W4A8-MTP 1P1D PD separation with Mooncake: prefill pool = 2 nodes with
-          one prefill DP rank each (TP16), decode pool = 2 nodes with 8 decode DP ranks each
-          (TP2). This gives Prefill DP2/TP16 (local DP1 per node) and Decode DP16/TP2
-          (local DP8 per node) (tutorial §5.2.1). Deploy `launch_online_dp.py` (tutorial §5.2.1
-          publishes the script and its parameters) and per-role `run_dp_template.sh` templates
-          on each node:
+          One Prefill pool and one Decode pool, two nodes each, per the tutorial's
+          "A3 series" tab of the PD section
+          (https://docs.vllm.ai/projects/ascend/en/latest/tutorials/models/DeepSeek-V4-Pro.html):
 
-          ```bash
-          # Prefill node 0
-          python launch_online_dp.py --dp-size 2 --tp-size 16 --dp-size-local 1 --dp-rank-start 0 --dp-address xx.xx.xx.1 --dp-rpc-port 12321 --vllm-start-port 7100
+          - Prefill pool: ONE engine spread over 2 nodes (DP1/TP2/PP2 with
+            `--prefill-context-parallel-size 8`, layer partition "32,29"). The master
+            node (`--node-rank 0`) starts the engine and its API server; the worker
+            node (`--node-rank 1`) joins the same engine with `--headless` and uses a
+            unique kv port (30200).
+          - Decode pool: external, 2 nodes x 8 DP ranks (DP16/TP2), started with
+            `launch_online_dp.py`.
 
-          # Prefill node 1
-          python launch_online_dp.py --dp-size 2 --tp-size 16 --dp-size-local 1 --dp-rank-start 1 --dp-address xx.xx.xx.1 --dp-rpc-port 12321 --vllm-start-port 7100
-
-          # Decode node 0
-          python launch_online_dp.py --dp-size 16 --tp-size 2 --dp-size-local 8 --dp-rank-start 0 --dp-address xx.xx.xx.3 --dp-rpc-port 12321 --vllm-start-port 7100
-
-          # Decode node 1
-          python launch_online_dp.py --dp-size 16 --tp-size 2 --dp-size-local 8 --dp-rank-start 8 --dp-address xx.xx.xx.3 --dp-rpc-port 12321 --vllm-start-port 7100
-          ```
-      - title: "Prefill run_dp_template.sh (A3 W4A8-MTP)"
+          Use the official `Eco-Tech/DeepSeek-V4-Pro-0813-w4a8` checkpoint on all
+          nodes (the DSpark draft weights are built in, 5 speculative tokens; the
+          tutorial serves it under `/path/to/DeepSeek-V4-Pro-0813-w4a8`). Download
+          `launch_online_dp.py` from the tutorial's PD section ("Common Script and
+          Parameter Descriptions") onto each Decode node. Mooncake is a prerequisite.
+          Newer tutorials also add `--attention_config.indexer_kv_dtype int8`; the
+          pinned v0.23.0rc1-a3 image rejects that flag at startup, so it stays
+          omitted here.
+      - title: "Prefill master script (run_p_node0.sh)"
         content: |-
-          Complete `run_dp_template.sh` for both Prefill nodes (tutorial §5.2.1). Set
-          `local_ip` to the IP address of the current node. Newer tutorials add
-          `--attention_config.indexer_kv_dtype int8`, but this recipe pins `v0.23.0rc1-a3`,
-          which rejects that argument at startup, so it is omitted here. The model path
-          matches the ModelScope download directory, and the engine-ready timeout is set
-          to 7200 seconds for the 790G first load. This PD configuration has not been validated end-to-end:
+          Save as `run_p_node0.sh`; `--port $1` takes the engine port from the first
+          script argument (`bash run_p_node0.sh 8000`). `--master-addr` must point at
+          this node's service IP:
 
           ```bash
-          nic_name="xxxx" # change to your own nic name
-          local_ip=xx.xx.xx.x # use the IP of the current Prefill node
+          #!/usr/bin/env bash
+          # nic_name is the network interface that owns local_ip on the current node.
+          nic_name="xxx"
+          local_ip="xxx"
 
+          # node0_ip must be the local_ip of the master node of this instance.
+          node0_ip="xxxx"
+
+          export HCCL_IF_IP="$local_ip"
+          export GLOO_SOCKET_IFNAME="$nic_name"
+          export TP_SOCKET_IFNAME="$nic_name"
+          export HCCL_SOCKET_IFNAME="$nic_name"
+          export VLLM_USE_V2_MODEL_RUNNER=1
           export HCCL_OP_EXPANSION_MODE="AIV"
-          export HCCL_IF_IP=$local_ip
-          export GLOO_SOCKET_IFNAME=$nic_name
-          export TP_SOCKET_IFNAME=$nic_name
-          export HCCL_SOCKET_IFNAME=$nic_name
-          export VLLM_RPC_TIMEOUT=3600000
-          export VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=30000
-          export HCCL_EXEC_TIMEOUT=204
-          export HCCL_CONNECT_TIMEOUT=120
-          export OMP_PROC_BIND=false
-          export OMP_NUM_THREADS=10
-          export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
           export HCCL_BUFFSIZE=1024
-          export TASK_QUEUE_ENABLE=1
-          export VLLM_ENGINE_READY_TIMEOUT_S=7200 # 790G first load exceeds the default engine-ready timeout
-          export LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libjemalloc.so.2:$LD_PRELOAD
-          export ASCEND_RT_VISIBLE_DEVICES=$1
-          # Ensure the model path matches the directory recorded during download
-          vllm serve /root/.cache/modelscope/hub/models/Eco-Tech/DeepSeek-V4-Pro-w4a8-mtp \
+          export HCCL_CONNECT_TIMEOUT=1200
+          export HCCL_EXEC_TIMEOUT=3600
+          export VLLM_RPC_TIMEOUT=3600000
+          export VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=3000
+          export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+          export VLLM_PP_LAYER_PARTITION="32,29"
+
+          vllm serve /path/to/DeepSeek-V4-Pro-0813-w4a8 \
+              --tensor-parallel-size 2 \
+              --prefill-context-parallel-size 8 \
               --host 0.0.0.0 \
-              --port $2 \
-              --data-parallel-address $5 \
-              --data-parallel-rpc-port $6 \
-              --data-parallel-size $3 \
-              --data-parallel-rank $4 \
-              --tensor-parallel-size $7 \
-              --enable-expert-parallel \
-              --seed 1024 \
+              --port $1 \
+              --nnodes 2 \
+              --node-rank 0 \
+              --master-addr $node0_ip \
+              --master-port 12321 \
+              --data-parallel-size 1 \
+              --pipeline-parallel-size 2 \
+              --decode-context-parallel-size 1 \
               --served-model-name dsv4 \
-              --max-model-len 131072 \
+              --enable-expert-parallel \
+              --max-model-len 150000 \
               --max-num-batched-tokens 4096 \
               --max-num-seqs 16 \
+              --block-size 32 \
               --gpu-memory-utilization 0.92 \
-              --block-size 128 \
+              --enable-chunked-prefill \
               --no-disable-hybrid-kv-cache-manager \
+              --enable-prefix-caching \
+              --enforce-eager \
+              --quantization ascend \
               --tokenizer-mode deepseek_v4 \
               --tool-call-parser deepseek_v4 \
               --enable-auto-tool-choice \
               --reasoning-parser deepseek_v4 \
-              --safetensors-load-strategy 'prefetch' \
-              --model-loader-extra-config='{"enable_multithread_load": true, "num_threads": 128}' \
               --trust-remote-code \
-              --quantization ascend \
-              --enforce-eager \
-              --speculative-config '{"num_speculative_tokens": 1,"method": "mtp","enforce_eager": true}' \
-              --additional-config '{"enable_cpu_binding":true,"enable_dsa_cp":true,"enable_fused_mc2":1,"enable_flashcomm1":true}' \
+              --seed 1024 \
+              --model-loader-extra-config '{"enable_multithread_load":true,"num_threads":128}' \
+              --speculative-config '{"method":"dspark","num_speculative_tokens":5,"enforce_eager":true}' \
+              --additional-config '{"enable_cpu_binding":true,"enable_flashcomm1":true,"enable_fused_mc2":1}' \
               --kv-transfer-config \
-              '{"kv_connector": "MooncakeHybridConnector",
-              "kv_role": "kv_producer",
-              "kv_port": "30200",
-              "engine_id": "1",
-              "kv_connector_extra_config": {
-                          "prefill": {
-                                  "dp_size": 2,
-                                  "tp_size": 16
-                          },
-                          "decode": {
-                                  "dp_size": 16,
-                                  "tp_size": 2
-                          }
-                  }
+              '{
+                "kv_connector": "MooncakeConnectorV2",
+                "kv_role": "kv_producer",
+                "kv_port": 30000,
+                "kv_connector_extra_config": {
+                  "prefill": {"dp_size": 1, "tp_size": 2, "pp_size": 2, "pcp_size": 8},
+                  "decode": {"dp_size": 16, "tp_size": 2, "pp_size": 1, "pcp_size": 1}
+                }
               }'
           ```
-      - title: "Decode run_dp_template.sh (A3 W4A8-MTP)"
+      - title: "Prefill worker script (run_p_node1.sh)"
         content: |-
-          Complete `run_dp_template.sh` for both Decode nodes (tutorial §5.2.1). Set
-          `local_ip` to the IP address of the current node. Decode batch size 120 and sequence
-          count 60 are preserved. As in the Prefill template, the newer
-          `--attention_config.indexer_kv_dtype int8` flag is omitted because the pinned
-          `v0.23.0rc1-a3` image rejects it. The model path matches the ModelScope download
-          directory, and the engine-ready timeout is set to 7200 seconds for the 790G first
-          load. This PD configuration has not been validated end-to-end:
+          Same content as `run_p_node0.sh` with four changes: set `local_ip` to this
+          node's IP, keep `node0_ip` as the master node's service IP, change
+          `--node-rank` to `1`, and append `--headless` to `vllm serve` so the node
+          runs only its PP stage without an API server. Assign this node a unique
+          kv port, for example `"kv_port":"30200"`.
+      - title: "Decode engine template (run_dp_template.sh)"
+        content: |-
+          Save on both Decode nodes next to `launch_online_dp.py`. The launcher
+          supplies the visible devices, service port and parallel parameters:
 
           ```bash
-          nic_name="xxxx" # change to your own nic name
-          local_ip=xx.xx.xx.x # use the IP of the current Decode node
+          local_ip="xx.xx.xx.x"
+          nic_name="xxxx" # NIC that owns local_ip
 
-          export LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libjemalloc.so.2:$LD_PRELOAD
+          export HCCL_IF_IP="$local_ip"
+          export GLOO_SOCKET_IFNAME="$nic_name"
+          export TP_SOCKET_IFNAME="$nic_name"
+          export HCCL_SOCKET_IFNAME="$nic_name"
+          export ASCEND_RT_VISIBLE_DEVICES="$1"
+          export SERVICE_PORT="$2"
+          export DP_SIZE="$3"
+          export DP_RANK="$4"
+          export DP_MASTER_IP="$5"
+          export DP_RPC_PORT="$6"
+          export TP_SIZE="$7"
+          export PCP_SIZE="$8"
+          export VLLM_USE_V2_MODEL_RUNNER=1
           export HCCL_OP_EXPANSION_MODE="AIV"
-          export TASK_QUEUE_ENABLE=1
-          export VLLM_ENGINE_READY_TIMEOUT_S=7200 # 790G first load exceeds the default engine-ready timeout
-          export VLLM_RPC_TIMEOUT=3600000
-          export VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=30000
-          export HCCL_EXEC_TIMEOUT=2000
+          export HCCL_BUFFSIZE=1800
           export HCCL_CONNECT_TIMEOUT=1200
-          export HCCL_IF_IP=$local_ip
-          export GLOO_SOCKET_IFNAME=$nic_name
-          export TP_SOCKET_IFNAME=$nic_name
-          export HCCL_SOCKET_IFNAME=$nic_name
-          export OMP_PROC_BIND=false
-          export OMP_NUM_THREADS=10
+          export HCCL_EXEC_TIMEOUT=3600
+          export VLLM_RPC_TIMEOUT=3600000
+          export VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=3000
           export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
-          export HCCL_BUFFSIZE=1024
-          export ASCEND_RT_VISIBLE_DEVICES=$1
 
-          # Ensure the model path matches the directory recorded during download
-          vllm serve /root/.cache/modelscope/hub/models/Eco-Tech/DeepSeek-V4-Pro-w4a8-mtp \
+          vllm serve /path/to/DeepSeek-V4-Pro-0813-w4a8 \
               --host 0.0.0.0 \
-              --port $2 \
-              --data-parallel-address $5 \
-              --data-parallel-rpc-port $6 \
-              --data-parallel-size $3 \
-              --data-parallel-rank $4 \
-              --tensor-parallel-size $7 \
-              --enable-expert-parallel \
-              --seed 1024 \
+              --port "$SERVICE_PORT" \
+              --data-parallel-address "$DP_MASTER_IP" \
+              --data-parallel-rpc-port "$DP_RPC_PORT" \
+              --data-parallel-size "$DP_SIZE" \
+              --data-parallel-rank "$DP_RANK" \
+              --tensor-parallel-size "$TP_SIZE" \
+              --prefill-context-parallel-size "$PCP_SIZE" \
+              --decode-context-parallel-size 1 \
               --served-model-name dsv4 \
-              --max-model-len 131072 \
-              --max-num-batched-tokens 120 \
-              --max-num-seqs 60 \
-              --async-scheduling \
-              --gpu-memory-utilization 0.9 \
-              --block-size 128 \
-              --no-enable-prefix-caching \
+              --enable-expert-parallel \
+              --max-model-len 150000 \
+              --max-num-batched-tokens 180 \
+              --max-num-seqs 30 \
+              --block-size 32 \
+              --gpu-memory-utilization 0.95 \
+              --enable-chunked-prefill \
               --no-disable-hybrid-kv-cache-manager \
-              --safetensors-load-strategy 'prefetch' \
+              --no-enable-prefix-caching \
+              --async-scheduling \
+              --compilation-config '{"cudagraph_mode":"FULL_DECODE_ONLY"}' \
+              --quantization ascend \
               --tokenizer-mode deepseek_v4 \
               --tool-call-parser deepseek_v4 \
               --enable-auto-tool-choice \
               --reasoning-parser deepseek_v4 \
-              --model-loader-extra-config='{"enable_multithread_load": true, "num_threads": 128}' \
               --trust-remote-code \
-              --quantization ascend \
-              --speculative-config '{"num_speculative_tokens": 1, "method":"mtp", "enforce_eager": true}' \
-              --compilation-config '{"cudagraph_mode": "FULL_DECODE_ONLY"}' \
-              --additional-config '{
-                  "ascend_compilation_config":{
-                      "enable_npugraph_ex":true,
-                      "enable_static_kernel":false
-                  },
-              "enable_cpu_binding":true,
-              "recompute_scheduler_enable":true
-              }' \
+              --seed 1024 \
+              --model-loader-extra-config '{"enable_multithread_load":true,"num_threads":128}' \
+              --speculative-config '{"method":"dspark","num_speculative_tokens":5}' \
+              --additional-config '{"enable_cpu_binding":true,"ascend_compilation_config":{"enable_npugraph_ex":true,"enable_static_kernel":false},"multistream_overlap_shared_expert":true,"scheduler_config":{"recompute_scheduler_enable":true}}' \
               --kv-transfer-config \
-              '{"kv_connector": "MooncakeHybridConnector",
-              "kv_role": "kv_consumer",
-              "kv_port": "30800",
-              "engine_id": "8",
-              "kv_connector_extra_config": {
-                          "prefill": {
-                                  "dp_size": 2,
-                                  "tp_size": 16
-                          },
-                          "decode": {
-                                  "dp_size": 16,
-                                  "tp_size": 2
-                          }
-                  }
+              '{
+                "kv_connector": "MooncakeConnectorV2",
+                "kv_role": "kv_consumer",
+                "kv_port": 30100,
+                "kv_connector_extra_config": {
+                  "prefill": {"dp_size": 1, "tp_size": 2, "pp_size": 2, "pcp_size": 8},
+                  "decode": {"dp_size": 16, "tp_size": 2, "pp_size": 1, "pcp_size": 1}
+                }
               }'
           ```
-      - title: "Proxy verification"
+      - title: "Start the service"
         content: |-
-          After full startup, send the §6 request through the proxy port on the prefill master
-          node; see [Prefill-Decode Disaggregation (Deepseek)](https://docs.vllm.ai/projects/ascend/en/v0.23.0/tutorials/features/pd_disaggregation_mooncake_multi_node.html)
-          for the proxy verification method (tutorial §5.2.1). The versioned path is pinned deliberately to avoid drift on `latest`.
+          Start the Prefill master before its worker; the first argument is the
+          engine port:
+
+          ```shell
+          # Prefill master node
+          bash run_p_node0.sh 8000
+
+          # Prefill worker node (headless)
+          bash run_p_node1.sh 8000
+
+          # Decode node 0
+          python launch_online_dp.py --dp-size 16 --tp-size 2 --pcp-size 1 --dp-size-local 8 --dp-rank-start 0 --dp-address xx.xx.xx.3 --dp-rpc-port 12321 --vllm-start-port 8000
+
+          # Decode node 1
+          python launch_online_dp.py --dp-size 16 --tp-size 2 --pcp-size 1 --dp-size-local 8 --dp-rank-start 8 --dp-address xx.xx.xx.3 --dp-rpc-port 12321 --vllm-start-port 8000
+          ```
+      - title: "Deploy the P-D disaggregation proxy"
+        content: |-
+          Refer to the tutorial's
+          [Prefill-Decode Disaggregation (DeepSeek)](https://docs.vllm.ai/projects/ascend/en/latest/user_guide/deployment/pd_disaggregation_mooncake_multi_node.html)
+          guide to deploy the Mooncake proxy.
 
 evaluation:
   accuracy:
@@ -578,58 +569,42 @@ evaluation:
       ### Using AISBench
 
       Refer to [Using AISBench](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/evaluation/using_ais_bench.html) for details.
-      Reference results (tutorial §7 — all 4 published rows):
+      Reference results (the A3 rows of the tutorial's accuracy table):
 
       | dataset | version | metric | mode | vllm-api-general-chat | note |
       | ----- | ----- | ----- | ----- | ----- | ----- |
-      | GPQA | - | accuracy | gen | 91.41 | 0831 official W4A8 weight with DSpark enabled |
-      | GPQA | - | accuracy | gen | 89.90 | 2 Atlas 800 A3 (128GB × 8) |
-      | GSM8K | - | accuracy | gen | 96.21 | 2 Atlas 800 A3 (128GB × 8) |
-      | GSM8K | - | accuracy | gen | 97.54 | 950PR&950DT Products, w4a4c8 |
+      | GPQA | - | accuracy | gen | 89.90 | 2 Atlas 800I A3 (128GB x 8) |
+      | GSM8K | - | accuracy | gen | 96.21 | 2 Atlas 800I A3 (128GB x 8) |
 
 performance:
   accuracy: |-
-    See evaluation.accuracy for the tutorial §7 reference table (run-to-run sampling
+    See evaluation.accuracy for the tutorial's accuracy reference table (run-to-run sampling
     fluctuation averaged when evaluated multiple times).
   benchmark: |-
     AISBench performance evaluation: [Using AISBench](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/evaluation/using_ais_bench.html#execute-performance-evaluation)
-    (tutorial §8.1). vLLM benchmark: refer to [vllm benchmark](https://docs.vllm.ai/en/latest/benchmarking/)
-    (tutorial §8.2). On the pinned v0.23.0rc1-a3 image the entry point is
+    . vLLM benchmark: refer to [vllm benchmark](https://docs.vllm.ai/en/latest/benchmarking/)
+    On the pinned v0.23.0rc1-a3 image the entry point is
     `vllm bench serve` (the `vllm.benchmarks.benchmark_serving` module path is not available).
 
 tuning: |-
-  Scenario overview (tutorial §9.1, A3 1P1D reference):
+  Scenario overview (the tutorial's tuning reference table, A3 rows):
 
   | Scenario | Deployment | Total NPUs | Weights | Notes |
   | --- | --- | --- | --- | --- |
-  | Short Sequence / High Throughput | 1P1D (2P+2D A3) | 64 | 0813-w4a8 | Prefill DP4/TP8 with 16 seqs; Decode DP16/TP2 with 8 seqs; FUSED_MC2 on prefill |
+  | Short Sequence / High Throughput | 1P1D (2P+2D A3) | 64 | 0813-w4a8 | Prefill DP1/TP2/PP2/PCP8 with 16 seqs / 4096 batched tokens; Decode DP16/TP2 with 30 seqs / 180 batched tokens; Fused MC2 on prefill |
   | Long Context (~1M Input, Reference) | 1P1D (2P+2D A3) | 64 | 0813-w4a8 | DP2/TP16 both sides, 2 seqs, decode batched tokens 16; FUSED_MC2 off (memory) |
 
-  `--max-model-len 1048576` is the total prompt+generation budget. W4A4C8 (950 products) keeps
-  routed experts at W4A4 MXFP4, attention/shared experts at W8A8 MXFP8, and gates/compressor/
-  indexer/MTP unquantized; C8 = FP8 KV cache on 950 products (tutorial §10).
+  `--max-model-len 1048576` is the total prompt+generation budget.
 
   General tuning: [Public Performance Tuning Documentation](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/performance_and_debug/optimization_and_tuning.html)
   and [Feature Matrix](https://docs.vllm.ai/projects/ascend/en/latest/user_guide/support_matrix/feature_matrix.html).
 
 faq: |-
   For common environment, installation, and general parameter issues, refer to the
-  [Public FAQs](https://docs.vllm.ai/projects/ascend/en/latest/faqs.html) (tutorial §10).
-
-  - **Q: How do the W4A4C8 ultra-low-bit quantized weights preserve accuracy?**
-
-    A: Mixed-precision strategy via msmodelslim — routed experts W4A4 MXFP4; attention linears
-    and shared experts W8A8 MXFP8; router gates, compressor projections, indexer projections and
-    MTP layers kept in high precision. MXFP4/MXFP8 microscaling formats use 32-element blocks
-    with per-block symmetric min-max scales. C8 is a dynamic FP8 KV-cache quantization on
-    950PR/950DT products (attention KV per 64-element tile to E4M3 with E8M0 scales, RoPE part
-    in BF16; indexer Q/K rotated by a Hadamard matrix then per-token FP8), controlled only by
-    the serving configuration (tutorial §10).
+  [Public FAQs](https://docs.vllm.ai/projects/ascend/en/latest/faqs.html).
 
 references:
   - title: "Official tutorial"
-    url: "https://docs.vllm.ai/projects/ascend/en/v0.23.0/tutorials/models/DeepSeek-V4-Pro.html"
+    url: "https://docs.vllm.ai/projects/ascend/en/latest/tutorials/models/DeepSeek-V4-Pro.html"
   - title: "Model weights W4A8-MTP (ModelScope)"
     url: "https://www.modelscope.cn/models/Eco-Tech/DeepSeek-V4-Pro-w4a8-mtp"
-  - title: "msmodelslim W4A4C8 quantization yaml"
-    url: "https://gitcode.com/Ascend/msmodelslim/blob/master/lab_practice/deepseek_v4/deepseek_v4_pro_w4a4c8.yaml"

@@ -1,5 +1,5 @@
 # DeepSeek-V4-Pro recipe(zh)——事实源:vllm-ascend v0.23.0 教程 docs/source/tutorials/models/DeepSeek-V4-Pro.md
-# 权重:w4a8-mtp(2×A3 128Gx8 或 4×A2 64Gx8)、0813-w4a8(内置 DSpark)、0813-w4a4c8(950PR/950DT,msmodelslim 本地量化)。
+# 权重:w4a8-mtp(2×A3 128Gx8)与 0813-w4a8(内置 DSpark)。
 meta:
   title: "DeepSeek-V4-Pro"
   slug: "deepseek-v4-pro"
@@ -9,19 +9,16 @@ meta:
   difficulty: advanced
   tasks:
     - text
-  performance_headline: "2 台 Atlas 800 A3(128G x 8)dp2 tp16 W4A8-MTP 部署;AISBench GPQA 89.90 / GSM8K 96.21(教程 §7)"
+  performance_headline: "2 台 Atlas 800 A3(128G x 8)dp2 tp16 W4A8-MTP 部署;AISBench GPQA 89.90 / GSM8K 96.21(教程精度表)"
   hardware:
-    atlas_800_a3: verified   # 教程 §5.1/§7 载官方 2×A3 部署与实测精度(依存量 GLM-5 / DeepSeek-V4-Flash recipe 惯例)。第一方 serving 复验(场景 0)已于 2026-10-28 完成:2 台 Atlas 800T A3(64G x 8,低于教程 128G x 8 口径的 SKU),钉定镜像 v0.23.0rc1-a3 上冒烟+benchmark 通过,见 PR 说明
-    atlas_800_a2: experimental   # 本 recipe 无 A2 场景,有意不作 verified 声明;A2 腿会 skip 待裁决(见 PR 说明)
-    ascend_950pr: experimental   # w4a4c8 面向 950PR&950DT 产品(教程 §3.1/§10)
-    ascend_950dt: experimental   # w4a4c8 面向 950PR&950DT 产品(教程 §3.1/§10)
+    atlas_800_a3: verified   # 教程载官方 2×A3 部署与实测精度(依存量 GLM-5 / DeepSeek-V4-Flash recipe 惯例)。第一方 serving 复验(场景 0)已于 2026-10-28 完成:2 台 Atlas 800T A3(64G x 8,低于教程 128G x 8 口径的 SKU),钉定镜像 v0.23.0rc1-a3 上冒烟+benchmark 通过,见 PR 说明
 
 model:
   model_id: "vllm-ascend/DeepSeek-V4-Pro-w4a8-mtp"   # org 依教程 serve 路径;下载 org 为 Eco-Tech(见 weight_download)
   architecture: moe
   parameter_count: "685B-class"   # 来源:HF model card(教程未载)
   active_parameters: "37B-class"  # 来源:HF model card
-  context_length: 135000          # 教程 §5.1 已验证服务长度(DSpark PD 例为 150000;MTP PD 例为 131072)
+  context_length: 135000          # 教程已验证服务长度(DSpark PD 例为 150000)
   modality: text
   base_args:
     - "--quantization ascend"
@@ -43,30 +40,29 @@ model:
     TASK_QUEUE_ENABLE: "1"
   docker_image:
     atlas_800_a3: "quay.io/ascend/vllm-ascend:v0.23.0rc1-a3"
-    atlas_800_a2: "quay.io/ascend/vllm-ascend:v0.23.0rc1"
   nightly_required: false
   install:
     pip: false
     docker:
       command: "docker run --rm --name vllm-ascend --shm-size=512g --net=host --privileged=true -v /root/.cache:/root/.cache -it quay.io/ascend/vllm-ascend:v0.23.0rc1-a3 bash"
-      note: "精简示意;完整挂载集(含 /etc/hccn.conf)见 env_setup.container(教程 §4.1)。"
+      note: "精简示意;完整挂载集(含 /etc/hccn.conf)见 env_setup.container。"
 
 features:
   expert_parallel:
-    description: "MoE 专家并行(教程 §5.1)"
+    description: "MoE 专家并行"
     args: ["--enable-expert-parallel"]
   spec_decoding:
     label: "MTP / DSpark 投机解码"
-    description: "w4a8-mtp 检查点用 mtp 1 token;0813-w4a8 用 dspark——token 数以检查点声明为准,示例取 5(draft 内置)。所有 rank 取值必须一致(教程 §5.1)。"
+    description: "w4a8-mtp 检查点用 mtp 1 token;0813-w4a8 用 dspark——token 数以检查点声明为准,示例取 5(draft 内置)。所有 rank 取值必须一致。"
     args: ["--speculative-config", '{"num_speculative_tokens": 1, "method": "mtp", "enforce_eager": true}']
   flashcomm1:
     label: "FlashComm1"
-    description: "FlashComm 通信优化;DSA-CP 开启时自动启用(教程 §5.1)。下方场景经 --additional-config 的 enable_flashcomm1 成员启用(与本 env 开关等效,依 DeepSeek-V4-Flash recipe)。"
+    description: "FlashComm 通信优化;DSA-CP 开启时自动启用。下方场景经 --additional-config 的 enable_flashcomm1 成员启用(与本 env 开关等效,依 DeepSeek-V4-Flash recipe)。"
     env:
       VLLM_ASCEND_ENABLE_FLASHCOMM1: "1"
   prefix_caching:
     label: "前缀缓存"
-    description: "A3 基线保持默认(启用)态——教程 §5.1 A3 tab 未携带关闭参数;--no-enable-prefix-caching 见于 A2 tab 与 §5.2.1 decode 模板,DSpark 场景须移除该参数以启用本特性。"
+    description: "A3 基线保持默认(启用)态——教程的 A3 基线未携带关闭参数;--no-enable-prefix-caching 见于 PD decode 模板,DSpark 场景须移除该参数以启用本特性。"
     args: ["--enable-prefix-caching"]
     flag_when_false: "--no-enable-prefix-caching"
 
@@ -88,45 +84,38 @@ performance_model_names:
 
 overview: |-
   DeepSeek-V4-Pro 是 DeepSeek-V4 的最大推理努力档位,在 DeepSeekMoE 基座上引入流形约束
-  超连接(mHC)与 Compress-4/Compress-128 混合注意力架构(教程 §1)。W4A8-MTP 检查点
-  部署于 2 台 Atlas 800 A3(128G x 8)或 4 台 Atlas 800 A2(64G x 8),dp2 tp16 / dp4 tp8
-  布局;0813-w4a8 检查点内置 DSpark draft 权重(5 token,无需单独 draft 路径);w4a4c8
-  超低比特版本面向 950PR/950DT 产品(用 msmodelslim 本地量化)。PD 分离使用
-  MooncakeHybridConnector 与独立 prefill/decode 资源池。参考精度(2 台 A3):
-  AISBench GPQA 89.90、GSM8K 96.21(§7)。
+  超连接(mHC)与 Compress-4/Compress-128 混合注意力架构。W4A8-MTP 检查点部署于
+  2 台 Atlas 800 A3(128G x 8),dp2 tp16 布局;0813-w4a8 检查点内置 DSpark draft 权重
+  (5 token,无需单独 draft 路径)。PD 分离使用 MooncakeConnectorV2 与单个 PP2+PCP8
+  Prefill 引擎及外部 Decode 资源池。参考精度(2 台 A3):AISBench GPQA 89.90、
+  GSM8K 96.21(教程精度表)。
 
 weight_download:
   - weight_version: W4A8-MTP
     sources:
-      - source: ModelScope   # 教程 §3.1
+      - source: ModelScope
         url: "https://www.modelscope.cn/models/Eco-Tech/DeepSeek-V4-Pro-w4a8-mtp"
         command: |
-          # 需要 2×Atlas 800 A3(128G x 8)或 4×Atlas 800 A2(64G x 8)
+          # 需要 2×Atlas 800 A3(128G x 8)
           modelscope download --model Eco-Tech/DeepSeek-V4-Pro-w4a8-mtp
   - weight_version: 0813 W4A8(内置 DSpark)
     sources:
-      - source: ModelScope   # 教程 §3.1
+      - source: ModelScope
         url: "https://www.modelscope.cn/models/Eco-Tech/DeepSeek-V4-Pro-0813-w4a8"
         command: |
           modelscope download --model Eco-Tech/DeepSeek-V4-Pro-0813-w4a8
-  - weight_version: 0813 W4A4C8(950PR/950DT)
-    sources:
-      - source: msmodelslim 本地量化   # 教程 §3.1
-        url: "https://gitcode.com/Ascend/msmodelslim/blob/master/lab_practice/deepseek_v4/deepseek_v4_pro_w4a4c8.yaml"
-        command: |
-          # 按链接 yaml 使用 msmodelslim 本地量化
 
 prerequisites:
 - title: 模型权重
   content: |-
-    三个变体见 weight_download。`modelscope download` 会将权重落到来源 org 目录
+    两个变体见 weight_download。`modelscope download` 会将权重落到来源 org 目录
     (如 `.../hub/models/Eco-Tech/DeepSeek-V4-Pro-w4a8-mtp`)——serve 路径与权重实际
-    落点保持一致(教程 §5 示例假设缓存根目录)。
+    落点保持一致(教程示例假设缓存根目录)。
 
 - title: 多节点通信验证(可选)
   content: |-
     多机部署前按[多节点通信环境验证](https://docs.vllm.ai/projects/ascend/zh-cn/latest/installation.html#installation-multi-node-interconnect)
-    完成验证(教程 §3.2)。
+    完成验证。
 
 - title: 防火墙(多机)
   content: |-
@@ -138,7 +127,7 @@ env_setup:
   container:
     A3:
       content: |-
-        A3 镜像(教程 §4.1)——注意 `--shm-size=512g` 与 `/etc/hccn.conf` 挂载:
+        A3 镜像——注意 `--shm-size=512g` 与 `/etc/hccn.conf` 挂载:
 
         ```bash
         export IMAGE=quay.io/ascend/vllm-ascend:v0.23.0rc1-a3
@@ -177,12 +166,7 @@ env_setup:
             -it $IMAGE bash
         ```
 
-        启动后用 `docker ps` 验证(教程 §4.1)。
-    A2:
-      content: |-
-        与 A3 相同但 `IMAGE=quay.io/ascend/vllm-ascend:v0.23.0rc1`(无后缀)、8 设备
-        (教程 §4.1 A2 标签页)。
-
+        启动后用 `docker ps` 验证。
 scenarios:
   - npu: Atlas 800I A3
     precision: W4A8
@@ -193,10 +177,9 @@ scenarios:
     steps:
       - title: "启动服务(节点 0 = 主节点)"
         content: |-
-          `DeepSeek-V4-Pro-w4a8-mtp` 至少需要 2 台 Atlas 800 A3(128G x 8)或 4 台 Atlas 800
-          A2(64G x 8)(教程 §5.1);更低配的 2 台 Atlas 800T A3(64G x 8)SKU 上第一方实测
+          `DeepSeek-V4-Pro-w4a8-mtp` 依教程需要 2 台 Atlas 800 A3(128G x 8);更低配的 2 台 Atlas 800T A3(64G x 8)SKU 上第一方实测
           亦完成——见 PR 说明。节点 0 即使 rank 为 0 也不要设置
-          `--data-parallel-start-rank`(§5.1 关键参数):
+          `--data-parallel-start-rank`(依教程关键参数):
 
           ```bash
           nic_name="xxx"
@@ -251,7 +234,7 @@ scenarios:
       - title: "启动服务(节点 1,headless)"
         content: |-
           环境集与节点 0 相同。节点 1 的 serve 命令追加 `--headless` 与
-          `--data-parallel-start-rank 1`(教程 §5.1 Node1 块):
+          `--data-parallel-start-rank 1`(依教程 Node1 块):
 
           ```bash
           vllm serve your_model_path \
@@ -289,7 +272,7 @@ scenarios:
               "multistream_overlap_shared_expert":true}'
           ```
 
-          关键参数事实(教程 §5.1):节点 0 禁设 `--data-parallel-start-rank`;
+          关键参数事实(依教程):节点 0 禁设 `--data-parallel-start-rank`;
           `--data-parallel-rpc-port` 全节点一致;压测时 `--max-num-seqs` ×
           `--data-parallel-size` 应覆盖真实并发;`--no-enable-prefix-caching` 关闭前缀缓存
           ——移除即启用;`--block-size 128`(改 32 可用实验性 4k 前缀缓存命中)。
@@ -308,7 +291,7 @@ scenarios:
               }'
           ```
 
-          预期:HTTP 200 OK 且含 `choices` 字段(教程 §6)。
+          预期:HTTP 200 OK 且含 `choices` 字段。
   - npu: Atlas 800I A3
     precision: W4A8
     deployment: "多节点"
@@ -321,7 +304,7 @@ scenarios:
           官方 `DeepSeek-V4-Pro-0813-w4a8` 检查点无需单独 draft 路径即可用 DSpark。保持
           DP2/TP16 拓扑;相对场景 0,变更:serve 路径换为指向 0813-w4a8 检查点的
           `your_model_path`、`--block-size 32`、`--max-num-seqs 16`、speculative 配置、
-          以及下方环境集(教程 §5.1 "A3 series with DSpark")。DSpark `num_speculative_tokens`
+          以及下方环境集(教程部署小节的 DSpark 标签页)。DSpark `num_speculative_tokens`
           全 rank 一致。`VLLM_PREFIX_CACHE_RETENTION_INTERVAL`(4096)要求前缀缓存保持启用
           ——本场景须移除 `--no-enable-prefix-caching`;该值须为 `--block-size` 的非负整数倍:
 
@@ -373,247 +356,237 @@ scenarios:
   - npu: Atlas 800I A3
     precision: W4A8
     deployment: "多节点-PD分离"
-    case: "PD 分离 1P1D, 2P+2D 节点(MooncakeHybrid)"
+    case: "PD 分离 2P+2D,单个 PP2+PCP8 Prefill 引擎(Mooncake)"
     tags: [a3-pd]
     strategy: pd_cluster
     steps:
       - title: "拓扑与启动器"
         content: |-
-          官方 A3 W4A8-MTP 1P1D PD 分离:prefill 池 2 节点各 1 个 prefill DP rank(TP16),
-          decode 池 2 节点各 8 个 decode DP rank(TP2)。因此 Prefill 为 DP2/TP16(每节点
-          local DP1),Decode 为 DP16/TP2(每节点 local DP8)(教程 §5.2.1)。每节点部署
-          `launch_online_dp.py`(教程 §5.2.1 发布了脚本与参数表)与各角色
-          `run_dp_template.sh` 模板:
+          一个 Prefill 池与一个 Decode 池,各 2 节点,依据教程 PD 小节的 "A3 series"
+          标签页(https://docs.vllm.ai/projects/ascend/en/latest/tutorials/models/DeepSeek-V4-Pro.html):
 
-          ```bash
-          # Prefill node 0
-          python launch_online_dp.py --dp-size 2 --tp-size 16 --dp-size-local 1 --dp-rank-start 0 --dp-address xx.xx.xx.1 --dp-rpc-port 12321 --vllm-start-port 7100
+          - Prefill 池:单个引擎分布在 2 节点(DP1/TP2/PP2,`--prefill-context-parallel-size 8`,
+            层切分 "32,29")。主节点(`--node-rank 0`)启动引擎与 API 服务;工作节点
+            (`--node-rank 1`)以 `--headless` 加入同一引擎,并使用唯一 kv 端口(30200)。
+          - Decode 池:外部池,2 节点 x 8 个 DP rank(DP16/TP2),经 `launch_online_dp.py` 启动。
 
-          # Prefill node 1
-          python launch_online_dp.py --dp-size 2 --tp-size 16 --dp-size-local 1 --dp-rank-start 1 --dp-address xx.xx.xx.1 --dp-rpc-port 12321 --vllm-start-port 7100
-
-          # Decode node 0
-          python launch_online_dp.py --dp-size 16 --tp-size 2 --dp-size-local 8 --dp-rank-start 0 --dp-address xx.xx.xx.3 --dp-rpc-port 12321 --vllm-start-port 7100
-
-          # Decode node 1
-          python launch_online_dp.py --dp-size 16 --tp-size 2 --dp-size-local 8 --dp-rank-start 8 --dp-address xx.xx.xx.3 --dp-rpc-port 12321 --vllm-start-port 7100
-          ```
-      - title: "Prefill run_dp_template.sh(A3 W4A8-MTP)"
+          全部节点使用官方 `Eco-Tech/DeepSeek-V4-Pro-0813-w4a8` 检查点(DSpark draft 权重内置,
+          5 个投机 token;教程以 `/path/to/DeepSeek-V4-Pro-0813-w4a8` 路径示例)。从教程 PD 小节
+          的"Common Script and Parameter Descriptions"下载 `launch_online_dp.py` 至每个 Decode
+          节点。Mooncake 为部署前置。较新教程还带 `--attention_config.indexer_kv_dtype int8`;
+          钉定镜像 v0.23.0rc1-a3 启动时拒绝该参数,故此处保持省略。
+      - title: "Prefill 主节点脚本(run_p_node0.sh)"
         content: |-
-          两个 Prefill 节点使用同一份完整 `run_dp_template.sh`(教程 §5.2.1),将
-          `local_ip` 改为当前节点 IP。新版教程新增了 `--attention_config.indexer_kv_dtype int8`,
-          但本配方钉定的 `v0.23.0rc1-a3` 会在启动时拒绝该参数,因此此处省略。模型路径与
-          ModelScope 下载目录一致,并将就绪超时设为 7200 秒以容纳 790G 权重首次加载。本 PD 配置尚未完成端到端验证:
+          保存为 `run_p_node0.sh`;`--port $1` 从脚本第一个参数取引擎端口
+          (`bash run_p_node0.sh 8000`)。`--master-addr` 须指向本节点服务 IP:
 
           ```bash
-          nic_name="xxxx" # change to your own nic name
-          local_ip=xx.xx.xx.x # use the IP of the current Prefill node
+          #!/usr/bin/env bash
+          # nic_name 是 local_ip 所在的网卡名。
+          nic_name="xxx"
+          local_ip="xxx"
 
+          # node0_ip 须为本实例主节点的 local_ip。
+          node0_ip="xxxx"
+
+          export HCCL_IF_IP="$local_ip"
+          export GLOO_SOCKET_IFNAME="$nic_name"
+          export TP_SOCKET_IFNAME="$nic_name"
+          export HCCL_SOCKET_IFNAME="$nic_name"
+          export VLLM_USE_V2_MODEL_RUNNER=1
           export HCCL_OP_EXPANSION_MODE="AIV"
-          export HCCL_IF_IP=$local_ip
-          export GLOO_SOCKET_IFNAME=$nic_name
-          export TP_SOCKET_IFNAME=$nic_name
-          export HCCL_SOCKET_IFNAME=$nic_name
-          export VLLM_RPC_TIMEOUT=3600000
-          export VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=30000
-          export HCCL_EXEC_TIMEOUT=204
-          export HCCL_CONNECT_TIMEOUT=120
-          export OMP_PROC_BIND=false
-          export OMP_NUM_THREADS=10
-          export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
           export HCCL_BUFFSIZE=1024
-          export TASK_QUEUE_ENABLE=1
-          export VLLM_ENGINE_READY_TIMEOUT_S=7200 # 790G 权重首次加载超过默认就绪超时
-          export LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libjemalloc.so.2:$LD_PRELOAD
-          export ASCEND_RT_VISIBLE_DEVICES=$1
-          # Ensure the model path matches the directory recorded during download
-          vllm serve /root/.cache/modelscope/hub/models/Eco-Tech/DeepSeek-V4-Pro-w4a8-mtp \
+          export HCCL_CONNECT_TIMEOUT=1200
+          export HCCL_EXEC_TIMEOUT=3600
+          export VLLM_RPC_TIMEOUT=3600000
+          export VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=3000
+          export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+          export VLLM_PP_LAYER_PARTITION="32,29"
+
+          vllm serve /path/to/DeepSeek-V4-Pro-0813-w4a8 \
+              --tensor-parallel-size 2 \
+              --prefill-context-parallel-size 8 \
               --host 0.0.0.0 \
-              --port $2 \
-              --data-parallel-address $5 \
-              --data-parallel-rpc-port $6 \
-              --data-parallel-size $3 \
-              --data-parallel-rank $4 \
-              --tensor-parallel-size $7 \
-              --enable-expert-parallel \
-              --seed 1024 \
+              --port $1 \
+              --nnodes 2 \
+              --node-rank 0 \
+              --master-addr $node0_ip \
+              --master-port 12321 \
+              --data-parallel-size 1 \
+              --pipeline-parallel-size 2 \
+              --decode-context-parallel-size 1 \
               --served-model-name dsv4 \
-              --max-model-len 131072 \
+              --enable-expert-parallel \
+              --max-model-len 150000 \
               --max-num-batched-tokens 4096 \
               --max-num-seqs 16 \
+              --block-size 32 \
               --gpu-memory-utilization 0.92 \
-              --block-size 128 \
+              --enable-chunked-prefill \
               --no-disable-hybrid-kv-cache-manager \
+              --enable-prefix-caching \
+              --enforce-eager \
+              --quantization ascend \
               --tokenizer-mode deepseek_v4 \
               --tool-call-parser deepseek_v4 \
               --enable-auto-tool-choice \
               --reasoning-parser deepseek_v4 \
-              --safetensors-load-strategy 'prefetch' \
-              --model-loader-extra-config='{"enable_multithread_load": true, "num_threads": 128}' \
               --trust-remote-code \
-              --quantization ascend \
-              --enforce-eager \
-              --speculative-config '{"num_speculative_tokens": 1,"method": "mtp","enforce_eager": true}' \
-              --additional-config '{"enable_cpu_binding":true,"enable_dsa_cp":true,"enable_fused_mc2":1,"enable_flashcomm1":true}' \
+              --seed 1024 \
+              --model-loader-extra-config '{"enable_multithread_load":true,"num_threads":128}' \
+              --speculative-config '{"method":"dspark","num_speculative_tokens":5,"enforce_eager":true}' \
+              --additional-config '{"enable_cpu_binding":true,"enable_flashcomm1":true,"enable_fused_mc2":1}' \
               --kv-transfer-config \
-              '{"kv_connector": "MooncakeHybridConnector",
-              "kv_role": "kv_producer",
-              "kv_port": "30200",
-              "engine_id": "1",
-              "kv_connector_extra_config": {
-                          "prefill": {
-                                  "dp_size": 2,
-                                  "tp_size": 16
-                          },
-                          "decode": {
-                                  "dp_size": 16,
-                                  "tp_size": 2
-                          }
-                  }
+              '{
+                "kv_connector": "MooncakeConnectorV2",
+                "kv_role": "kv_producer",
+                "kv_port": 30000,
+                "kv_connector_extra_config": {
+                  "prefill": {"dp_size": 1, "tp_size": 2, "pp_size": 2, "pcp_size": 8},
+                  "decode": {"dp_size": 16, "tp_size": 2, "pp_size": 1, "pcp_size": 1}
+                }
               }'
           ```
-      - title: "Decode run_dp_template.sh(A3 W4A8-MTP)"
+      - title: "Prefill 工作节点脚本(run_p_node1.sh)"
         content: |-
-          两个 Decode 节点使用同一份完整 `run_dp_template.sh`(教程 §5.2.1),将
-          `local_ip` 改为当前节点 IP。保留 Decode 的 batch size 120 与 sequence count 60。
-          与 Prefill 模板相同,新版教程的 `--attention_config.indexer_kv_dtype int8` 因钉定
-          `v0.23.0rc1-a3` 镜像会拒绝而省略。模型路径与 ModelScope 下载目录一致,并将就绪超时
-          设为 7200 秒以容纳 790G 权重首次加载。本 PD 配置尚未完成端到端验证:
+          与 `run_p_node0.sh` 内容相同,仅四处不同:`local_ip` 改为本节点 IP;`node0_ip`
+          保持为主节点服务 IP;`--node-rank` 改为 `1`;`vllm serve` 追加 `--headless`
+          (本节点只跑自己的 PP 阶段,不起 API 服务)。另为本节点分配唯一 kv 端口,
+          例如 `"kv_port":"30200"`。
+      - title: "Decode 引擎模板(run_dp_template.sh)"
+        content: |-
+          保存在两个 Decode 节点上、与 `launch_online_dp.py` 同目录。启动器提供可见设备、
+          服务端口与并行参数:
 
           ```bash
-          nic_name="xxxx" # change to your own nic name
-          local_ip=xx.xx.xx.x # use the IP of the current Decode node
+          local_ip="xx.xx.xx.x"
+          nic_name="xxxx" # local_ip 所在网卡
 
-          export LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libjemalloc.so.2:$LD_PRELOAD
+          export HCCL_IF_IP="$local_ip"
+          export GLOO_SOCKET_IFNAME="$nic_name"
+          export TP_SOCKET_IFNAME="$nic_name"
+          export HCCL_SOCKET_IFNAME="$nic_name"
+          export ASCEND_RT_VISIBLE_DEVICES="$1"
+          export SERVICE_PORT="$2"
+          export DP_SIZE="$3"
+          export DP_RANK="$4"
+          export DP_MASTER_IP="$5"
+          export DP_RPC_PORT="$6"
+          export TP_SIZE="$7"
+          export PCP_SIZE="$8"
+          export VLLM_USE_V2_MODEL_RUNNER=1
           export HCCL_OP_EXPANSION_MODE="AIV"
-          export TASK_QUEUE_ENABLE=1
-          export VLLM_ENGINE_READY_TIMEOUT_S=7200 # 790G 权重首次加载超过默认就绪超时
-          export VLLM_RPC_TIMEOUT=3600000
-          export VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=30000
-          export HCCL_EXEC_TIMEOUT=2000
+          export HCCL_BUFFSIZE=1800
           export HCCL_CONNECT_TIMEOUT=1200
-          export HCCL_IF_IP=$local_ip
-          export GLOO_SOCKET_IFNAME=$nic_name
-          export TP_SOCKET_IFNAME=$nic_name
-          export HCCL_SOCKET_IFNAME=$nic_name
-          export OMP_PROC_BIND=false
-          export OMP_NUM_THREADS=10
+          export HCCL_EXEC_TIMEOUT=3600
+          export VLLM_RPC_TIMEOUT=3600000
+          export VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=3000
           export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
-          export HCCL_BUFFSIZE=1024
-          export ASCEND_RT_VISIBLE_DEVICES=$1
 
-          # Ensure the model path matches the directory recorded during download
-          vllm serve /root/.cache/modelscope/hub/models/Eco-Tech/DeepSeek-V4-Pro-w4a8-mtp \
+          vllm serve /path/to/DeepSeek-V4-Pro-0813-w4a8 \
               --host 0.0.0.0 \
-              --port $2 \
-              --data-parallel-address $5 \
-              --data-parallel-rpc-port $6 \
-              --data-parallel-size $3 \
-              --data-parallel-rank $4 \
-              --tensor-parallel-size $7 \
-              --enable-expert-parallel \
-              --seed 1024 \
+              --port "$SERVICE_PORT" \
+              --data-parallel-address "$DP_MASTER_IP" \
+              --data-parallel-rpc-port "$DP_RPC_PORT" \
+              --data-parallel-size "$DP_SIZE" \
+              --data-parallel-rank "$DP_RANK" \
+              --tensor-parallel-size "$TP_SIZE" \
+              --prefill-context-parallel-size "$PCP_SIZE" \
+              --decode-context-parallel-size 1 \
               --served-model-name dsv4 \
-              --max-model-len 131072 \
-              --max-num-batched-tokens 120 \
-              --max-num-seqs 60 \
-              --async-scheduling \
-              --gpu-memory-utilization 0.9 \
-              --block-size 128 \
-              --no-enable-prefix-caching \
+              --enable-expert-parallel \
+              --max-model-len 150000 \
+              --max-num-batched-tokens 180 \
+              --max-num-seqs 30 \
+              --block-size 32 \
+              --gpu-memory-utilization 0.95 \
+              --enable-chunked-prefill \
               --no-disable-hybrid-kv-cache-manager \
-              --safetensors-load-strategy 'prefetch' \
+              --no-enable-prefix-caching \
+              --async-scheduling \
+              --compilation-config '{"cudagraph_mode":"FULL_DECODE_ONLY"}' \
+              --quantization ascend \
               --tokenizer-mode deepseek_v4 \
               --tool-call-parser deepseek_v4 \
               --enable-auto-tool-choice \
               --reasoning-parser deepseek_v4 \
-              --model-loader-extra-config='{"enable_multithread_load": true, "num_threads": 128}' \
               --trust-remote-code \
-              --quantization ascend \
-              --speculative-config '{"num_speculative_tokens": 1, "method":"mtp", "enforce_eager": true}' \
-              --compilation-config '{"cudagraph_mode": "FULL_DECODE_ONLY"}' \
-              --additional-config '{
-                  "ascend_compilation_config":{
-                      "enable_npugraph_ex":true,
-                      "enable_static_kernel":false
-                  },
-              "enable_cpu_binding":true,
-              "recompute_scheduler_enable":true
-              }' \
+              --seed 1024 \
+              --model-loader-extra-config '{"enable_multithread_load":true,"num_threads":128}' \
+              --speculative-config '{"method":"dspark","num_speculative_tokens":5}' \
+              --additional-config '{"enable_cpu_binding":true,"ascend_compilation_config":{"enable_npugraph_ex":true,"enable_static_kernel":false},"multistream_overlap_shared_expert":true,"scheduler_config":{"recompute_scheduler_enable":true}}' \
               --kv-transfer-config \
-              '{"kv_connector": "MooncakeHybridConnector",
-              "kv_role": "kv_consumer",
-              "kv_port": "30800",
-              "engine_id": "8",
-              "kv_connector_extra_config": {
-                          "prefill": {
-                                  "dp_size": 2,
-                                  "tp_size": 16
-                          },
-                          "decode": {
-                                  "dp_size": 16,
-                                  "tp_size": 2
-                          }
-                  }
+              '{
+                "kv_connector": "MooncakeConnectorV2",
+                "kv_role": "kv_consumer",
+                "kv_port": 30100,
+                "kv_connector_extra_config": {
+                  "prefill": {"dp_size": 1, "tp_size": 2, "pp_size": 2, "pcp_size": 8},
+                  "decode": {"dp_size": 16, "tp_size": 2, "pp_size": 1, "pcp_size": 1}
+                }
               }'
           ```
-      - title: "代理验证"
+      - title: "启动服务"
         content: |-
-          全部启动完成后,经 prefill 主节点的代理端口发送 §6 请求;代理验证方法见
-          [Prefill-Decode 分离(Deepseek)](https://docs.vllm.ai/projects/ascend/en/v0.23.0/tutorials/features/pd_disaggregation_mooncake_multi_node.html)(钉版本化路径以防 latest 分叉)
-          (教程 §5.2.1)。
+          先启 Prefill 主节点再启工作节点;第一个参数为引擎端口:
+
+          ```shell
+          # Prefill 主节点
+          bash run_p_node0.sh 8000
+
+          # Prefill 工作节点(headless)
+          bash run_p_node1.sh 8000
+
+          # Decode 节点 0
+          python launch_online_dp.py --dp-size 16 --tp-size 2 --pcp-size 1 --dp-size-local 8 --dp-rank-start 0 --dp-address xx.xx.xx.3 --dp-rpc-port 12321 --vllm-start-port 8000
+
+          # Decode 节点 1
+          python launch_online_dp.py --dp-size 16 --tp-size 2 --pcp-size 1 --dp-size-local 8 --dp-rank-start 8 --dp-address xx.xx.xx.3 --dp-rpc-port 12321 --vllm-start-port 8000
+          ```
+      - title: "部署 P-D 分离代理"
+        content: |-
+          Mooncake 代理部署参见教程的
+          [Prefill-Decode Disaggregation (DeepSeek)](https://docs.vllm.ai/projects/ascend/en/latest/user_guide/deployment/pd_disaggregation_mooncake_multi_node.html)
+          指南。
 
 evaluation:
   accuracy:
     content: |-
       ### 使用 AISBench
 
-      详见[使用 AISBench](https://docs.vllm.ai/projects/ascend/zh-cn/latest/developer_guide/evaluation/using_ais_bench.html)。参考结果(教程 §7——全部 4 行已发布数据;多次评测取平均):
+      详见[使用 AISBench](https://docs.vllm.ai/projects/ascend/zh-cn/latest/developer_guide/evaluation/using_ais_bench.html)。参考结果(教程精度表的 A3 行;多次评测取平均):
 
       | 数据集 | 版本 | 指标 | 模式 | vllm-api-general-chat | 备注 |
       | ----- | ----- | ----- | ----- | ----- | ----- |
-      | GPQA | - | accuracy | gen | 91.41 | 0831 官方 W4A8 权重,启用 DSpark |
-      | GPQA | - | accuracy | gen | 89.90 | 2 台 Atlas 800 A3 (128GB × 8) |
-      | GSM8K | - | accuracy | gen | 96.21 | 2 台 Atlas 800 A3 (128GB × 8) |
-      | GSM8K | - | accuracy | gen | 97.54 | 950PR&950DT 产品, w4a4c8 |
+      | GPQA | - | accuracy | gen | 89.90 | 2 台 Atlas 800I A3 (128GB x 8) |
+      | GSM8K | - | accuracy | gen | 96.21 | 2 台 Atlas 800I A3 (128GB x 8) |
 
 performance:
   accuracy: |-
-    参考表见 evaluation.accuracy(教程 §7)。
+    参考表见 evaluation.accuracy(教程精度表)。
   benchmark: |-
-    AISBench 性能评测:[使用 AISBench 做性能评测](https://docs.vllm.ai/projects/ascend/zh-cn/latest/developer_guide/evaluation/using_ais_bench.html#execute-performance-evaluation)(教程 §8.1)。vLLM 压测:见 [vllm benchmark](https://docs.vllm.ai/en/latest/benchmarking/)(教程 §8.2;该文档仅有英文版)。钉定镜像 v0.23.0rc1-a3 上入口为
+    AISBench 性能评测:[使用 AISBench 做性能评测](https://docs.vllm.ai/projects/ascend/zh-cn/latest/developer_guide/evaluation/using_ais_bench.html#execute-performance-evaluation)。vLLM 压测:见 [vllm benchmark](https://docs.vllm.ai/en/latest/benchmarking/)。钉定镜像 v0.23.0rc1-a3 上入口为
     `vllm bench serve`(`vllm.benchmarks.benchmark_serving` 模块路径不可用)。
 
 tuning: |-
-  场景总览(教程 §9.1,A3 1P1D 参考):
+  场景总览(教程调优参考表,A3 行):
 
   | 场景 | 部署 | NPU 总数 | 权重 | 说明 |
   | --- | --- | --- | --- | --- |
-  | 短序列/高吞吐 | 1P1D(2P+2D A3) | 64 | 0813-w4a8 | Prefill DP4/TP8 16 seqs;Decode DP16/TP2 8 seqs;prefill 开 FUSED_MC2 |
+  | 短序列/高吞吐 | 1P1D(2P+2D A3) | 64 | 0813-w4a8 | Prefill DP1/TP2/PP2/PCP8,16 seqs/4096 batched tokens;Decode DP16/TP2,30 seqs/180 batched tokens;prefill 开 Fused MC2 |
   | 长上下文(约 1M 输入,参考) | 1P1D(2P+2D A3) | 64 | 0813-w4a8 | 双侧 DP2/TP16、2 seqs,decode batched tokens 16;FUSED_MC2 关(省显存) |
 
-  `--max-model-len 1048576` 为提示+生成总预算。W4A4C8(950 产品)将路由专家保持 W4A4
-  MXFP4、注意力/共享专家 W8A8 MXFP8、门控/压缩器/indexer/MTP 不量化;C8 为 950 产品上的
-  FP8 KV 缓存量化(教程 §10)。
+  `--max-model-len 1048576` 为提示与生成 token 的总预算。
 
   通用调优:[公开性能调优文档](https://docs.vllm.ai/projects/ascend/zh-cn/latest/developer_guide/performance_and_debug/optimization_and_tuning.html)
   与[特性矩阵](https://docs.vllm.ai/projects/ascend/zh-cn/latest/user_guide/support_matrix/feature_matrix.html)。
 
 faq: |-
-  常见环境、安装与通用参数问题参见[公共 FAQs](https://docs.vllm.ai/projects/ascend/zh-cn/latest/faqs.html)(教程 §10)。
+  常见环境、安装与通用参数问题参见[公共 FAQs](https://docs.vllm.ai/projects/ascend/zh-cn/latest/faqs.html)。
 
-  - **问:W4A4C8 超低比特量化权重如何保持精度?**
-
-    答:msmodelslim 混合精度策略——路由专家 W4A4 MXFP4;注意力线性与共享专家 W8A8 MXFP8;
-    门控/压缩投影/indexer/MTP 层保持高精度不量化。MXFP4/MXFP8 微缩格式按 32 元素分块、
-    块级对称 min-max 缩放。C8 是 950PR/950DT 产品上的动态 FP8 KV 缓存量化(注意力 KV 按
-    64 元素 tile 量化至 E4M3、scale 为 E8M0,RoPE 部分保持 BF16;indexer Q/K 经 Hadamard
-    旋转后逐 token FP8),仅由服务配置控制(教程 §10)。
 
 references:
   - title: "官方教程"
-    url: "https://docs.vllm.ai/projects/ascend/en/v0.23.0/tutorials/models/DeepSeek-V4-Pro.html"
+    url: "https://docs.vllm.ai/projects/ascend/en/latest/tutorials/models/DeepSeek-V4-Pro.html"
   - title: "模型权重 W4A8-MTP(ModelScope)"
     url: "https://www.modelscope.cn/models/Eco-Tech/DeepSeek-V4-Pro-w4a8-mtp"
-  - title: "msmodelslim W4A4C8 量化 yaml"
-    url: "https://gitcode.com/Ascend/msmodelslim/blob/master/lab_practice/deepseek_v4/deepseek_v4_pro_w4a4c8.yaml"
