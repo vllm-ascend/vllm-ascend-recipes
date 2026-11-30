@@ -1,0 +1,209 @@
+meta:
+  title: "Mixtral-8x7B-Instruct-v0.1"
+  slug: "mixtral-8x7b-instruct-v0.1"
+  provider: "mistralai"
+  description: "Mixtral 8x7B Instruct MoE 在昇腾 Atlas A3 上的部署 — TP4 + expert parallel BF16。"
+  date_added: "2026-11-06"
+  date_updated: "2026-11-30"
+  difficulty: intermediate
+  tasks:
+    - text-generation
+  performance_headline: "Atlas A3 TP4 EP BF16; GSM8K 69.37; PERF 1319/1319 ~383.9 tok/s"
+  related_recipes: []
+  hardware:
+    atlas_800_a3: verified
+    atlas_800_a2: experimental
+    atlas_300i_duo: experimental
+
+model:
+  model_id: "mistralai/Mixtral-8x7B-Instruct-v0.1"
+  min_vllm_version: "0.23.0"
+  architecture: moe
+  parameter_count: "46.7B"
+  active_parameters: "12.9B"
+  context_length: 32768
+  modality: text
+  base_args:
+    - "--trust-remote-code"
+    - "--served-model-name"
+    - "Mixtral"
+    - "--tensor-parallel-size"
+    - "4"
+    - "--enable-expert-parallel"
+    - "--max-model-len"
+    - "4096"
+    - "--dtype"
+    - "bfloat16"
+    - "--enforce-eager"
+    - "--block-size"
+    - "128"
+    - "--gpu-memory-utilization"
+    - "0.7"
+  base_env:
+    ASCEND_RT_VISIBLE_DEVICES: "0,1,2,3"
+    PYTORCH_NPU_ALLOC_CONF: "expandable_segments:True"
+    VLLM_USE_MODELSCOPE: "True"
+  docker_image:
+    atlas_800_a3: "quay.io/ascend/vllm-ascend:v0.23.0-a3"
+  nightly_required: false
+  install:
+    pip: false
+    docker:
+      command: "docker pull quay.io/ascend/vllm-ascend:v0.23.0-a3"
+      note: "需要四卡；完整挂载见 env_setup.container。"
+
+features: {}
+opt_in_features: []
+
+variants:
+  default:
+    precision: bf16
+    vram_minimum_gb: 64
+    description: "BF16 权重。Atlas A3 上 TP=4 + expert parallel。"
+
+compatible_strategies:
+  - single_node_A3
+
+hardware_overrides: {}
+strategy_overrides: {}
+dependencies: []
+guide: ""
+
+config_params:
+  max_model_len:
+    default: 4096
+    type: number
+    description: "实验室验证默认 4096；HBM 充足时可提高。"
+  gpu_memory_utilization:
+    default: 0.7
+    type: number
+    description: "实验室验证默认 0.7（4x64 GiB HBM）。"
+  port:
+    default: 8000
+    type: number
+    description: "HTTP 监听端口。"
+
+overview: |-
+  Mixtral-8x7B-Instruct-v0.1 昇腾 Atlas A3 菜谱（LightFight1 验收）。
+  Verified image `v0.23.0-a3`, TP4 + `--enable-expert-parallel`, GSM8K 69.37,
+  PERF 1319/1319 wall output ~383.9 tok/s.
+
+weight_download:
+  - weight_version: BF16
+    sources:
+      - source: ModelScope
+        url: https://www.modelscope.cn/models/LLM-Research/Mixtral-8x7B-Instruct-v0.1
+        command: |-
+          ```bash
+          pip install modelscope
+          modelscope download --model LLM-Research/Mixtral-8x7B-Instruct-v0.1
+          ```
+      - source: HuggingFace
+        url: https://huggingface.co/mistralai/Mixtral-8x7B-Instruct-v0.1
+        command: ""
+      - source: Modelers
+        url: ""
+        command: ""
+      - source: GitCode
+        url: ""
+        command: ""
+
+prerequisites:
+  - title: 模型权重
+    content: |-
+      | Weight Version | Hardware Requirements | Download Links |
+      |----------------|------------------------|----------------|
+      | BF16 | Atlas 800 A3，至少 4 卡（TP=4 + EP） | [ModelScope](https://www.modelscope.cn/models/LLM-Research/Mixtral-8x7B-Instruct-v0.1) |
+
+env_setup:
+  container:
+    A3:
+      content: |-
+        ```bash
+        export IMAGE=quay.io/ascend/vllm-ascend:v0.23.0-a3
+        export NAME=vllm-ascend
+
+        docker run --rm \
+            --name $NAME \
+            --net=host \
+            --shm-size=1g \
+            --device /dev/davinci0 \
+            --device /dev/davinci1 \
+            --device /dev/davinci2 \
+            --device /dev/davinci3 \
+            --device /dev/davinci_manager \
+            --device /dev/devmm_svm \
+            --device /dev/hisi_hdc \
+            -v /usr/local/dcmi:/usr/local/dcmi \
+            -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \
+            -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \
+            -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info \
+            -v /etc/ascend_install.info:/etc/ascend_install.info \
+            -v /root/.cache:/root/.cache \
+            -it $IMAGE bash
+        ```
+  pip:
+    content: |-
+      优先使用预编译 Ascend A3 镜像 `quay.io/ascend/vllm-ascend:v0.23.0-a3`。
+
+scenarios:
+  - npu: Atlas A3
+    precision: bf16
+    deployment: Single-Node
+    case: 单机 TP4 EP (A3)
+    tags: [a3-tp4-ep]
+    strategy: single_node_A3
+    steps:
+      - title: 启动服务
+        content: |-
+          ```bash
+          export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3
+          export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+          export VLLM_USE_MODELSCOPE=True
+
+          vllm serve your_model_path \
+            --trust-remote-code \
+            --host 0.0.0.0 \
+            --port {{port}} \
+            --served-model-name Mixtral \
+            --tensor-parallel-size 4 \
+            --enable-expert-parallel \
+            --max-model-len {{max_model_len}} \
+            --dtype bfloat16 \
+            --enforce-eager \
+            --block-size 128 \
+            --gpu-memory-utilization {{gpu_memory_utilization}}
+          ```
+      - title: 服务验证
+        content: |-
+          ```bash
+          curl http://localhost:<port>/v1/chat/completions \
+            -H "Content-Type: application/json" \
+            -d '{"model":"Mixtral","messages":[{"role":"user","content":"Who are you?"}],"max_tokens":64,"temperature":0}'
+          ```
+
+verification: |-
+  期望上述 chat curl 返回 HTTP 200。
+
+evaluation:
+  accuracy:
+    content: |-
+      Atlas A3 / `v0.23.0-a3`：AISBench GSM8K **69.37**（LightFight1 实验室）。
+
+performance:
+  benchmark: |-
+    Atlas A3 / `v0.23.0-a3`：PERF gsm8k str_perf **1319/1319**，墙钟输出吞吐约 **383.9 tok/s**。
+
+tuning: |-
+  验证路径保持 TP=4 并开启 `--enable-expert-parallel`。
+
+faq: |-
+  环境与安装问题见 [Public FAQs](https://docs.vllm.ai/projects/ascend/en/latest/faqs.html)。
+
+references:
+  - title: Mixtral-8x7B-Instruct-v0.1（ModelScope）
+    url: https://www.modelscope.cn/models/LLM-Research/Mixtral-8x7B-Instruct-v0.1
+  - title: Mixtral-8x7B-Instruct-v0.1（HuggingFace）
+    url: https://huggingface.co/mistralai/Mixtral-8x7B-Instruct-v0.1
+  - title: vLLM Ascend GitHub
+    url: https://github.com/vllm-project/vllm-ascend
