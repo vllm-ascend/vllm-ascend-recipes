@@ -62,7 +62,7 @@ features:
       VLLM_ASCEND_ENABLE_FLASHCOMM1: "1"
   prefix_caching:
     label: "Prefix Caching"
-    description: "Kept at its default (enabled) state in the A3 baseline — the tutorial's A3 baseline carries no disabling flag; --no-enable-prefix-caching appears in the PD decode template, and the DSpark scenario removes it to enable the feature."
+    description: "Kept at its default (enabled) state in the A3 baseline — the tutorial's A3 baseline carries no disabling flag; --no-enable-prefix-caching appears in the PD decode template only."
     args: ["--enable-prefix-caching"]
     flag_when_false: "--no-enable-prefix-caching"
 
@@ -296,34 +296,46 @@ scenarios:
           Expected: HTTP 200 OK with a `choices` field.
   - npu: Atlas 800I A3
     precision: W4A8
-    deployment: "Multi-Node"
-    case: "A3 with DSpark (0813-w4a8)"
+    deployment: "Multi-Node (two nodes)"
+    case: "A3 with DSpark (0813-w4a8, two nodes)"
     tags: [a3-multi]
     strategy: multi_node_dp
     steps:
-      - title: "Switch to the 0813-w4a8 checkpoint with DSpark"
+      - title: "Start the server (node 0 = master)"
         content: |-
           The official `DeepSeek-V4-Pro-0813-w4a8` checkpoint supports DSpark without a separate
-          draft-model path. Keep the DP2/TP16 topology; relative to scenario 0, change the serve
-          path to `your_model_path` pointing at the 0813-w4a8 checkpoint, `--block-size 32`,
-          `--max-num-seqs 16`, the speculative config, and the env set below
-          (the tutorial's DSpark tab of the deployment section). DSpark `num_speculative_tokens` must match on
-          all ranks. `VLLM_PREFIX_CACHE_RETENTION_INTERVAL` (4096) requires prefix caching to stay
-          enabled — remove `--no-enable-prefix-caching` for this scenario; the retention value must
-          be a non-negative multiple of `--block-size`:
+          draft-model path: this is the same two-node DP2/TP16 topology as the scenario above,
+          with the 0813-w4a8 checkpoint, `--block-size 32`, `--max-num-seqs 16`, the DSpark
+          speculative config and the env set below (the tutorial's DSpark tab of the deployment
+          section). DSpark `num_speculative_tokens` must match on all ranks.
+          `--attention_config.indexer_kv_dtype int8` (present in the tutorial commands) is
+          omitted: the pinned `v0.23.0rc1-a3` image rejects the flag at startup.
 
           ```bash
-          # env deltas vs scenario 0:
+          nic_name="xxx"
+          local_ip="xxx"
+          # node0_ip must be the local_ip of Node0 on every node.
+          node0_ip="xxxx"
+
+          export HCCL_IF_IP=$local_ip
+          export GLOO_SOCKET_IFNAME=$nic_name
+          export TP_SOCKET_IFNAME=$nic_name
+          export HCCL_SOCKET_IFNAME=$nic_name
+          export HCCL_OP_EXPANSION_MODE="AIV"
           export HCCL_BUFFSIZE=1024
-          export VLLM_ENGINE_READY_TIMEOUT_S=7200
-          export HCCL_CONNECT_TIMEOUT=7200
+          export HCCL_CONNECT_TIMEOUT=1200
+          export HCCL_EXEC_TIMEOUT=3600
+          export VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=3000
           export ASCEND_CONNECT_TIMEOUT=10000
           export ASCEND_TRANSFER_TIMEOUT=10000
-          export VLLM_RPC_TIMEOUT=1800000
+          export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+          export OMP_PROC_BIND=false
+          export OMP_NUM_THREADS=10
+          export TASK_QUEUE_ENABLE=1
+          export VLLM_USE_V2_MODEL_RUNNER=1
           export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/lib/
-          # prefix caching must stay enabled for VLLM_PREFIX_CACHE_RETENTION_INTERVAL:
-          # (remove --no-enable-prefix-caching if present)
-          export VLLM_PREFIX_CACHE_RETENTION_INTERVAL=4096
+          # 790G weights exceed the default engine-ready timeout on first load (first-party run)
+          export VLLM_ENGINE_READY_TIMEOUT_S=7200
 
           vllm serve your_model_path \
             --host 0.0.0.0 \
@@ -332,6 +344,46 @@ scenarios:
             --data-parallel-rpc-port 13399 \
             --data-parallel-size 2 \
             --data-parallel-size-local 1 \
+            --tensor-parallel-size 16 \
+            --enable-expert-parallel \
+            --served-model-name dsv4 \
+            --max-model-len 135000 \
+            --max-num-batched-tokens 4096 \
+            --max-num-seqs 16 \
+            --gpu-memory-utilization 0.9 \
+            --block-size 32 \
+            --tokenizer-mode deepseek_v4 \
+            --tool-call-parser deepseek_v4 \
+            --enable-auto-tool-choice \
+            --reasoning-parser deepseek_v4 \
+            --model-loader-extra-config='{"enable_multithread_load": true, "num_threads": 128}' \
+            --quantization ascend \
+            --speculative-config '{"num_speculative_tokens": 5,"method": "dspark","enforce_eager": true}' \
+            --compilation-config '{"cudagraph_mode":"FULL_DECODE_ONLY"}' \
+            --additional-config '
+              {"ascend_compilation_config":{
+                  "enable_npugraph_ex":true,
+                  "enable_static_kernel":false
+                  },
+              "enable_cpu_binding": true,
+              "enable_flashcomm1": true,
+              "multistream_overlap_shared_expert":true}'
+          ```
+      - title: "Start the server (node 1, headless)"
+        content: |-
+          Same environment variables as node 0. The node-1 serve command adds `--headless`
+          and `--data-parallel-start-rank 1` (per the tutorial's Node1 block):
+
+          ```bash
+          vllm serve your_model_path \
+            --host 0.0.0.0 \
+            --port 8000 \
+            --headless \
+            --data-parallel-address $node0_ip \
+            --data-parallel-rpc-port 13399 \
+            --data-parallel-size 2 \
+            --data-parallel-size-local 1 \
+            --data-parallel-start-rank 1 \
             --tensor-parallel-size 16 \
             --enable-expert-parallel \
             --served-model-name dsv4 \

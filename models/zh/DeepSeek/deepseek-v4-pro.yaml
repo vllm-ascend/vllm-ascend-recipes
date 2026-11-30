@@ -62,7 +62,7 @@ features:
       VLLM_ASCEND_ENABLE_FLASHCOMM1: "1"
   prefix_caching:
     label: "前缀缓存"
-    description: "A3 基线保持默认(启用)态——教程的 A3 基线未携带关闭参数;--no-enable-prefix-caching 见于 PD decode 模板,DSpark 场景须移除该参数以启用本特性。"
+    description: "A3 基线保持默认(启用)态——教程的 A3 基线未携带关闭参数;--no-enable-prefix-caching 仅见于 PD decode 模板。"
     args: ["--enable-prefix-caching"]
     flag_when_false: "--no-enable-prefix-caching"
 
@@ -294,32 +294,45 @@ scenarios:
           预期:HTTP 200 OK 且含 `choices` 字段。
   - npu: Atlas 800I A3
     precision: W4A8
-    deployment: "多节点"
-    case: "A3 + DSpark(0813-w4a8)"
+    deployment: "多节点(两节点)"
+    case: "A3 + DSpark(0813-w4a8,两节点)"
     tags: [a3-multi]
     strategy: multi_node_dp
     steps:
-      - title: "切换到内置 DSpark 的 0813-w4a8 检查点"
+      - title: "启动服务(节点 0 = 主节点)"
         content: |-
-          官方 `DeepSeek-V4-Pro-0813-w4a8` 检查点无需单独 draft 路径即可用 DSpark。保持
-          DP2/TP16 拓扑;相对场景 0,变更:serve 路径换为指向 0813-w4a8 检查点的
-          `your_model_path`、`--block-size 32`、`--max-num-seqs 16`、speculative 配置、
-          以及下方环境集(教程部署小节的 DSpark 标签页)。DSpark `num_speculative_tokens`
-          全 rank 一致。`VLLM_PREFIX_CACHE_RETENTION_INTERVAL`(4096)要求前缀缓存保持启用
-          ——本场景须移除 `--no-enable-prefix-caching`;该值须为 `--block-size` 的非负整数倍:
+          官方 `DeepSeek-V4-Pro-0813-w4a8` 检查点无需单独 draft 路径即可用 DSpark:与上一场景
+          相同的两节点 DP2/TP16 拓扑,换 0813-w4a8 检查点、`--block-size 32`、
+          `--max-num-seqs 16`、DSpark speculative 配置与下方环境集
+          (教程部署小节的 DSpark 标签页)。DSpark `num_speculative_tokens` 全 rank 一致。
+          教程命令中的 `--attention_config.indexer_kv_dtype int8` 此处省略:pinned
+          `v0.23.0rc1-a3` 镜像启动时拒绝该参数。
 
           ```bash
-          # env deltas vs scenario 0:
+          nic_name="xxx"
+          local_ip="xxx"
+          # node0_ip 必须是 Node0 在所有节点上的本机 IP。
+          node0_ip="xxxx"
+
+          export HCCL_IF_IP=$local_ip
+          export GLOO_SOCKET_IFNAME=$nic_name
+          export TP_SOCKET_IFNAME=$nic_name
+          export HCCL_SOCKET_IFNAME=$nic_name
+          export HCCL_OP_EXPANSION_MODE="AIV"
           export HCCL_BUFFSIZE=1024
-          export VLLM_ENGINE_READY_TIMEOUT_S=7200
-          export HCCL_CONNECT_TIMEOUT=7200
+          export HCCL_CONNECT_TIMEOUT=1200
+          export HCCL_EXEC_TIMEOUT=3600
+          export VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=3000
           export ASCEND_CONNECT_TIMEOUT=10000
           export ASCEND_TRANSFER_TIMEOUT=10000
-          export VLLM_RPC_TIMEOUT=1800000
+          export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+          export OMP_PROC_BIND=false
+          export OMP_NUM_THREADS=10
+          export TASK_QUEUE_ENABLE=1
+          export VLLM_USE_V2_MODEL_RUNNER=1
           export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/lib/
-          # prefix caching must stay enabled for VLLM_PREFIX_CACHE_RETENTION_INTERVAL:
-          # (remove --no-enable-prefix-caching if present)
-          export VLLM_PREFIX_CACHE_RETENTION_INTERVAL=4096
+          # 790G 权重首次加载超出默认引擎就绪超时(第一方实测)
+          export VLLM_ENGINE_READY_TIMEOUT_S=7200
 
           vllm serve your_model_path \
             --host 0.0.0.0 \
@@ -328,6 +341,46 @@ scenarios:
             --data-parallel-rpc-port 13399 \
             --data-parallel-size 2 \
             --data-parallel-size-local 1 \
+            --tensor-parallel-size 16 \
+            --enable-expert-parallel \
+            --served-model-name dsv4 \
+            --max-model-len 135000 \
+            --max-num-batched-tokens 4096 \
+            --max-num-seqs 16 \
+            --gpu-memory-utilization 0.9 \
+            --block-size 32 \
+            --tokenizer-mode deepseek_v4 \
+            --tool-call-parser deepseek_v4 \
+            --enable-auto-tool-choice \
+            --reasoning-parser deepseek_v4 \
+            --model-loader-extra-config='{"enable_multithread_load": true, "num_threads": 128}' \
+            --quantization ascend \
+            --speculative-config '{"num_speculative_tokens": 5,"method": "dspark","enforce_eager": true}' \
+            --compilation-config '{"cudagraph_mode":"FULL_DECODE_ONLY"}' \
+            --additional-config '
+              {"ascend_compilation_config":{
+                  "enable_npugraph_ex":true,
+                  "enable_static_kernel":false
+                  },
+              "enable_cpu_binding": true,
+              "enable_flashcomm1": true,
+              "multistream_overlap_shared_expert":true}'
+          ```
+      - title: "启动服务(节点 1,headless)"
+        content: |-
+          环境变量与节点 0 相同。节点 1 的 serve 命令增加 `--headless` 与
+          `--data-parallel-start-rank 1`(依教程 Node1 块):
+
+          ```bash
+          vllm serve your_model_path \
+            --host 0.0.0.0 \
+            --port 8000 \
+            --headless \
+            --data-parallel-address $node0_ip \
+            --data-parallel-rpc-port 13399 \
+            --data-parallel-size 2 \
+            --data-parallel-size-local 1 \
+            --data-parallel-start-rank 1 \
             --tensor-parallel-size 16 \
             --enable-expert-parallel \
             --served-model-name dsv4 \
