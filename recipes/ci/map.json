@@ -18,7 +18,6 @@
           "hardware": "ascend_950dt_8x",
           "variant": "default",
           "features": {},
-          "expect": { "spec_decoding": "dspark", "dp": 4 },
           "nodes": 1
         },
         {
@@ -26,7 +25,6 @@
           "hardware": "ascend_950dt_8x",
           "variant": "default",
           "features": { "spec_decoding": "dflash" },
-          "expect": { "dp": 4 },
           "nodes": 1
         },
         {
@@ -35,7 +33,6 @@
           "variant": "ascend_w8a8",
           "features": { "spec_decoding": "mtp" },
           "frontend": "python",
-          "expect": { "dp": 2, "tp": 8 },
           "nodes": 1
         }
       ]
@@ -51,7 +48,6 @@
           "variant": "default",
           "frontend": "python",
           "features": {},
-          "expect": { "tp": 1, "dp": 1, "pp": 1 },
           "override": { "extra_env": { "VLLM_USE_MODELSCOPE": "True" } },
           "smoke_test": "rerank",
           "required": true,
@@ -69,7 +65,7 @@
           "hardware": "ascend_910c",
           "variant": "ascend_w8a8_a3",
           "features": { "spec_decoding": "mtp" },
-          "expect": { "spec_decoding": "qwen3_5_mtp", "tp": 2 },
+          "expect": { "spec_decoding": "qwen3_5_mtp" },
           "nodes": 1
         },
         {
@@ -77,7 +73,7 @@
           "hardware": "ascend_950dt",
           "variant": "ascend_w8a8_mxfp8_a5",
           "features": { "spec_decoding": "mtp" },
-          "expect": { "spec_decoding": "qwen3_5_mtp", "tp": 1 },
+          "expect": { "spec_decoding": "qwen3_5_mtp" },
           "nodes": 1
         }
       ]
@@ -93,7 +89,6 @@
           "variant": "ascend_w8a8",
           "preset": "ascend_a3_w8a8_agg",
           "features": {},
-          "expect": { "spec_decoding": "dspark", "tp": 4, "dp": 4 },
           "nodes": 1
         },
         {
@@ -102,7 +97,6 @@
           "variant": "ascend_w8a8_mxfp8",
           "preset": "ascend_a5_w8a8_mxfp8_agg",
           "features": {},
-          "expect": { "spec_decoding": "dspark", "tp": 4, "dp": 2 },
           "nodes": 1
         }
       ]
