@@ -560,7 +560,7 @@ scenarios:
       - title: "Deploy the P-D disaggregation proxy"
         content: |-
           Refer to the tutorial's
-          [Prefill-Decode Disaggregation (DeepSeek)](https://docs.vllm.ai/projects/ascend/en/latest/user_guide/deployment/pd_disaggregation_mooncake_multi_node.html)
+          [Prefill-Decode Disaggregation (DeepSeek)](https://docs.vllm.ai/projects/ascend/en/latest/tutorials/features/pd_disaggregation_mooncake_multi_node.html)
           guide to deploy the Mooncake proxy.
 
 evaluation:

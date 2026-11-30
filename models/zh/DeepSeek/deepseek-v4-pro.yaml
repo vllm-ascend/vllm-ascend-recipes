@@ -546,7 +546,7 @@ scenarios:
       - title: "部署 P-D 分离代理"
         content: |-
           Mooncake 代理部署参见教程的
-          [Prefill-Decode Disaggregation (DeepSeek)](https://docs.vllm.ai/projects/ascend/en/latest/user_guide/deployment/pd_disaggregation_mooncake_multi_node.html)
+          [Prefill-Decode Disaggregation (DeepSeek)](https://docs.vllm.ai/projects/ascend/en/latest/tutorials/features/pd_disaggregation_mooncake_multi_node.html)
           指南。
 
 evaluation:
