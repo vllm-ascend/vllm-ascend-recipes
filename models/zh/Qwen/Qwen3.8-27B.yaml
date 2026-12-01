@@ -176,7 +176,7 @@ scenarios:
           export HCCL_BUFFSIZE=512
           export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
 
-          vllm serve your_model_path \
+          vllm serve $MODEL_PATH \
               --host 0.0.0.0 \
               --port 8000 \
               --data-parallel-size 1 \
@@ -184,10 +184,10 @@ scenarios:
               --quantization ascend \
               --served-model-name qwen3.8 \
               --max-num-seqs 4 \
-              --max-model-len 8192 \
+              --max-model-len {{max_model_len}} \
               --max-num-batched-tokens 2048 \
               --trust-remote-code \
-              --gpu-memory-utilization 0.65 \
+              --gpu-memory-utilization {{gpu_memory_utilization}} \
               --enforce-eager
           ```
 
