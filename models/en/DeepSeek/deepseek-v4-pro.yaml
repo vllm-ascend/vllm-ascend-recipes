@@ -108,9 +108,9 @@ weight_download:
 prerequisites:
 - title: Model Weight
   content: |-
-    See the two variants in weight_download. `modelscope download` places weights under the source org directory (e.g.
-    `.../hub/models/Eco-Tech/DeepSeek-V4-Pro-w4a8-mtp`); keep the serve path consistent
-    with wherever the weights land (the tutorial's examples assume the cache root).
+    Download one of the two checkpoints in weight_download. The serve commands
+    reference `your_model_path` (or `/path/to/...` in the PD scripts) — point
+    those at wherever the checkpoint lands on your nodes.
 
 - title: Verify Multi-node Communication (Optional)
   content: |-
@@ -176,6 +176,26 @@ scenarios:
     tags: [a3-multi]
     strategy: multi_node_dp
     steps:
+      - title: "Pick the checkpoint and speculative mode"
+        content: |-
+          Two validated checkpoints share this 2-node DP2/TP16 topology; edit the
+          marked lines in the commands below instead of switching scenarios:
+
+          - **MTP (default, as written):** `Eco-Tech/DeepSeek-V4-Pro-w4a8-mtp`,
+            `--speculative-config '{"num_speculative_tokens": 1,"method": "mtp","enforce_eager": true}'`,
+            `--block-size 128`, `--max-num-seqs 32`, env as printed.
+          - **DSpark:** `Eco-Tech/DeepSeek-V4-Pro-0813-w4a8` (the DSpark draft
+            weights are built in, no separate draft path) — change the serve
+            path, `--block-size` to `32`, `--max-num-seqs` to `16`, the
+            speculative config to
+            `{"num_speculative_tokens": 5,"method": "dspark","enforce_eager": true}`,
+            and the env deltas: `HCCL_BUFFSIZE` `2048`→`1024`; add
+            `HCCL_CONNECT_TIMEOUT=1200`, `HCCL_EXEC_TIMEOUT=3600`,
+            `VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=3000`,
+            `ASCEND_CONNECT_TIMEOUT=10000`, `ASCEND_TRANSFER_TIMEOUT=10000`,
+            `VLLM_USE_V2_MODEL_RUNNER=1`,
+            `LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/lib/`.
+            The speculative token count must match on all ranks.
       - title: "Start the server (node 0 = master)"
         content: |-
           `DeepSeek-V4-Pro-w4a8-mtp` requires 2x Atlas 800 A3 (128G x 8) per the tutorial; a first-party run also completed on the lower-spec
@@ -183,6 +203,8 @@ scenarios:
           (key parameters per the tutorial):
 
           ```bash
+          # MTP variant as printed; for the DSpark variant see the first step of
+          # this scenario (path / block-size / max-num-seqs / spec config / env).
           nic_name="xxx"
           local_ip="xxx"
           node0_ip="xxxx"
@@ -238,6 +260,7 @@ scenarios:
           and `--data-parallel-start-rank 1` (per the tutorial's Node1 block):
 
           ```bash
+          # DSpark variant: apply the same edits listed in the first step.
           vllm serve your_model_path \
             --host 0.0.0.0 \
             --port 8000 \
@@ -296,121 +319,6 @@ scenarios:
           Expected: HTTP 200 OK with a `choices` field.
   - npu: Atlas 800I A3
     precision: W4A8
-    deployment: "Multi-Node (two nodes)"
-    case: "A3 with DSpark (0813-w4a8, two nodes)"
-    tags: [a3-multi]
-    strategy: multi_node_dp
-    steps:
-      - title: "Start the server (node 0 = master)"
-        content: |-
-          The official `DeepSeek-V4-Pro-0813-w4a8` checkpoint supports DSpark without a separate
-          draft-model path: this is the same two-node DP2/TP16 topology as the scenario above,
-          with the 0813-w4a8 checkpoint, `--block-size 32`, `--max-num-seqs 16`, the DSpark
-          speculative config and the env set below (the tutorial's DSpark tab of the deployment
-          section). DSpark `num_speculative_tokens` must match on all ranks.
-          `--attention_config.indexer_kv_dtype int8` (present in the tutorial commands) is
-          omitted: the pinned `v0.23.0rc1-a3` image rejects the flag at startup.
-
-          ```bash
-          nic_name="xxx"
-          local_ip="xxx"
-          # node0_ip must be the local_ip of Node0 on every node.
-          node0_ip="xxxx"
-
-          export HCCL_IF_IP=$local_ip
-          export GLOO_SOCKET_IFNAME=$nic_name
-          export TP_SOCKET_IFNAME=$nic_name
-          export HCCL_SOCKET_IFNAME=$nic_name
-          export HCCL_OP_EXPANSION_MODE="AIV"
-          export HCCL_BUFFSIZE=1024
-          export HCCL_CONNECT_TIMEOUT=1200
-          export HCCL_EXEC_TIMEOUT=3600
-          export VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=3000
-          export ASCEND_CONNECT_TIMEOUT=10000
-          export ASCEND_TRANSFER_TIMEOUT=10000
-          export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
-          export OMP_PROC_BIND=false
-          export OMP_NUM_THREADS=10
-          export TASK_QUEUE_ENABLE=1
-          export VLLM_USE_V2_MODEL_RUNNER=1
-          export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/lib/
-          # 790G weights exceed the default engine-ready timeout on first load (first-party run)
-          export VLLM_ENGINE_READY_TIMEOUT_S=7200
-
-          vllm serve your_model_path \
-            --host 0.0.0.0 \
-            --port 8000 \
-            --data-parallel-address $node0_ip \
-            --data-parallel-rpc-port 13399 \
-            --data-parallel-size 2 \
-            --data-parallel-size-local 1 \
-            --tensor-parallel-size 16 \
-            --enable-expert-parallel \
-            --served-model-name dsv4 \
-            --max-model-len 135000 \
-            --max-num-batched-tokens 4096 \
-            --max-num-seqs 16 \
-            --gpu-memory-utilization 0.9 \
-            --block-size 32 \
-            --tokenizer-mode deepseek_v4 \
-            --tool-call-parser deepseek_v4 \
-            --enable-auto-tool-choice \
-            --reasoning-parser deepseek_v4 \
-            --model-loader-extra-config='{"enable_multithread_load": true, "num_threads": 128}' \
-            --quantization ascend \
-            --speculative-config '{"num_speculative_tokens": 5,"method": "dspark","enforce_eager": true}' \
-            --compilation-config '{"cudagraph_mode":"FULL_DECODE_ONLY"}' \
-            --additional-config '
-              {"ascend_compilation_config":{
-                  "enable_npugraph_ex":true,
-                  "enable_static_kernel":false
-                  },
-              "enable_cpu_binding": true,
-              "enable_flashcomm1": true,
-              "multistream_overlap_shared_expert":true}'
-          ```
-      - title: "Start the server (node 1, headless)"
-        content: |-
-          Same environment variables as node 0. The node-1 serve command adds `--headless`
-          and `--data-parallel-start-rank 1` (per the tutorial's Node1 block):
-
-          ```bash
-          vllm serve your_model_path \
-            --host 0.0.0.0 \
-            --port 8000 \
-            --headless \
-            --data-parallel-address $node0_ip \
-            --data-parallel-rpc-port 13399 \
-            --data-parallel-size 2 \
-            --data-parallel-size-local 1 \
-            --data-parallel-start-rank 1 \
-            --tensor-parallel-size 16 \
-            --enable-expert-parallel \
-            --served-model-name dsv4 \
-            --max-model-len 135000 \
-            --max-num-batched-tokens 4096 \
-            --max-num-seqs 16 \
-            --gpu-memory-utilization 0.9 \
-            --block-size 32 \
-            --tokenizer-mode deepseek_v4 \
-            --tool-call-parser deepseek_v4 \
-            --enable-auto-tool-choice \
-            --reasoning-parser deepseek_v4 \
-            --model-loader-extra-config='{"enable_multithread_load": true, "num_threads": 128}' \
-            --quantization ascend \
-            --speculative-config '{"num_speculative_tokens": 5,"method": "dspark","enforce_eager": true}' \
-            --compilation-config '{"cudagraph_mode":"FULL_DECODE_ONLY"}' \
-            --additional-config '
-              {"ascend_compilation_config":{
-                  "enable_npugraph_ex":true,
-                  "enable_static_kernel":false
-                  },
-              "enable_cpu_binding": true,
-              "enable_flashcomm1": true,
-              "multistream_overlap_shared_expert":true}'
-          ```
-  - npu: Atlas 800I A3
-    precision: W4A8
     deployment: "Multi-Node PD Separation"
     case: "PD Disaggregation 2P+2D, one PP2+PCP8 Prefill engine (Mooncake)"
     tags: [a3-pd]
@@ -438,11 +346,11 @@ scenarios:
           Newer tutorials also add `--attention_config.indexer_kv_dtype int8`; the
           pinned v0.23.0rc1-a3 image rejects that flag at startup, so it stays
           omitted here.
-      - title: "Prefill master script (run_p_node0.sh)"
+      - title: "Start the Prefill pool (P)"
         content: |-
-          Save as `run_p_node0.sh`; `--port $1` takes the engine port from the first
-          script argument (`bash run_p_node0.sh 8000`). `--master-addr` must point at
-          this node's service IP:
+          Master script — save as `run_p_node0.sh`; `--port $1` takes the engine
+          port from the first script argument. `--master-addr` must point at this
+          node's service IP:
 
           ```bash
           #!/usr/bin/env bash
@@ -511,17 +419,96 @@ scenarios:
                 }
               }'
           ```
-      - title: "Prefill worker script (run_p_node1.sh)"
+
+          Worker script — save as `run_p_node1.sh` on the second Prefill node: the
+          master script with the four per-node edits already applied (this node's
+          `local_ip`, `--node-rank 1`, `--headless`, and the unique kv port
+          `30200`):
+
+          ```bash
+          #!/usr/bin/env bash
+          # nic_name is the network interface that owns local_ip on the current node.
+          nic_name="xxx"
+          local_ip="xxx"
+
+          # node0_ip must be the local_ip of the master node of this instance.
+          node0_ip="xxxx"
+
+          export HCCL_IF_IP="$local_ip"
+          export GLOO_SOCKET_IFNAME="$nic_name"
+          export TP_SOCKET_IFNAME="$nic_name"
+          export HCCL_SOCKET_IFNAME="$nic_name"
+          export VLLM_USE_V2_MODEL_RUNNER=1
+          export HCCL_OP_EXPANSION_MODE="AIV"
+          export HCCL_BUFFSIZE=1024
+          export HCCL_CONNECT_TIMEOUT=1200
+          export HCCL_EXEC_TIMEOUT=3600
+          export VLLM_RPC_TIMEOUT=3600000
+          export VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=3000
+          export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+          export VLLM_PP_LAYER_PARTITION="32,29"
+
+          vllm serve /path/to/DeepSeek-V4-Pro-0813-w4a8 \
+              --tensor-parallel-size 2 \
+              --prefill-context-parallel-size 8 \
+              --host 0.0.0.0 \
+              --port $1 \
+              --nnodes 2 \
+              --node-rank 1 \
+              --headless \
+              --master-addr $node0_ip \
+              --master-port 12321 \
+              --data-parallel-size 1 \
+              --pipeline-parallel-size 2 \
+              --decode-context-parallel-size 1 \
+              --served-model-name dsv4 \
+              --enable-expert-parallel \
+              --max-model-len 150000 \
+              --max-num-batched-tokens 4096 \
+              --max-num-seqs 16 \
+              --block-size 32 \
+              --gpu-memory-utilization 0.92 \
+              --enable-chunked-prefill \
+              --no-disable-hybrid-kv-cache-manager \
+              --enable-prefix-caching \
+              --enforce-eager \
+              --quantization ascend \
+              --tokenizer-mode deepseek_v4 \
+              --tool-call-parser deepseek_v4 \
+              --enable-auto-tool-choice \
+              --reasoning-parser deepseek_v4 \
+              --trust-remote-code \
+              --seed 1024 \
+              --model-loader-extra-config '{"enable_multithread_load":true,"num_threads":128}' \
+              --speculative-config '{"method":"dspark","num_speculative_tokens":5,"enforce_eager":true}' \
+              --additional-config '{"enable_cpu_binding":true,"enable_flashcomm1":true,"enable_fused_mc2":1}' \
+              --kv-transfer-config \
+              '{
+                "kv_connector": "MooncakeConnectorV2",
+                "kv_role": "kv_producer",
+                "kv_port": 30200,
+                "kv_connector_extra_config": {
+                  "prefill": {"dp_size": 1, "tp_size": 2, "pp_size": 2, "pcp_size": 8},
+                  "decode": {"dp_size": 16, "tp_size": 2, "pp_size": 1, "pcp_size": 1}
+                }
+              }'
+          ```
+
+          Start order — master first, then the worker (the first argument is the
+          engine port):
+
+          ```shell
+          # Prefill master node
+          bash run_p_node0.sh 8000
+
+          # Prefill worker node (headless)
+          bash run_p_node1.sh 8000
+          ```
+      - title: "Start the Decode pool (D)"
         content: |-
-          Same content as `run_p_node0.sh` with four changes: set `local_ip` to this
-          node's IP, keep `node0_ip` as the master node's service IP, change
-          `--node-rank` to `1`, and append `--headless` to `vllm serve` so the node
-          runs only its PP stage without an API server. Assign this node a unique
-          kv port, for example `"kv_port":"30200"`.
-      - title: "Decode engine template (run_dp_template.sh)"
-        content: |-
-          Save on both Decode nodes next to `launch_online_dp.py`. The launcher
-          supplies the visible devices, service port and parallel parameters:
+          Engine template — save as `run_dp_template.sh` on both Decode nodes next
+          to `launch_online_dp.py`. The launcher supplies the visible devices,
+          service port and parallel parameters:
 
           ```bash
           local_ip="xx.xx.xx.x"
@@ -591,18 +578,10 @@ scenarios:
                 }
               }'
           ```
-      - title: "Start the service"
-        content: |-
-          Start the Prefill master before its worker; the first argument is the
-          engine port:
+          Start order — run the launcher on both Decode nodes after the Prefill
+          pool is healthy:
 
           ```shell
-          # Prefill master node
-          bash run_p_node0.sh 8000
-
-          # Prefill worker node (headless)
-          bash run_p_node1.sh 8000
-
           # Decode node 0
           python launch_online_dp.py --dp-size 16 --tp-size 2 --pcp-size 1 --dp-size-local 8 --dp-rank-start 0 --dp-address xx.xx.xx.3 --dp-rpc-port 12321 --vllm-start-port 8000
 

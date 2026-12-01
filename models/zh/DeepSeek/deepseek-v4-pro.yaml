@@ -108,9 +108,8 @@ weight_download:
 prerequisites:
 - title: 模型权重
   content: |-
-    两个变体见 weight_download。`modelscope download` 会将权重落到来源 org 目录
-    (如 `.../hub/models/Eco-Tech/DeepSeek-V4-Pro-w4a8-mtp`)——serve 路径与权重实际
-    落点保持一致(教程示例假设缓存根目录)。
+    从 weight_download 的两个检查点中下载其一。serve 命令引用 `your_model_path`
+    (PD 脚本内为 `/path/to/...`)——将其指向检查点在节点上的实际落点即可。
 
 - title: 多节点通信验证(可选)
   content: |-
@@ -175,6 +174,24 @@ scenarios:
     tags: [a3-multi]
     strategy: multi_node_dp
     steps:
+      - title: "选择检查点与投机模式"
+        content: |-
+          两个已验证检查点共用此 2 节点 DP2/TP16 拓扑;直接在下方命令中编辑标注行,
+          无需切换场景:
+
+          - **MTP(默认,即命令原样):** `Eco-Tech/DeepSeek-V4-Pro-w4a8-mtp`,
+            `--speculative-config '{"num_speculative_tokens": 1,"method": "mtp","enforce_eager": true}'`,
+            `--block-size 128`、`--max-num-seqs 32`,env 如打印所示。
+          - **DSpark:** `Eco-Tech/DeepSeek-V4-Pro-0813-w4a8`(DSpark draft 权重内置,
+            无需单独 draft 路径)——改 serve 路径、`--block-size` 为 `32`、
+            `--max-num-seqs` 为 `16`、投机配置为
+            `{"num_speculative_tokens": 5,"method": "dspark","enforce_eager": true}`,
+            以及 env 差异:`HCCL_BUFFSIZE` `2048`→`1024`;新增
+            `HCCL_CONNECT_TIMEOUT=1200`、`HCCL_EXEC_TIMEOUT=3600`、
+            `VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=3000`、`ASCEND_CONNECT_TIMEOUT=10000`、
+            `ASCEND_TRANSFER_TIMEOUT=10000`、`VLLM_USE_V2_MODEL_RUNNER=1`、
+            `LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/lib/`。
+            投机 token 数须全 rank 一致。
       - title: "启动服务(节点 0 = 主节点)"
         content: |-
           `DeepSeek-V4-Pro-w4a8-mtp` 依教程需要 2 台 Atlas 800 A3(128G x 8);更低配的 2 台 Atlas 800T A3(64G x 8)SKU 上第一方实测
@@ -182,6 +199,7 @@ scenarios:
           `--data-parallel-start-rank`(依教程关键参数):
 
           ```bash
+          # MTP 变体如原样;DSpark 变体见本场景第一步(路径/block-size/max-num-seqs/投机配置/env)。
           nic_name="xxx"
           local_ip="xxx"
           node0_ip="xxxx"
@@ -237,6 +255,7 @@ scenarios:
           `--data-parallel-start-rank 1`(依教程 Node1 块):
 
           ```bash
+          # DSpark 变体:应用第一步所列的相同编辑。
           vllm serve your_model_path \
             --host 0.0.0.0 \
             --port 8000 \
@@ -294,120 +313,6 @@ scenarios:
           预期:HTTP 200 OK 且含 `choices` 字段。
   - npu: Atlas 800I A3
     precision: W4A8
-    deployment: "多节点(两节点)"
-    case: "A3 + DSpark(0813-w4a8,两节点)"
-    tags: [a3-multi]
-    strategy: multi_node_dp
-    steps:
-      - title: "启动服务(节点 0 = 主节点)"
-        content: |-
-          官方 `DeepSeek-V4-Pro-0813-w4a8` 检查点无需单独 draft 路径即可用 DSpark:与上一场景
-          相同的两节点 DP2/TP16 拓扑,换 0813-w4a8 检查点、`--block-size 32`、
-          `--max-num-seqs 16`、DSpark speculative 配置与下方环境集
-          (教程部署小节的 DSpark 标签页)。DSpark `num_speculative_tokens` 全 rank 一致。
-          教程命令中的 `--attention_config.indexer_kv_dtype int8` 此处省略:pinned
-          `v0.23.0rc1-a3` 镜像启动时拒绝该参数。
-
-          ```bash
-          nic_name="xxx"
-          local_ip="xxx"
-          # node0_ip 必须是 Node0 在所有节点上的本机 IP。
-          node0_ip="xxxx"
-
-          export HCCL_IF_IP=$local_ip
-          export GLOO_SOCKET_IFNAME=$nic_name
-          export TP_SOCKET_IFNAME=$nic_name
-          export HCCL_SOCKET_IFNAME=$nic_name
-          export HCCL_OP_EXPANSION_MODE="AIV"
-          export HCCL_BUFFSIZE=1024
-          export HCCL_CONNECT_TIMEOUT=1200
-          export HCCL_EXEC_TIMEOUT=3600
-          export VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=3000
-          export ASCEND_CONNECT_TIMEOUT=10000
-          export ASCEND_TRANSFER_TIMEOUT=10000
-          export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
-          export OMP_PROC_BIND=false
-          export OMP_NUM_THREADS=10
-          export TASK_QUEUE_ENABLE=1
-          export VLLM_USE_V2_MODEL_RUNNER=1
-          export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/lib/
-          # 790G 权重首次加载超出默认引擎就绪超时(第一方实测)
-          export VLLM_ENGINE_READY_TIMEOUT_S=7200
-
-          vllm serve your_model_path \
-            --host 0.0.0.0 \
-            --port 8000 \
-            --data-parallel-address $node0_ip \
-            --data-parallel-rpc-port 13399 \
-            --data-parallel-size 2 \
-            --data-parallel-size-local 1 \
-            --tensor-parallel-size 16 \
-            --enable-expert-parallel \
-            --served-model-name dsv4 \
-            --max-model-len 135000 \
-            --max-num-batched-tokens 4096 \
-            --max-num-seqs 16 \
-            --gpu-memory-utilization 0.9 \
-            --block-size 32 \
-            --tokenizer-mode deepseek_v4 \
-            --tool-call-parser deepseek_v4 \
-            --enable-auto-tool-choice \
-            --reasoning-parser deepseek_v4 \
-            --model-loader-extra-config='{"enable_multithread_load": true, "num_threads": 128}' \
-            --quantization ascend \
-            --speculative-config '{"num_speculative_tokens": 5,"method": "dspark","enforce_eager": true}' \
-            --compilation-config '{"cudagraph_mode":"FULL_DECODE_ONLY"}' \
-            --additional-config '
-              {"ascend_compilation_config":{
-                  "enable_npugraph_ex":true,
-                  "enable_static_kernel":false
-                  },
-              "enable_cpu_binding": true,
-              "enable_flashcomm1": true,
-              "multistream_overlap_shared_expert":true}'
-          ```
-      - title: "启动服务(节点 1,headless)"
-        content: |-
-          环境变量与节点 0 相同。节点 1 的 serve 命令增加 `--headless` 与
-          `--data-parallel-start-rank 1`(依教程 Node1 块):
-
-          ```bash
-          vllm serve your_model_path \
-            --host 0.0.0.0 \
-            --port 8000 \
-            --headless \
-            --data-parallel-address $node0_ip \
-            --data-parallel-rpc-port 13399 \
-            --data-parallel-size 2 \
-            --data-parallel-size-local 1 \
-            --data-parallel-start-rank 1 \
-            --tensor-parallel-size 16 \
-            --enable-expert-parallel \
-            --served-model-name dsv4 \
-            --max-model-len 135000 \
-            --max-num-batched-tokens 4096 \
-            --max-num-seqs 16 \
-            --gpu-memory-utilization 0.9 \
-            --block-size 32 \
-            --tokenizer-mode deepseek_v4 \
-            --tool-call-parser deepseek_v4 \
-            --enable-auto-tool-choice \
-            --reasoning-parser deepseek_v4 \
-            --model-loader-extra-config='{"enable_multithread_load": true, "num_threads": 128}' \
-            --quantization ascend \
-            --speculative-config '{"num_speculative_tokens": 5,"method": "dspark","enforce_eager": true}' \
-            --compilation-config '{"cudagraph_mode":"FULL_DECODE_ONLY"}' \
-            --additional-config '
-              {"ascend_compilation_config":{
-                  "enable_npugraph_ex":true,
-                  "enable_static_kernel":false
-                  },
-              "enable_cpu_binding": true,
-              "enable_flashcomm1": true,
-              "multistream_overlap_shared_expert":true}'
-          ```
-  - npu: Atlas 800I A3
-    precision: W4A8
     deployment: "多节点-PD分离"
     case: "PD 分离 2P+2D,单个 PP2+PCP8 Prefill 引擎(Mooncake)"
     tags: [a3-pd]
@@ -428,10 +333,10 @@ scenarios:
           的"Common Script and Parameter Descriptions"下载 `launch_online_dp.py` 至每个 Decode
           节点。Mooncake 为部署前置。较新教程还带 `--attention_config.indexer_kv_dtype int8`;
           钉定镜像 v0.23.0rc1-a3 启动时拒绝该参数,故此处保持省略。
-      - title: "Prefill 主节点脚本(run_p_node0.sh)"
+      - title: "启动 Prefill 池(P)"
         content: |-
-          保存为 `run_p_node0.sh`;`--port $1` 从脚本第一个参数取引擎端口
-          (`bash run_p_node0.sh 8000`)。`--master-addr` 须指向本节点服务 IP:
+          主节点脚本——保存为 `run_p_node0.sh`;`--port $1` 从脚本第一个参数取引擎
+          端口。`--master-addr` 须指向本节点服务 IP:
 
           ```bash
           #!/usr/bin/env bash
@@ -500,16 +405,93 @@ scenarios:
                 }
               }'
           ```
-      - title: "Prefill 工作节点脚本(run_p_node1.sh)"
+
+          工作节点脚本——在第二个 Prefill 节点保存为 `run_p_node1.sh`:即主节点脚本,
+          四处按节点差异已就地应用(本节点 `local_ip`、`--node-rank 1`、
+          `--headless`、唯一 kv 端口 `30200`):
+
+          ```bash
+          #!/usr/bin/env bash
+          # nic_name 是 local_ip 所在的网卡名。
+          nic_name="xxx"
+          local_ip="xxx"
+
+          # node0_ip 须为本实例主节点的 local_ip。
+          node0_ip="xxxx"
+
+          export HCCL_IF_IP="$local_ip"
+          export GLOO_SOCKET_IFNAME="$nic_name"
+          export TP_SOCKET_IFNAME="$nic_name"
+          export HCCL_SOCKET_IFNAME="$nic_name"
+          export VLLM_USE_V2_MODEL_RUNNER=1
+          export HCCL_OP_EXPANSION_MODE="AIV"
+          export HCCL_BUFFSIZE=1024
+          export HCCL_CONNECT_TIMEOUT=1200
+          export HCCL_EXEC_TIMEOUT=3600
+          export VLLM_RPC_TIMEOUT=3600000
+          export VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=3000
+          export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+          export VLLM_PP_LAYER_PARTITION="32,29"
+
+          vllm serve /path/to/DeepSeek-V4-Pro-0813-w4a8 \
+              --tensor-parallel-size 2 \
+              --prefill-context-parallel-size 8 \
+              --host 0.0.0.0 \
+              --port $1 \
+              --nnodes 2 \
+              --node-rank 1 \
+              --headless \
+              --master-addr $node0_ip \
+              --master-port 12321 \
+              --data-parallel-size 1 \
+              --pipeline-parallel-size 2 \
+              --decode-context-parallel-size 1 \
+              --served-model-name dsv4 \
+              --enable-expert-parallel \
+              --max-model-len 150000 \
+              --max-num-batched-tokens 4096 \
+              --max-num-seqs 16 \
+              --block-size 32 \
+              --gpu-memory-utilization 0.92 \
+              --enable-chunked-prefill \
+              --no-disable-hybrid-kv-cache-manager \
+              --enable-prefix-caching \
+              --enforce-eager \
+              --quantization ascend \
+              --tokenizer-mode deepseek_v4 \
+              --tool-call-parser deepseek_v4 \
+              --enable-auto-tool-choice \
+              --reasoning-parser deepseek_v4 \
+              --trust-remote-code \
+              --seed 1024 \
+              --model-loader-extra-config '{"enable_multithread_load":true,"num_threads":128}' \
+              --speculative-config '{"method":"dspark","num_speculative_tokens":5,"enforce_eager":true}' \
+              --additional-config '{"enable_cpu_binding":true,"enable_flashcomm1":true,"enable_fused_mc2":1}' \
+              --kv-transfer-config \
+              '{
+                "kv_connector": "MooncakeConnectorV2",
+                "kv_role": "kv_producer",
+                "kv_port": 30200,
+                "kv_connector_extra_config": {
+                  "prefill": {"dp_size": 1, "tp_size": 2, "pp_size": 2, "pcp_size": 8},
+                  "decode": {"dp_size": 16, "tp_size": 2, "pp_size": 1, "pcp_size": 1}
+                }
+              }'
+          ```
+
+          启动顺序——先主节点,后工作节点(第一个参数为引擎端口):
+
+          ```shell
+          # Prefill 主节点
+          bash run_p_node0.sh 8000
+
+          # Prefill 工作节点(headless)
+          bash run_p_node1.sh 8000
+          ```
+      - title: "启动 Decode 池(D)"
         content: |-
-          与 `run_p_node0.sh` 内容相同,仅四处不同:`local_ip` 改为本节点 IP;`node0_ip`
-          保持为主节点服务 IP;`--node-rank` 改为 `1`;`vllm serve` 追加 `--headless`
-          (本节点只跑自己的 PP 阶段,不起 API 服务)。另为本节点分配唯一 kv 端口,
-          例如 `"kv_port":"30200"`。
-      - title: "Decode 引擎模板(run_dp_template.sh)"
-        content: |-
-          保存在两个 Decode 节点上、与 `launch_online_dp.py` 同目录。启动器提供可见设备、
-          服务端口与并行参数:
+          引擎模板——保存为 `run_dp_template.sh`,放在两个 Decode 节点上、与
+          `launch_online_dp.py` 同目录。启动器提供可见设备、服务端口与并行参数:
 
           ```bash
           local_ip="xx.xx.xx.x"
@@ -579,17 +561,9 @@ scenarios:
                 }
               }'
           ```
-      - title: "启动服务"
-        content: |-
-          先启 Prefill 主节点再启工作节点;第一个参数为引擎端口:
+          启动顺序——Prefill 池健康后在两个 Decode 节点运行启动器:
 
           ```shell
-          # Prefill 主节点
-          bash run_p_node0.sh 8000
-
-          # Prefill 工作节点(headless)
-          bash run_p_node1.sh 8000
-
           # Decode 节点 0
           python launch_online_dp.py --dp-size 16 --tp-size 2 --pcp-size 1 --dp-size-local 8 --dp-rank-start 0 --dp-address xx.xx.xx.3 --dp-rpc-port 12321 --vllm-start-port 8000
 
