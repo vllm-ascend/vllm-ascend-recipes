@@ -62,8 +62,10 @@ features: {}
 opt_in_features: []
 
 variants:
-  ascend_w8a8:
-    precision: int8
+  default:
+    model_id: "Eco-Tech/Qwen3.8-27B-w8a8"
+    precision: W8A8
+    label: "W8A8"
     vram_minimum_gb: 64
     description: "ModelSlim W8A8 (Eco-Tech). Requires --quantization ascend. Verified on Atlas A3 with TP=2."
 
@@ -223,10 +225,10 @@ faq: |-
 
   Worker fails with libtbe_adapter.so undefined symbol Mki::Dl? Another libmki.so (for example under nnal/asdsip) is earlier on LD_LIBRARY_PATH than ATB cxx_abi_1. Keep `/usr/local/Ascend/nnal/atb/.../cxx_abi_1/lib` ahead of asdsip, or omit asdsip from the path when only ATB is needed.
 
-  For common environment and installation issues, see the [Public FAQs](https://docs.vllm.ai/projects/ascend/en/latest/faqs.html).
+  For common environment and installation issues, see the [Public FAQs](https://github.com/vllm-project/vllm-ascend/blob/main/docs/source/faqs.md).
 
 references:
   - title: vLLM Ascend tutorial Qwen3.8-27B
-    url: https://docs.vllm.ai/projects/ascend/en/latest/tutorials/models/Qwen3.8-27B.html
+    url: https://github.com/vllm-project/vllm-ascend/blob/main/docs/source/tutorials/models/Qwen3.8-27B.md
   - title: ModelScope W8A8
     url: https://www.modelscope.cn/models/Eco-Tech/Qwen3.8-27B-w8a8
