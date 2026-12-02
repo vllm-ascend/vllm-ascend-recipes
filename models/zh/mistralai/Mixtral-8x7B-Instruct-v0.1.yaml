@@ -4,16 +4,15 @@ meta:
   provider: "mistralai"
   description: "Mixtral 8x7B Instruct MoE 在昇腾 Atlas A3 上的部署 — TP4 + expert parallel BF16。"
   date_added: "2026-11-06"
-  date_updated: "2026-11-30"
+  date_updated: "2026-12-02"
   difficulty: intermediate
   tasks:
-    - text-generation
-  performance_headline: "Atlas A3 TP4 EP BF16; GSM8K 69.37; PERF 1319/1319 ~383.9 tok/s"
+    - text
+  performance_headline: "Atlas 800I A3 TP4 EP BF16; GSM8K 69.37; PERF 1319/1319 ~383.9 tok/s"
   related_recipes: []
   hardware:
     atlas_800_a3: verified
     atlas_800_a2: experimental
-    atlas_300i_duo: experimental
 
 model:
   model_id: "mistralai/Mixtral-8x7B-Instruct-v0.1"
@@ -36,7 +35,7 @@ model:
     - "bfloat16"
     - "--enforce-eager"
     - "--block-size"
-    - "128"
+    - "32"
     - "--gpu-memory-utilization"
     - "0.7"
   base_env:
@@ -147,7 +146,7 @@ env_setup:
       优先使用预编译 Ascend A3 镜像 `quay.io/ascend/vllm-ascend:v0.23.0-a3`。
 
 scenarios:
-  - npu: Atlas A3
+  - npu: Atlas 800I A3
     precision: bf16
     deployment: Single-Node
     case: 单机 TP4 EP (A3)
@@ -161,7 +160,8 @@ scenarios:
           export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
           export VLLM_USE_MODELSCOPE=True
 
-          vllm serve your_model_path \
+          export MODEL_PATH=mistralai/Mixtral-8x7B-Instruct-v0.1
+          vllm serve $MODEL_PATH \
             --trust-remote-code \
             --host 0.0.0.0 \
             --port {{port}} \
@@ -171,10 +171,10 @@ scenarios:
             --max-model-len {{max_model_len}} \
             --dtype bfloat16 \
             --enforce-eager \
-            --block-size 128 \
+            --block-size 32 \
             --gpu-memory-utilization {{gpu_memory_utilization}}
           ```
-      - title: 服务验证
+      - title: 验证服务
         content: |-
           ```bash
           curl http://localhost:<port>/v1/chat/completions \
@@ -182,17 +182,19 @@ scenarios:
             -d '{"model":"Mixtral","messages":[{"role":"user","content":"Who are you?"}],"max_tokens":64,"temperature":0}'
           ```
 
+          预期结果：HTTP 200，且 `choices` 非空。
+
 verification: |-
   期望上述 chat curl 返回 HTTP 200。
 
 evaluation:
   accuracy:
     content: |-
-      Atlas A3 / `v0.23.0-a3`：AISBench GSM8K **69.37**（LightFight1 实验室）。
+      Atlas 800I A3 / `v0.23.0-a3`：AISBench GSM8K **69.37**（LightFight1 实验室）。
 
 performance:
   benchmark: |-
-    Atlas A3 / `v0.23.0-a3`：PERF gsm8k str_perf **1319/1319**，墙钟输出吞吐约 **383.9 tok/s**。
+    Atlas 800I A3 / `v0.23.0-a3`：PERF gsm8k str_perf **1319/1319**，墙钟输出吞吐约 **383.9 tok/s**。
 
 tuning: |-
   验证路径保持 TP=4 并开启 `--enable-expert-parallel`。
