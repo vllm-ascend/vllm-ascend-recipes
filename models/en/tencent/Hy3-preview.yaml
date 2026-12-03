@@ -10,7 +10,7 @@ meta:
   hardware:
     atlas_800_a3: verified
 model:
-  model_id: tencent/Hy3-preview
+  model_id: Tencent-Hunyuan/Hy3-preview
   architecture: moe
   parameter_count: 295B
   active_parameters: 21B
@@ -72,9 +72,9 @@ weight_download:
         url: https://modelscope.cn/models/Tencent-Hunyuan/Hy3-preview
         command: |-
           ```bash
-          CHECKPOINT=/models/tencent/Hy3-preview
+          CHECKPOINT=/models/Tencent-Hunyuan/Hy3-preview
           REVISION=bc124022a73e3556246dd5c15ffc2da8250225f7
-          mkdir -p /models/tencent &&
+          mkdir -p /models/Tencent-Hunyuan &&
           GIT_LFS_SKIP_SMUDGE=1 git clone --no-checkout \
             https://www.modelscope.cn/Tencent-Hunyuan/Hy3-preview.git "$CHECKPOINT" &&
           git -C "$CHECKPOINT" lfs install --local &&
@@ -101,9 +101,9 @@ prerequisites:
       Run on the A3 host with Git and Git LFS. Start with an empty destination and about 1.2 TB free under /models for the LFS cache and checkout. If LFS download is interrupted after checkout, repeat the last two commands.
 
       ```bash
-      CHECKPOINT=/models/tencent/Hy3-preview
+      CHECKPOINT=/models/Tencent-Hunyuan/Hy3-preview
       REVISION=bc124022a73e3556246dd5c15ffc2da8250225f7
-      mkdir -p /models/tencent &&
+      mkdir -p /models/Tencent-Hunyuan &&
       GIT_LFS_SKIP_SMUDGE=1 git clone --no-checkout \
         https://www.modelscope.cn/Tencent-Hunyuan/Hy3-preview.git "$CHECKPOINT" &&
       git -C "$CHECKPOINT" lfs install --local &&
@@ -169,7 +169,7 @@ env_setup:
     A3:
       content: >-
         Run on the A3 host with 16 visible devices, port 8000 free and the
-        verified BF16 checkpoint under `/models/tencent/Hy3-preview`. Docker
+        verified BF16 checkpoint under `/models/Tencent-Hunyuan/Hy3-preview`. Docker
         opens a shell using the release image entrypoint.
 
 
@@ -177,7 +177,7 @@ env_setup:
 
         IMAGE=quay.io/ascend/vllm-ascend:v0.30.0-a3-openeuler
 
-        CHECKPOINT=/models/tencent/Hy3-preview
+        CHECKPOINT=/models/Tencent-Hunyuan/Hy3-preview
 
         CONTAINER_NAME=${HY3_CONTAINER_NAME:-hy3-preview-a3-release}
 
@@ -217,7 +217,14 @@ scenarios:
 
           export HCCL_OP_EXPANSION_MODE=AIV
 
-          vllm serve tencent/Hy3-preview \
+          MODEL_PATH=Tencent-Hunyuan/Hy3-preview
+
+          case "$MODEL_PATH" in
+            /*) ;;
+            *) MODEL_PATH="/models/$MODEL_PATH" ;;
+          esac
+
+          vllm serve "$MODEL_PATH" \
             --served-model-name hy3-preview \
             --tensor-parallel-size 16 \
             --speculative-config.method mtp \
@@ -321,7 +328,7 @@ scenarios:
               docker run --rm --net=host -v /models:/models -w /models "$IMAGE" \
                 vllm bench serve \
                   --backend openai-chat --base-url http://127.0.0.1:8000 \
-                  --endpoint /v1/chat/completions --model /models/tencent/Hy3-preview \
+                  --endpoint /v1/chat/completions --model /models/Tencent-Hunyuan/Hy3-preview \
                   --served-model-name hy3-preview --dataset-name random \
                   --random-input-len "$input_length" --random-output-len 128 \
                   --num-prompts 4 --request-rate inf --max-concurrency 1 \
