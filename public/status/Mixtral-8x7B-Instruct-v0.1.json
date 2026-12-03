@@ -1,0 +1,24 @@
+{
+  "model": "Mixtral-8x7B-Instruct-v0.1",
+  "last_pr_run": {
+    "kind": "pr",
+    "status": "skip",
+    "conclusion": "success",
+    "head_sha": "07ee4cc9dc8a44182a56589a4b6ea4f9fa25cfd6",
+    "head_sha_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/commit/07ee4cc9dc8a44182a56589a4b6ea4f9fa25cfd6",
+    "workflow_run_id": 46783491244,
+    "workflow_run_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/actions/runs/46783491244",
+    "recipe_path": "models/en/mistralai/Mixtral-8x7B-Instruct-v0.1.yaml",
+    "recipe_yaml_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/blob/07ee4cc9dc8a44182a56589a4b6ea4f9fa25cfd6/models/en/mistralai/Mixtral-8x7B-Instruct-v0.1.yaml",
+    "params_url": "https://vllm-ascend.github.io/vllm-ascend-recipes/runs/07ee4cc9dc8a44182a56589a4b6ea4f9fa25cfd6/Mixtral-8x7B-Instruct-v0.1.params.json",
+    "started_at": "2026-12-02T00:59:08Z",
+    "finished_at": "2026-12-02T01:02:03Z",
+    "pr_number": null,
+    "pr_url": null,
+    "pr_title": null,
+    "pr_author": null
+  },
+  "last_nightly_run": null,
+  "last_manual_run": null,
+  "targets": {}
+}

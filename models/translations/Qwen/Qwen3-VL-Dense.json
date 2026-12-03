@@ -1,0 +1,226 @@
+{
+  "meta.title": {
+    "en": "Qwen3-VL-Dense",
+    "zh": "Qwen3-VL-Dense"
+  },
+  "meta.description": {
+    "en": "Qwen3-VL dense vision-language models (8B / 32B) for image-text understanding. Migrated from the vLLM-Ascend tutorial, covering Atlas 800 A2/A3 and Atlas 300I DUO single-node serve.",
+    "zh": "Qwen3-VL 稠密视觉语言模型（8B / 32B），用于图文理解。自 vLLM-Ascend 官方 tutorial 迁移，覆盖 Atlas 800 A2/A3 与 Atlas 300I DUO 单机部署。"
+  },
+  "meta.performance_headline": {
+    "en": "Single-node dense VL serve on A2/A3 and 300I DUO",
+    "zh": "在 A2/A3 与 300I DUO 上的单机稠密 VL 服务"
+  },
+  "model.install.docker.note": {
+    "en": "Pick the image tag for your hardware (A2 / A3 / 310p). Full device mounts are in env_setup.container.",
+    "zh": "按硬件选择镜像标签（A2 / A3 / 310p）。完整设备挂载见 env_setup.container。"
+  },
+  "features.prefix_caching.description": {
+    "en": "Disabled in the tutorial image baseline.",
+    "zh": "教程图像基线默认关闭。"
+  },
+  "features.compilation_config.description": {
+    "en": "FULL_DECODE_ONLY ACLGraph replay from the tutorial. Use --enforce-eager on older CANN or when graphs are unavailable.",
+    "zh": "教程中的 FULL_DECODE_ONLY ACLGraph。旧 CANN 或图不可用时改用 --enforce-eager。"
+  },
+  "features.async_scheduling.description": {
+    "en": "Tutorial throughput knob for A2/A3 baselines.",
+    "zh": "教程在 A2/A3 基线中的吞吐选项。"
+  },
+  "variants.default.description": {
+    "en": "BF16 Qwen3-VL-8B-Instruct (1 card on A2/A3/300I DUO)",
+    "zh": "BF16 Qwen3-VL-8B-Instruct（A2/A3/300I DUO 单卡）"
+  },
+  "variants.vl_32b.description": {
+    "en": "BF16 Qwen3-VL-32B-Instruct (2 cards on A2/A3)",
+    "zh": "BF16 Qwen3-VL-32B-Instruct（A2/A3 双卡）"
+  },
+  "config_params.max_model_len.description": {
+    "en": "Maximum context length. Lower this (for example 4096) on memory-tight smokes.",
+    "zh": "最大上下文长度。显存紧张的冒烟可将此值降到例如 4096。"
+  },
+  "config_params.max_num_seqs.description": {
+    "en": "Maximum concurrent sequences.",
+    "zh": "最大并发序列数。"
+  },
+  "config_params.max_num_batched_tokens.description": {
+    "en": "Maximum tokens batched per step.",
+    "zh": "每步最大批处理 token 数。"
+  },
+  "config_params.gpu_memory_utilization.description": {
+    "en": "Fraction of NPU HBM reserved for the engine.",
+    "zh": "引擎预留的 NPU HBM 比例。"
+  },
+  "config_params.port.description": {
+    "en": "HTTP listen port.",
+    "zh": "HTTP 监听端口。"
+  },
+  "overview": {
+    "en": "Qwen3-VL Dense is the dense vision-language line of Qwen3-VL (8B / 32B Instruct). This recipe migrates the official vLLM-Ascend tutorial into EN/ZH recipes: BF16 single-card 8B on A2/A3 and Atlas 300I DUO, and BF16 two-card 32B on A2/A3. Atlas inference products need vLLM-Ascend 0.18.0+.",
+    "zh": "Qwen3-VL Dense 是 Qwen3-VL 稠密视觉语言系列（8B / 32B Instruct）。本 recipe 将官方 vLLM-Ascend tutorial 迁移为中英文配置：A2/A3 与 Atlas 300I DUO 上的 BF16 单卡 8B，以及 A2/A3 上的 BF16 双卡 32B。Atlas 推理产品需要 vLLM-Ascend 0.18.0+。"
+  },
+  "weight_download[0].weight_version": {
+    "en": "BF16 (8B)",
+    "zh": "BF16 (8B)"
+  },
+  "weight_download[1].weight_version": {
+    "en": "BF16 (32B)",
+    "zh": "BF16 (32B)"
+  },
+  "prerequisites[0].title": {
+    "en": "Model Weight",
+    "zh": "模型权重"
+  },
+  "prerequisites[0].content": {
+    "en": "| Weight Version | Hardware | Download |\n|----------------|----------|----------|\n| `Qwen3-VL-8B-Instruct` | 1 card A2 / A3 / 300I DUO | [ModelScope](https://www.modelscope.cn/models/Qwen/Qwen3-VL-8B-Instruct) |\n| `Qwen3-VL-32B-Instruct` | 2 cards A2 / A3 | [ModelScope](https://www.modelscope.cn/models/Qwen/Qwen3-VL-32B-Instruct) |",
+    "zh": "| Weight Version | Hardware | Download |\n|----------------|----------|----------|\n| `Qwen3-VL-8B-Instruct` | 1 card A2 / A3 / 300I DUO | [ModelScope](https://www.modelscope.cn/models/Qwen/Qwen3-VL-8B-Instruct) |\n| `Qwen3-VL-32B-Instruct` | 2 cards A2 / A3 | [ModelScope](https://www.modelscope.cn/models/Qwen/Qwen3-VL-32B-Instruct) |"
+  },
+  "env_setup.container.A3.content": {
+    "en": "```bash\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.23.0-a3\ndocker run --rm --name vllm-ascend --shm-size=1g --net=host --privileged=true \\\n  --device /dev/davinci0 --device /dev/davinci1 \\\n  --device /dev/davinci_manager --device /dev/devmm_svm --device /dev/hisi_hdc \\\n  -v /usr/local/dcmi:/usr/local/dcmi \\\n  -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n  -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \\\n  -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info \\\n  -v /etc/ascend_install.info:/etc/ascend_install.info \\\n  -v /root/.cache:/root/.cache \\\n  -it $IMAGE bash\n```",
+    "zh": "```bash\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.23.0-a3\ndocker run --rm --name vllm-ascend --shm-size=1g --net=host --privileged=true \\\n  --device /dev/davinci0 --device /dev/davinci1 \\\n  --device /dev/davinci_manager --device /dev/devmm_svm --device /dev/hisi_hdc \\\n  -v /usr/local/dcmi:/usr/local/dcmi \\\n  -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n  -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \\\n  -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info \\\n  -v /etc/ascend_install.info:/etc/ascend_install.info \\\n  -v /root/.cache:/root/.cache \\\n  -it $IMAGE bash\n```"
+  },
+  "env_setup.container.A2.content": {
+    "en": "```bash\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.23.0\ndocker run --rm --name vllm-ascend --shm-size=1g --net=host --privileged=true \\\n  --device /dev/davinci0 --device /dev/davinci_manager \\\n  --device /dev/devmm_svm --device /dev/hisi_hdc \\\n  -v /usr/local/dcmi:/usr/local/dcmi \\\n  -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n  -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \\\n  -v /root/.cache:/root/.cache \\\n  -it $IMAGE bash\n```",
+    "zh": "```bash\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.23.0\ndocker run --rm --name vllm-ascend --shm-size=1g --net=host --privileged=true \\\n  --device /dev/davinci0 --device /dev/davinci_manager \\\n  --device /dev/devmm_svm --device /dev/hisi_hdc \\\n  -v /usr/local/dcmi:/usr/local/dcmi \\\n  -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n  -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \\\n  -v /root/.cache:/root/.cache \\\n  -it $IMAGE bash\n```"
+  },
+  "env_setup.container.300I DUO.content": {
+    "en": "```bash\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.23.0-310p\ndocker run --rm --name vllm-ascend --shm-size=1g --net=host --privileged=true \\\n  --device /dev/davinci0 --device /dev/davinci_manager \\\n  --device /dev/devmm_svm --device /dev/hisi_hdc \\\n  -v /usr/local/dcmi:/usr/local/dcmi \\\n  -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n  -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \\\n  -v /root/.cache:/root/.cache \\\n  -it $IMAGE bash\n```",
+    "zh": "```bash\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.23.0-310p\ndocker run --rm --name vllm-ascend --shm-size=1g --net=host --privileged=true \\\n  --device /dev/davinci0 --device /dev/davinci_manager \\\n  --device /dev/devmm_svm --device /dev/hisi_hdc \\\n  -v /usr/local/dcmi:/usr/local/dcmi \\\n  -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n  -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \\\n  -v /root/.cache:/root/.cache \\\n  -it $IMAGE bash\n```"
+  },
+  "env_setup.pip.content": {
+    "en": "Prefer the prebuilt Ascend image. For source installs see the [Installation Guide](https://docs.vllm.ai/projects/ascend/en/latest/installation.html). On A3 use the A3 wheel / image.",
+    "zh": "优先使用预编译 Ascend 镜像。源码安装见 [Installation Guide](https://docs.vllm.ai/projects/ascend/en/latest/installation.html)。A3 请使用 A3 镜像或 wheel。"
+  },
+  "scenarios[0].deployment": {
+    "en": "Single-Node",
+    "zh": "Single-Node"
+  },
+  "scenarios[0].case": {
+    "en": "8B Single Card",
+    "zh": "8B 单卡"
+  },
+  "scenarios[0].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[0].steps[0].content": {
+    "en": "```bash\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport ASCEND_RT_VISIBLE_DEVICES=0\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\n\nvllm serve your_model_path \\\n  --host 0.0.0.0 \\\n  --port {{port}} \\\n  --dtype bfloat16 \\\n  --served-model-name qwen3vl \\\n  --no-enable-prefix-caching \\\n  --data-parallel-size 1 \\\n  --tensor-parallel-size 1 \\\n  --trust-remote-code \\\n  --max-num-seqs {{max_num_seqs}} \\\n  --max-model-len {{max_model_len}} \\\n  --max-num-batched-tokens {{max_num_batched_tokens}} \\\n  --gpu-memory-utilization {{gpu_memory_utilization}} \\\n  --async-scheduling \\\n  --compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\", \"cudagraph_capture_sizes\": [1,2,4,8,16,32]}' \\\n  --mm-processor-cache-gb 0\n```\n\nFor a quick smoke, prefer `--enforce-eager`, `--max-model-len 8192`, `--max-num-batched-tokens 4096`, `--max-num-seqs 4`, and `--gpu-memory-utilization 0.6`.",
+    "zh": "```bash\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport ASCEND_RT_VISIBLE_DEVICES=0\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\n\nvllm serve your_model_path \\\n  --host 0.0.0.0 \\\n  --port {{port}} \\\n  --dtype bfloat16 \\\n  --served-model-name qwen3vl \\\n  --no-enable-prefix-caching \\\n  --data-parallel-size 1 \\\n  --tensor-parallel-size 1 \\\n  --trust-remote-code \\\n  --max-num-seqs {{max_num_seqs}} \\\n  --max-model-len {{max_model_len}} \\\n  --max-num-batched-tokens {{max_num_batched_tokens}} \\\n  --gpu-memory-utilization {{gpu_memory_utilization}} \\\n  --async-scheduling \\\n  --compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\", \"cudagraph_capture_sizes\": [1,2,4,8,16,32]}' \\\n  --mm-processor-cache-gb 0\n```\n\n快速冒烟可改用 `--enforce-eager`，并将 `--max-model-len` 设为 8192、`--max-num-batched-tokens` 设为 4096、`--max-num-seqs` 设为 4、`--gpu-memory-utilization` 设为 0.6。"
+  },
+  "scenarios[0].steps[1].title": {
+    "en": "Service Verification",
+    "zh": "服务验证"
+  },
+  "scenarios[0].steps[1].content": {
+    "en": "Use the image chat request in the verification section. Expect HTTP 200 and content mentioning `TONGYI Qwen`.",
+    "zh": "使用验证章节中的图像对话请求。期望 HTTP 200，回复包含 `TONGYI Qwen`。"
+  },
+  "scenarios[1].deployment": {
+    "en": "Single-Node",
+    "zh": "Single-Node"
+  },
+  "scenarios[1].case": {
+    "en": "32B Two Cards",
+    "zh": "32B 双卡"
+  },
+  "scenarios[1].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[1].steps[0].content": {
+    "en": "Qwen3-VL-32B-Instruct needs two cards (TP=2) on A2/A3 / Atlas inference products.\n\n```bash\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport ASCEND_RT_VISIBLE_DEVICES=0,1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\n\nvllm serve your_model_path \\\n  --host 0.0.0.0 \\\n  --port {{port}} \\\n  --dtype bfloat16 \\\n  --served-model-name qwen3vl \\\n  --no-enable-prefix-caching \\\n  --tensor-parallel-size 2 \\\n  --trust-remote-code \\\n  --max-num-seqs 4 \\\n  --max-model-len 4096 \\\n  --max-num-batched-tokens 2048 \\\n  --gpu-memory-utilization 0.8 \\\n  --enforce-eager \\\n  --mm-processor-cache-gb 0\n```",
+    "zh": "Qwen3-VL-32B-Instruct 在 A2/A3 / Atlas 推理产品上需要双卡（TP=2）。\n\n```bash\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport ASCEND_RT_VISIBLE_DEVICES=0,1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\n\nvllm serve your_model_path \\\n  --host 0.0.0.0 \\\n  --port {{port}} \\\n  --dtype bfloat16 \\\n  --served-model-name qwen3vl \\\n  --no-enable-prefix-caching \\\n  --tensor-parallel-size 2 \\\n  --trust-remote-code \\\n  --max-num-seqs 4 \\\n  --max-model-len 4096 \\\n  --max-num-batched-tokens 2048 \\\n  --gpu-memory-utilization 0.8 \\\n  --enforce-eager \\\n  --mm-processor-cache-gb 0\n```"
+  },
+  "scenarios[1].steps[1].title": {
+    "en": "Service Verification",
+    "zh": "服务验证"
+  },
+  "scenarios[1].steps[1].content": {
+    "en": "Use the image chat request in the verification section.",
+    "zh": "使用验证章节中的图像对话请求。"
+  },
+  "scenarios[2].deployment": {
+    "en": "Single-Node",
+    "zh": "Single-Node"
+  },
+  "scenarios[2].case": {
+    "en": "8B Single Card (A2)",
+    "zh": "8B 单卡 (A2)"
+  },
+  "scenarios[2].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[2].steps[0].content": {
+    "en": "```bash\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport ASCEND_RT_VISIBLE_DEVICES=0\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\n\nvllm serve your_model_path \\\n  --host 0.0.0.0 \\\n  --port {{port}} \\\n  --dtype bfloat16 \\\n  --served-model-name qwen3vl \\\n  --no-enable-prefix-caching \\\n  --tensor-parallel-size 1 \\\n  --trust-remote-code \\\n  --max-num-seqs {{max_num_seqs}} \\\n  --max-model-len {{max_model_len}} \\\n  --max-num-batched-tokens {{max_num_batched_tokens}} \\\n  --gpu-memory-utilization {{gpu_memory_utilization}} \\\n  --async-scheduling \\\n  --compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\", \"cudagraph_capture_sizes\": [1,2,4,8,16,32]}' \\\n  --mm-processor-cache-gb 0\n```",
+    "zh": "```bash\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport ASCEND_RT_VISIBLE_DEVICES=0\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\n\nvllm serve your_model_path \\\n  --host 0.0.0.0 \\\n  --port {{port}} \\\n  --dtype bfloat16 \\\n  --served-model-name qwen3vl \\\n  --no-enable-prefix-caching \\\n  --tensor-parallel-size 1 \\\n  --trust-remote-code \\\n  --max-num-seqs {{max_num_seqs}} \\\n  --max-model-len {{max_model_len}} \\\n  --max-num-batched-tokens {{max_num_batched_tokens}} \\\n  --gpu-memory-utilization {{gpu_memory_utilization}} \\\n  --async-scheduling \\\n  --compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\", \"cudagraph_capture_sizes\": [1,2,4,8,16,32]}' \\\n  --mm-processor-cache-gb 0\n```"
+  },
+  "scenarios[2].steps[1].title": {
+    "en": "Service Verification",
+    "zh": "服务验证"
+  },
+  "scenarios[2].steps[1].content": {
+    "en": "Use the image chat request in the verification section.",
+    "zh": "使用验证章节中的图像对话请求。"
+  },
+  "scenarios[3].deployment": {
+    "en": "Single-Node",
+    "zh": "Single-Node"
+  },
+  "scenarios[3].case": {
+    "en": "8B Single Card",
+    "zh": "8B 单卡"
+  },
+  "scenarios[3].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[3].steps[0].content": {
+    "en": "On Atlas 300I DUO only `float16` is supported. Disable `enable_npugraph_ex`. On CANN older than 9.0.0 use `--enforce-eager` instead of graph compilation.\n\n```bash\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport ASCEND_RT_VISIBLE_DEVICES=0\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\n\nvllm serve your_model_path \\\n  --host 0.0.0.0 \\\n  --port {{port}} \\\n  --dtype float16 \\\n  --served-model-name qwen3vl \\\n  --no-enable-prefix-caching \\\n  --tensor-parallel-size 1 \\\n  --trust-remote-code \\\n  --max-num-seqs 4 \\\n  --max-model-len 4096 \\\n  --max-num-batched-tokens 2048 \\\n  --gpu-memory-utilization 0.7 \\\n  --enforce-eager \\\n  --additional-config '{\"ascend_compilation_config\": {\"enable_npugraph_ex\": false}}' \\\n  --mm-processor-cache-gb 0\n```\n\nTutorial 32B is two full cards on A2/A3 / Atlas inference products, not 300I DUO. Dual-die TP=2 on one 300I DUO was observed to hang after load.",
+    "zh": "Atlas 300I DUO 仅支持 `float16`，并需关闭 `enable_npugraph_ex`。CANN 低于 9.0.0 时请改用 `--enforce-eager`。\n\n```bash\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport ASCEND_RT_VISIBLE_DEVICES=0\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\n\nvllm serve your_model_path \\\n  --host 0.0.0.0 \\\n  --port {{port}} \\\n  --dtype float16 \\\n  --served-model-name qwen3vl \\\n  --no-enable-prefix-caching \\\n  --tensor-parallel-size 1 \\\n  --trust-remote-code \\\n  --max-num-seqs 4 \\\n  --max-model-len 4096 \\\n  --max-num-batched-tokens 2048 \\\n  --gpu-memory-utilization 0.7 \\\n  --enforce-eager \\\n  --additional-config '{\"ascend_compilation_config\": {\"enable_npugraph_ex\": false}}' \\\n  --mm-processor-cache-gb 0\n```\n\n教程 32B 行是 A2/A3 / Atlas 推理产品双卡，不是 300I DUO。在单张 300I DUO 上做双 die TP=2 曾观察到加载后挂起。"
+  },
+  "scenarios[3].steps[1].title": {
+    "en": "Service Verification",
+    "zh": "服务验证"
+  },
+  "scenarios[3].steps[1].content": {
+    "en": "Use the image chat request in the verification section.",
+    "zh": "使用验证章节中的图像对话请求。"
+  },
+  "verification": {
+    "en": "Once the server is up:\n\n```bash\ncurl http://localhost:<port>/v1/chat/completions \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n    \"model\": \"qwen3vl\",\n    \"messages\": [\n      {\"role\": \"system\", \"content\": \"You are a helpful assistant.\"},\n      {\"role\": \"user\", \"content\": [\n        {\"type\": \"image_url\", \"image_url\": {\"url\": \"https://modelscope.oss-cn-beijing.aliyuncs.com/resource/qwen.png\"}},\n        {\"type\": \"text\", \"text\": \"What is the text in the illustration?\"}\n      ]}\n    ],\n    \"max_completion_tokens\": 100,\n    \"temperature\": 0\n  }'\n```\n\nExpected: HTTP 200 with assistant content containing `TONGYI Qwen`.",
+    "zh": "服务启动后执行：\n\n```bash\ncurl http://localhost:<port>/v1/chat/completions \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n    \"model\": \"qwen3vl\",\n    \"messages\": [\n      {\"role\": \"system\", \"content\": \"You are a helpful assistant.\"},\n      {\"role\": \"user\", \"content\": [\n        {\"type\": \"image_url\", \"image_url\": {\"url\": \"https://modelscope.oss-cn-beijing.aliyuncs.com/resource/qwen.png\"}},\n        {\"type\": \"text\", \"text\": \"What is the text in the illustration?\"}\n      ]}\n    ],\n    \"max_completion_tokens\": 100,\n    \"temperature\": 0\n  }'\n```\n\n期望：HTTP 200，助手回复包含 `TONGYI Qwen`。"
+  },
+  "evaluation.accuracy.content": {
+    "en": "A2 / A3 `mmmu_val` via lm_eval (tutorial reference on vllm-ascend 0.11.0rc3: about 0.5389):\n\n```bash\nlm_eval --model vllm-vlm \\\n  --model_args pretrained=Qwen/Qwen3-VL-8B-Instruct,max_model_len=8192,gpu_memory_utilization=0.7 \\\n  --tasks mmmu_val --batch_size 32 --apply_chat_template --trust_remote_code \\\n  --output_path ./results\n```\n\nAtlas 300I DUO AISBench `text_vqa` (tutorial reference on v0.23.0rc1: about 80.57):\n\n```bash\nais_bench --models vllm_api_general_chat --datasets textvqa_gen_base64 --mode all --debug\n```",
+    "zh": "A2 / A3 使用 lm_eval 跑 `mmmu_val`（教程在 vllm-ascend 0.11.0rc3 上的参考值约 0.5389）：\n\n```bash\nlm_eval --model vllm-vlm \\\n  --model_args pretrained=Qwen/Qwen3-VL-8B-Instruct,max_model_len=8192,gpu_memory_utilization=0.7 \\\n  --tasks mmmu_val --batch_size 32 --apply_chat_template --trust_remote_code \\\n  --output_path ./results\n```\n\nAtlas 300I DUO 使用 AISBench 跑 `text_vqa`（教程在 v0.23.0rc1 上的参考值约 80.57）：\n\n```bash\nais_bench --models vllm_api_general_chat --datasets textvqa_gen_base64 --mode all --debug\n```"
+  },
+  "performance.benchmark": {
+    "en": "```bash\nvllm bench serve \\\n  --backend openai-chat \\\n  --model Qwen/Qwen3-VL-8B-Instruct \\\n  --endpoint /v1/chat/completions \\\n  --dataset-name random \\\n  --num-prompts 100 \\\n  --request-rate 1 \\\n  --save-result \\\n  --result-dir ./\n```",
+    "zh": "```bash\nvllm bench serve \\\n  --backend openai-chat \\\n  --model Qwen/Qwen3-VL-8B-Instruct \\\n  --endpoint /v1/chat/completions \\\n  --dataset-name random \\\n  --num-prompts 100 \\\n  --request-rate 1 \\\n  --save-result \\\n  --result-dir ./\n```"
+  },
+  "tuning": {
+    "en": "Cap `--max-model-len` when KV cache OOMs. On 300I DUO keep TP=1 for the 8B row. If ACLGraph is unavailable, replace `--compilation-config` and `--async-scheduling` with `--enforce-eager`.",
+    "zh": "KV cache OOM 时降低 `--max-model-len`。300I DUO 上 8B 保持 TP=1。ACLGraph 不可用时，用 `--enforce-eager` 替换 `--compilation-config` 与 `--async-scheduling`。"
+  },
+  "faq": {
+    "en": "For environment and install issues see the [Public FAQs](https://docs.vllm.ai/projects/ascend/en/latest/faqs.html).",
+    "zh": "环境与安装问题见 [Public FAQs](https://docs.vllm.ai/projects/ascend/en/latest/faqs.html)。"
+  },
+  "references[0].title": {
+    "en": "Qwen-VL-Dense tutorial (vLLM Ascend)",
+    "zh": "Qwen-VL-Dense tutorial（vLLM Ascend）"
+  },
+  "references[1].title": {
+    "en": "Qwen3-VL-8B-Instruct on ModelScope",
+    "zh": "Qwen3-VL-8B-Instruct（ModelScope）"
+  },
+  "references[2].title": {
+    "en": "Qwen3-VL-32B-Instruct on ModelScope",
+    "zh": "Qwen3-VL-32B-Instruct（ModelScope）"
+  },
+  "references[3].title": {
+    "en": "vLLM Ascend GitHub",
+    "zh": "vLLM Ascend GitHub"
+  }
+}

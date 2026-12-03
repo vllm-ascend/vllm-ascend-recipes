@@ -1,0 +1,37 @@
+{
+  "recipe_path": "models/en/Qwen/Qwen3-235B-A22B.yaml",
+  "model_id": "",
+  "hw_key": "mixed",
+  "head_sha": "e1fe6378bc33905bf487344591d6c3e1571b11be",
+  "trigger_type": "pr",
+  "image": "mixed; see hardware_runs",
+  "started_at": "2026-11-30T09:14:35Z",
+  "scenarios": [],
+  "skip_reason": "镜像未预装该权重 (model_id=Qwen/Qwen3-235B-A22B, 目录=Qwen/Qwen3-235B-A22B, 已尝试 ['', 'Eco-Tech', 'vllm-ascend', 'models', '/root/.cache/'])",
+  "hardware_runs": [
+    {
+      "recipe_path": "models/en/Qwen/Qwen3-235B-A22B.yaml",
+      "model_id": "",
+      "hw_key": "atlas_800_a2",
+      "head_sha": "e1fe6378bc33905bf487344591d6c3e1571b11be",
+      "trigger_type": "pr",
+      "image": "swr.cn-southwest-2.myhuaweicloud.com/base_image/ascend-ci/vllm-ascend:v0.23.0rc1",
+      "started_at": "2026-11-30T09:14:35Z",
+      "scenarios": [],
+      "skip_reason": "镜像未预装该权重 (model_id=Qwen/Qwen3-235B-A22B, 目录=Qwen/Qwen3-235B-A22B, 已尝试 ['', 'Eco-Tech', 'vllm-ascend', 'models', '/root/.cache/'])",
+      "status": "skip"
+    },
+    {
+      "recipe_path": "models/en/Qwen/Qwen3-235B-A22B.yaml",
+      "model_id": "",
+      "hw_key": "atlas_800_a3",
+      "head_sha": "e1fe6378bc33905bf487344591d6c3e1571b11be",
+      "trigger_type": "pr",
+      "image": "swr.cn-southwest-2.myhuaweicloud.com/base_image/ascend-ci/vllm-ascend:v0.23.0-a3",
+      "started_at": "2026-11-30T09:14:35Z",
+      "scenarios": [],
+      "skip_reason": "镜像未预装该权重 (model_id=Qwen/Qwen3-235B-A22B, 目录=Qwen/Qwen3-235B-A22B, 已尝试 ['', 'Eco-Tech', 'vllm-ascend', 'models', '/root/.cache/'])",
+      "status": "skip"
+    }
+  ]
+}
