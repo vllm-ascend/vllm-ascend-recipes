@@ -621,7 +621,10 @@ function prettifyKey(key: string): string {
 // ---- Config placeholder replacer ----
 // Replaces %%CONFIG:key%%...%%/CONFIG:key%% blocks based on selected configs.
 // If config_values specified, uses enabled/disabled strings; otherwise keeps/removes content.
-// After replacement, cleans up blank lines and trailing commas left by removed blocks.
+// After replacement, cleans up blank lines and the separators left behind by
+// removed blocks. The separator cleanup must stay local to removed blocks: a
+// global "strip every comma before a newline" pass also eats the property
+// separators of multi-line JSON inside commands that were never conditional.
 function applyConfigReplace(
   html: string,
   selectedConfigs: Set<string>,
@@ -643,12 +646,17 @@ function applyConfigReplace(
         // Preserve the content, wrap with color highlight markers
         return `${indent}%%HL:${key}%%${content}%%/HL:${key}%%`;
       }
-      return '';
+      // Mark the removal so only this block's own separators get cleaned up.
+      return `${indent}%%REMOVED_CONFIG%%`;
     },
   );
-  // Clean up: remove blank lines, trailing commas, and consecutive empty lines
-  // left by removed config blocks (including inside JSON objects)
-  result = result.replace(/,\s*\n/g, '\n'); // remove trailing comma + newline
+  // Remove separators that existed only for a removed block: a comma right
+  // before the marker (same line or end of the previous line), or right after it.
+  result = result.replace(/,([ \t]*)%%REMOVED_CONFIG%%/g, '$1%%REMOVED_CONFIG%%');
+  result = result.replace(/,[ \t]*\r?\n([ \t]*)%%REMOVED_CONFIG%%/g, '\n$1%%REMOVED_CONFIG%%');
+  result = result.replace(/%%REMOVED_CONFIG%%[ \t]*,/g, '%%REMOVED_CONFIG%%');
+  // Drop the markers themselves.
+  result = result.replace(/[ \t]*%%REMOVED_CONFIG%%/g, '');
   result = result.replace(/^\s*\n/gm, ''); // remove blank lines
   result = result.replace(/\n\s*\n\s*\n/g, '\n\n'); // collapse multiple blank lines
   return result;
