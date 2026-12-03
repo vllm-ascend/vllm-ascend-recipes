@@ -2,7 +2,7 @@ meta:
   title: "Qwen3.8-27B"
   slug: "qwen3-8-27b"
   provider: "Qwen"
-  description: "27B dense Qwen3.8 text serving on Ascend. Qwen3.8-27B W8A8 on Ascend; recipe tracks the v0.30.0 tutorial/image line (A3 TP=2)."
+  description: "Qwen3.8-27B W8A8 on Ascend; recipe tracks the v0.30.0 tutorial/image line (A3 TP=2)."
   date_added: "2026-10-29"
   date_updated: "2026-12-03"
   difficulty: intermediate
@@ -93,7 +93,7 @@ config_params:
     description: "Tutorial A3 baseline; lower if residual HBM or OOM during profile run."
 
 overview: |-
-  Qwen3.8-27B is the 27B dense member of Qwen3.8 with hybrid attention (16/64 full attention layers) and a native MTP head. This Ascend recipe covers W8A8 text serving on Atlas 800 A3 / A2 with vLLM Ascend 0.23.0. Verified end-to-end on Atlas 800I A3 (Ascend910 ×2) with `Eco-Tech/Qwen3.8-27B-w8a8`, TP=2, `--quantization ascend`, and `--enforce-eager` (aclgraph FULL_DECODE_ONLY hit rms / graph-capture issues on this stack).
+  Qwen3.8-27B is the 27B dense member of Qwen3.8 with hybrid attention (16/64 full attention layers) and a native MTP head. This Ascend recipe covers W8A8 text serving on Atlas 800 A3 / A2 on the **vLLM Ascend 0.30.0** tutorial/image line (the versioned Qwen3.8-27B tutorial ships from v0.30.0; the v0.23.0 docs tag has no such page). The default rendered command mirrors the Atlas 800I A3 tutorial: TP=2, `--quantization ascend`, MTP, `FULL_DECODE_ONLY`, and `--reasoning-parser qwen3`.
 
 weight_download:
   - weight_version: W8A8
@@ -148,7 +148,7 @@ prerequisites:
       > Record the local path and pass the same directory to `vllm serve`, or pass the ModelScope id with `VLLM_USE_MODELSCOPE=True`.
   - title: Version floor
     content: |-
-      `min_vllm_version` is `0.23.0`. The smoke path below was validated against the Qwen3.8 A3 image / 0.23.0 wheel line with `--enforce-eager`.
+      `min_vllm_version` is `0.30.0`. The versioned Qwen3.8-27B tutorial ships from `v0.30.0` (the `v0.23.0` docs tag has no Qwen3.8-27B page). This recipe pins the `v0.30.0-a3` image line and mirrors the Atlas 800I A3 tutorial command.
   - title: Driver and Firmware
     content: |-
       Install Ascend driver and firmware on the host before starting the container. Follow the Ascend HDK install guide for your device.

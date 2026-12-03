@@ -148,7 +148,7 @@ prerequisites:
       > 记录本地下载目录，并在 `vllm serve` 中使用同一路径；或配合 `VLLM_USE_MODELSCOPE=True` 直接传 ModelScope 模型 ID。
   - title: 版本下限
     content: |-
-      `min_vllm_version` 为 `0.23.0`。下方冒烟路径在 Qwen3.8 A3 镜像 / 0.23.0 wheel 线、并开启 `--enforce-eager` 的条件下完成验证。
+      `min_vllm_version` 为 `0.30.0`。带版本号的 Qwen3.8-27B 教程从 `v0.30.0` 才出现（`v0.23.0` 文档标签下没有该页）。本 recipe 固定 `v0.30.0-a3` 镜像线，并对齐 Atlas 800I A3 教程命令。
   - title: 驱动与固件
     content: |-
       启动容器前需在宿主机安装昇腾驱动与固件，版本请参考 Ascend HDK 安装文档。
