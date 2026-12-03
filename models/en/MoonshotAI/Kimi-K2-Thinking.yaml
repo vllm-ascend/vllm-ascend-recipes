@@ -49,23 +49,29 @@ model:
 
 features:
   expert_parallel:
+    label: "Expert Parallel"
     description: "MoE expert parallelism across NPUs (tutorial §5.1, validated enabled)"
     args: ["--enable-expert-parallel"]
+  compilation_config:
+    label: "Compilation Config"
+    description: "Explicit cudagraph capture sizes [16, 32]. Workaround for a capture-size assertion observed on the nightly image (vllm 0.33.0, 2026-11-24); the pinned v0.23.0rc1 baseline and the official nightly config do not set it."
+    args: ["--compilation-config", '{"cudagraph_capture_sizes": [16, 32]}']
   prefix_caching:
     label: "Prefix Caching"
-    description: "KV-cache prefix caching; the validated baseline disables it via --no-enable-prefix-caching (tutorial §5.1). Enable by removing that flag and adding --enable-prefix-caching."
+    description: "KV-cache prefix caching (disabled in the validated baseline via the off-flag)"
     args: ["--enable-prefix-caching"]
     flag_when_false: "--no-enable-prefix-caching"
 
 opt_in_features:
   - prefix_caching
+  - compilation_config
 
 variants:
   default:
     model_id: "moonshotai/Kimi-K2-Thinking"
-    precision: bf16   # checkpoint ships a quantization_config (§3.1 targets edit) so the ~1T model fits one 1TB-HBM node; tutorial §3.1 wording is "(bfloat16)"
-    vram_minimum_gb: 1024   # one Atlas 800 A3 (64G x 16) node HBM total (tutorial §3.1)
-    description: "Native checkpoint with MoE-targeted quantization on a single Atlas 800 A3 (64G x 16) node, TP16"
+    precision: W4A16   # checkpoint is weight-only 4-bit (compressed-tensors, pack-quantized, weights num_bits=4); the tutorial §3.1 "(bfloat16)" wording is misleading
+    vram_minimum_gb: 600   # same convention as Kimi-K2.6: 1T W4A8 -> 600
+    description: "Weight-only 4-bit (compressed-tensors) checkpoint on a single Atlas 800 A3 (64G x 16) node, TP16"
     supported_hardware: [atlas_800_a3]
 
 compatible_strategies:
@@ -88,7 +94,7 @@ overview: |-
   baselines cited here were measured on v0.20.2rc1.
 
 weight_download:
-  - weight_version: bfloat16
+  - weight_version: W4A16 (Pre-quantized)
     sources:
       - source: HuggingFace   # tutorial §3.1 download link
         url: "https://huggingface.co/moonshotai/Kimi-K2-Thinking"
@@ -98,7 +104,7 @@ weight_download:
 prerequisites:
 - title: Model Weight
   content: |-
-    - `Kimi-K2-Thinking` (bfloat16): requires 1 Atlas 800 A3 (64G x 16) node. [Download model weight](https://huggingface.co/moonshotai/Kimi-K2-Thinking).
+    - `Kimi-K2-Thinking` (W4A16, ~595 GB): requires 1 Atlas 800 A3 (64G x 16) node. [Download model weight](https://huggingface.co/moonshotai/Kimi-K2-Thinking).
 
     It is recommended to download the model weight to a shared directory, such as `/mnt/sfs_turbo/.cache/`.
 
@@ -183,21 +189,12 @@ env_setup:
 
 scenarios:
   - npu: Atlas 800I A3   # hardware enum aligned with repo convention
-    precision: bf16      # checkpoint ships a quantization_config (§3.1 targets edit); tutorial §3.1 wording is "(bfloat16)"
+    precision: W4A16     # checkpoint is weight-only 4-bit (compressed-tensors)
     deployment: "Single-Node"
     case: "Baseline serving"
     tags: [a3-single]
     strategy: single_node_A3
     steps:
-      - title: "Prepare weights"
-        content: |-
-          Download the checkpoint to a shared directory, then edit
-          `quantization_config.config_groups.group_0.targets` from `["Linear"]` to `["MoE"]`
-          in `config.json` (tutorial §3.1).
-      - title: "Start the container"
-        content: |-
-          Launch the container with the full device-mount set from `env_setup.container`
-          (tutorial §4.1) and confirm `npu-smi info` lists 16 devices.
       - title: "Start the server"
         content: |-
           ```bash
@@ -211,22 +208,23 @@ scenarios:
               --max-num-seqs 12 \
               --gpu-memory-utilization 0.9 \
               --trust-remote-code \
-              --enable-expert-parallel \
-              --no-enable-prefix-caching \
-              --compilation-config '{"cudagraph_capture_sizes": [16, 32]}' \
+              {{expert_parallel}} \
+              {{prefix_caching}} \
+              {{compilation_config}} \
               --served-model-name Kimi-K2-Thinking
           ```
 
-          Serve parameter values are the validated baselines from tutorial §5.1. Three declared
+          Serve parameter values are the validated baselines from tutorial §5.1. Declared
           adaptations: the model path is replaced with the repo-standard `your_model_path`
-          placeholder; `--served-model-name Kimi-K2-Thinking` is added explicitly — tutorial
+          placeholder, and `--served-model-name Kimi-K2-Thinking` is added explicitly — tutorial
           §10 notes that without an explicit served name, short model names fail to resolve, so
-          the requests in the following steps use exactly this name; and `--compilation-config`
-          with capture sizes `[16, 32]` is required on TP16 (the default capture sizes trip a
-          vLLM assertion on current images) — verified in a first-party run on the nightly
-          image (2026-11-24, vllm 0.33.0). The baseline disables prefix
-          caching via `--no-enable-prefix-caching`; to enable the Prefix Caching option, remove
-          that flag and add `--enable-prefix-caching`.
+          the requests in the following steps use exactly this name. Feature toggles control
+          the optional flags: Expert Parallel (`--enable-expert-parallel`) is enabled by
+          default and Prefix Caching defaults to the baseline `--no-enable-prefix-caching`, so
+          the default command matches the tutorial. Compilation Config is disabled by default;
+          enable it only as a workaround for a capture-size assertion observed on the nightly
+          image (vllm 0.33.0, 2026-11-24); neither the pinned v0.23.0rc1 baseline nor the
+          official nightly config sets it.
 
           Expected startup logs:
 
@@ -397,9 +395,9 @@ tuning: |-
 
   | Scenario | Deployment Mode | Total NPUs | Weight Version | Key Considerations |
   |----------|----------------|------------|----------------|---------------------|
-  | Long Context | Single-node | 16 (A3) | bfloat16 | Keep `--max-model-len` close to the real maximum input/output length; reduce `--max-num-seqs` first under memory pressure. Validated single-node baseline covers up to 2K/2K. |
-  | Low Latency | Single-node | 16 (A3) | bfloat16 | Reduce `--max-num-seqs` and `--max-num-batched-tokens` from the baseline (12 / 8192); concurrency 1-4 kept mean TTFT below 1 s in the §8 sweep. |
-  | High Throughput | Single-node | 16 (A3) | bfloat16 | Increase `--max-num-seqs` gradually; concurrency 8 gave the best output throughput in the §8 sweep. |
+  | Long Context | Single-node | 16 (A3) | W4A16 | Keep `--max-model-len` close to the real maximum input/output length; reduce `--max-num-seqs` first under memory pressure. Validated single-node baseline covers up to 2K/2K. |
+  | Low Latency | Single-node | 16 (A3) | W4A16 | Reduce `--max-num-seqs` and `--max-num-batched-tokens` from the baseline (12 / 8192); concurrency 1-4 kept mean TTFT below 1 s in the §8 sweep. |
+  | High Throughput | Single-node | 16 (A3) | W4A16 | Increase `--max-num-seqs` gradually; concurrency 8 gave the best output throughput in the §8 sweep. |
 
   General tuning reference: [Public Performance Tuning Documentation](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/performance_and_debug/optimization_and_tuning.html)
   and the [Feature Guide](https://docs.vllm.ai/projects/ascend/en/latest/user_guide/support_matrix/feature_matrix.html).
