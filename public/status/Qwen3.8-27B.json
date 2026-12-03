@@ -1,0 +1,24 @@
+{
+  "model": "Qwen3.8-27B",
+  "last_pr_run": {
+    "kind": "pr",
+    "status": "pass",
+    "conclusion": "success",
+    "head_sha": "fcc60a8c40fc32803973d4527c256b57a7af7a27",
+    "head_sha_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/commit/fcc60a8c40fc32803973d4527c256b57a7af7a27",
+    "workflow_run_id": 47035620423,
+    "workflow_run_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/actions/runs/47035620423",
+    "recipe_path": "models/en/Qwen/Qwen3.8-27B.yaml",
+    "recipe_yaml_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/blob/fcc60a8c40fc32803973d4527c256b57a7af7a27/models/en/Qwen/Qwen3.8-27B.yaml",
+    "params_url": "https://vllm-ascend.github.io/vllm-ascend-recipes/runs/fcc60a8c40fc32803973d4527c256b57a7af7a27/Qwen3.8-27B.params.json",
+    "started_at": "2026-12-03T04:29:18Z",
+    "finished_at": "2026-12-03T04:46:43Z",
+    "pr_number": null,
+    "pr_url": null,
+    "pr_title": null,
+    "pr_author": null
+  },
+  "last_nightly_run": null,
+  "last_manual_run": null,
+  "targets": {}
+}

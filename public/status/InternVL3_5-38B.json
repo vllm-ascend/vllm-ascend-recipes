@@ -1,0 +1,24 @@
+{
+  "model": "InternVL3_5-38B",
+  "last_pr_run": {
+    "kind": "pr",
+    "status": "pass",
+    "conclusion": "success",
+    "head_sha": "7d17142af5200cbc30ce201b369cb0eb4b9c81b0",
+    "head_sha_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/commit/7d17142af5200cbc30ce201b369cb0eb4b9c81b0",
+    "workflow_run_id": 45952488473,
+    "workflow_run_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/actions/runs/45952488473",
+    "recipe_path": "models/en/OpenGVLab/InternVL3_5-38B.yaml",
+    "recipe_yaml_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/blob/7d17142af5200cbc30ce201b369cb0eb4b9c81b0/models/en/OpenGVLab/InternVL3_5-38B.yaml",
+    "params_url": "https://vllm-ascend.github.io/vllm-ascend-recipes/runs/7d17142af5200cbc30ce201b369cb0eb4b9c81b0/InternVL3_5-38B.params.json",
+    "started_at": "2026-11-27T06:32:10Z",
+    "finished_at": "2026-11-27T09:03:24Z",
+    "pr_number": null,
+    "pr_url": null,
+    "pr_title": null,
+    "pr_author": null
+  },
+  "last_nightly_run": null,
+  "last_manual_run": null,
+  "targets": {}
+}

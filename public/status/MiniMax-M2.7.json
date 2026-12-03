@@ -1,0 +1,24 @@
+{
+  "model": "MiniMax-M2.7",
+  "last_pr_run": {
+    "kind": "pr",
+    "status": "pass",
+    "conclusion": "success",
+    "head_sha": "306809b63e251de3251820ce10eda72c0fba1bff",
+    "head_sha_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/commit/306809b63e251de3251820ce10eda72c0fba1bff",
+    "workflow_run_id": 46372478849,
+    "workflow_run_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/actions/runs/46372478849",
+    "recipe_path": "models/en/MiniMaxAI/MiniMax-M2.7.yaml",
+    "recipe_yaml_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/blob/306809b63e251de3251820ce10eda72c0fba1bff/models/en/MiniMaxAI/MiniMax-M2.7.yaml",
+    "params_url": "https://vllm-ascend.github.io/vllm-ascend-recipes/runs/306809b63e251de3251820ce10eda72c0fba1bff/MiniMax-M2.7.params.json",
+    "started_at": "2026-11-30T07:16:34Z",
+    "finished_at": "2026-11-30T09:11:01Z",
+    "pr_number": null,
+    "pr_url": null,
+    "pr_title": null,
+    "pr_author": null
+  },
+  "last_nightly_run": null,
+  "last_manual_run": null,
+  "targets": {}
+}

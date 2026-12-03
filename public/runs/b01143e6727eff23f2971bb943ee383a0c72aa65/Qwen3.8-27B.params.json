@@ -1,0 +1,8 @@
+{
+  "recipe_path": "models/en/Qwen/Qwen3.8-27B.yaml",
+  "hw_key": "atlas_800_a3",
+  "image": "quay.nju.edu.cn/ascend/vllm-ascend:qwen3.8-a3",
+  "scenarios": [],
+  "missing_reason": "selected hardware job did not provide results",
+  "head_sha": "b01143e6727eff23f2971bb943ee383a0c72aa65"
+}

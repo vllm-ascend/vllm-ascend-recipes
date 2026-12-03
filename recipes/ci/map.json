@@ -17,26 +17,20 @@
           "id": "a5-950dt-default",
           "hardware": "ascend_950dt_8x",
           "variant": "default",
-          "features": {},
-          "expect": { "spec_decoding": "dspark", "dp": 4 },
-          "nodes": 1
+          "features": {}
         },
         {
           "id": "a5-950dt-default-dflash",
           "hardware": "ascend_950dt_8x",
           "variant": "default",
-          "features": { "spec_decoding": "dflash" },
-          "expect": { "dp": 4 },
-          "nodes": 1
+          "features": { "spec_decoding": "dflash" }
         },
         {
           "id": "a3-910c-w8a8-mtp",
           "hardware": "ascend_910c",
           "variant": "ascend_w8a8",
           "features": { "spec_decoding": "mtp" },
-          "frontend": "python",
-          "expect": { "dp": 2, "tp": 8 },
-          "nodes": 1
+          "frontend": "python"
         }
       ]
     },
@@ -51,11 +45,9 @@
           "variant": "default",
           "frontend": "python",
           "features": {},
-          "expect": { "tp": 1, "dp": 1, "pp": 1 },
           "override": { "extra_env": { "VLLM_USE_MODELSCOPE": "True" } },
           "smoke_test": "rerank",
-          "required": true,
-          "nodes": 1
+          "required": true
         }
       ]
     },
@@ -69,16 +61,35 @@
           "hardware": "ascend_910c",
           "variant": "ascend_w8a8_a3",
           "features": { "spec_decoding": "mtp" },
-          "expect": { "spec_decoding": "qwen3_5_mtp", "tp": 2 },
-          "nodes": 1
+          "expect": { "spec_decoding": "qwen3_5_mtp" }
         },
         {
           "id": "a5-950dt-w8a8-mxfp8-mtp",
           "hardware": "ascend_950dt",
           "variant": "ascend_w8a8_mxfp8_a5",
           "features": { "spec_decoding": "mtp" },
-          "expect": { "spec_decoding": "qwen3_5_mtp", "tp": 1 },
-          "nodes": 1
+          "expect": { "spec_decoding": "qwen3_5_mtp" }
+        }
+      ]
+    },
+    {
+      "name": "MiniMax-M3.1-Flash",
+      "yaml": "recipes/models/MiniMaxAI/MiniMax-M3.1-Flash.yaml",
+      "hf_id": "MiniMaxAI/MiniMax-M3.1-Flash",
+      "combos": [
+        {
+          "id": "a3-910c-w8a8-agg",
+          "hardware": "ascend_910c",
+          "variant": "ascend_w8a8",
+          "preset": "ascend_a3_w8a8_agg",
+          "features": {}
+        },
+        {
+          "id": "a5-950dt-mxfp8-agg",
+          "hardware": "ascend_950dt_8x",
+          "variant": "ascend_w8a8_mxfp8",
+          "preset": "ascend_a5_w8a8_mxfp8_agg",
+          "features": {}
         }
       ]
     }

@@ -1,0 +1,158 @@
+{
+  "meta.title": {
+    "en": "InternVL3_5-38B",
+    "zh": "InternVL3_5-38B"
+  },
+  "meta.description": {
+    "en": "InternVL3.5 38B visual-language serving on Atlas 800I A3 with W8A8 and TP4.",
+    "zh": "在 Atlas 800I A3 上以 TP4 部署 InternVL3.5 38B W8A8 图文服务。"
+  },
+  "variants.default.description": {
+    "en": "W8A8 checkpoint for Atlas A3 with TP4.",
+    "zh": "用于 Atlas A3 TP4 部署的 W8A8 权重。"
+  },
+  "overview": {
+    "en": "InternVL3.5 38B combines an InternViT vision encoder with a Qwen3 language model for image understanding and multimodal dialogue. This dense checkpoint has 38.4B parameters.\n\nThis guide deploys the W8A8 weights on one A3 node using TP4 across four logical devices. It covers an image request, an eight-question GSM8K check, the 900-example MMMU validation set and a text benchmark. The runs used vLLM Ascend v0.30.0. The historical tutorial lists multi-node PD separation as unsupported.",
+    "zh": "InternVL3.5 38B 将 InternViT 视觉编码器与 Qwen3 语言模型结合，用于图像理解和多模态对话。这个稠密模型共有 38.4B 参数。\n\n本文在单台 A3 的 4 个逻辑设备上以 TP4 部署 W8A8 权重，依次验证图文请求、8 道 GSM8K 题、900 条 MMMU 验证集样本及文本性能。实测使用 vLLM Ascend v0.30.0，历史教程标明暂不支持多机 PD 分离。"
+  },
+  "weight_download[0].weight_version": {
+    "en": "W8A8",
+    "zh": "W8A8"
+  },
+  "prerequisites[0].title": {
+    "en": "What the tests cover",
+    "zh": "评测范围"
+  },
+  "prerequisites[0].content": {
+    "en": "The eight-question GSM8K run checks the text evaluation setup. The full MMMU validation measures visual question answering. Compare scores only within the same dataset and checkpoint.",
+    "zh": "8 道 GSM8K 题用于检查文本评测流程，MMMU 全量验证集用于评测视觉问答。对比成绩时应使用同一权重和同一数据集。"
+  },
+  "prerequisites[1].title": {
+    "en": "A3 container and working directory",
+    "zh": "A3 容器与运行路径"
+  },
+  "prerequisites[1].content": {
+    "en": "Copy the A3 Docker command from Environment Setup to the host. It maps logical devices 0–3 (4 total), mounts /models and starts the container in /models. Run Start the server in the container (TP4, 127.0.0.1:2002). Use a second container shell for readiness, image inference and evaluation.",
+    "zh": "在环境准备中复制 A3 Docker 命令到宿主机执行。该容器只映射逻辑设备 0–3（4 个），挂载 /models，并把容器工作目录设为 /models。在容器内执行场景的启动服务步骤（TP4，127.0.0.1:2002）。另开一个容器终端完成就绪检查、图文请求和评测。"
+  },
+  "prerequisites[2].title": {
+    "en": "Download the pinned W8A8 weights",
+    "zh": "下载固定权重"
+  },
+  "prerequisites[2].content": {
+    "en": "Before starting the container, use Git and Git LFS on the host to download the exact checkpoint into a new directory under /models.\n\n```bash\nCHECKPOINT=/models/Eco-Tech/InternVL3_5-38B-w8a8\nREVISION=6f09b8ec4d0bc84c27dd7fc40c286de3976c0475\ngit lfs version &&\nmkdir -p /models/Eco-Tech &&\nGIT_LFS_SKIP_SMUDGE=1 git clone --no-checkout \\\n  https://www.modelscope.cn/Eco-Tech/InternVL3_5-38B-w8a8.git \"$CHECKPOINT\" &&\ngit -C \"$CHECKPOINT\" lfs install --local &&\nGIT_LFS_SKIP_SMUDGE=1 git -C \"$CHECKPOINT\" checkout --detach \"$REVISION\" &&\ngit -C \"$CHECKPOINT\" lfs pull origin &&\ngit -C \"$CHECKPOINT\" lfs fsck --objects HEAD\n```",
+    "zh": "启动容器前，在宿主机使用 Git 和 Git LFS 将固定权重下载到 /models 下的新目录。\n\n```bash\nCHECKPOINT=/models/Eco-Tech/InternVL3_5-38B-w8a8\nREVISION=6f09b8ec4d0bc84c27dd7fc40c286de3976c0475\ngit lfs version &&\nmkdir -p /models/Eco-Tech &&\nGIT_LFS_SKIP_SMUDGE=1 git clone --no-checkout \\\n  https://www.modelscope.cn/Eco-Tech/InternVL3_5-38B-w8a8.git \"$CHECKPOINT\" &&\ngit -C \"$CHECKPOINT\" lfs install --local &&\nGIT_LFS_SKIP_SMUDGE=1 git -C \"$CHECKPOINT\" checkout --detach \"$REVISION\" &&\ngit -C \"$CHECKPOINT\" lfs pull origin &&\ngit -C \"$CHECKPOINT\" lfs fsck --objects HEAD\n```"
+  },
+  "prerequisites[3].title": {
+    "en": "Original tiger photo",
+    "zh": "原始老虎图片"
+  },
+  "prerequisites[3].content": {
+    "en": "Run on the host. This command also verifies an original JPEG already staged at the destination.\n\n```bash\n(\n  set -euo pipefail\n  asset_dir=/models/evidence/internvl-release-retest\n  mkdir -p \"$asset_dir\"\n  if [ ! -f \"$asset_dir/tiger.jpeg\" ]; then\n    curl -fL --retry 3 --connect-timeout 10 --max-time 60 \\\n      https://modelscope.oss-cn-beijing.aliyuncs.com/resource/tiger.jpeg \\\n      -o \"$asset_dir/tiger.jpeg.download\"\n    cd \"$asset_dir\"\n    echo '303d9137e3f494f2fb83dc2fafa05c4143eab2316a0438a8335fe661ee8b97bf  tiger.jpeg.download' | sha256sum -c -\n    mv tiger.jpeg.download tiger.jpeg\n  fi\n  cd \"$asset_dir\"\n  echo '303d9137e3f494f2fb83dc2fafa05c4143eab2316a0438a8335fe661ee8b97bf  tiger.jpeg' | sha256sum -c -\n)\n```",
+    "zh": "在宿主机准备原教程的 JPEG。下方命令也会校验已放到目标路径的本地原件。\n\n```bash\n(\n  set -euo pipefail\n  asset_dir=/models/evidence/internvl-release-retest\n  mkdir -p \"$asset_dir\"\n  if [ ! -f \"$asset_dir/tiger.jpeg\" ]; then\n    curl -fL --retry 3 --connect-timeout 10 --max-time 60 \\\n      https://modelscope.oss-cn-beijing.aliyuncs.com/resource/tiger.jpeg \\\n      -o \"$asset_dir/tiger.jpeg.download\"\n    cd \"$asset_dir\"\n    echo '303d9137e3f494f2fb83dc2fafa05c4143eab2316a0438a8335fe661ee8b97bf  tiger.jpeg.download' | sha256sum -c -\n    mv tiger.jpeg.download tiger.jpeg\n  fi\n  cd \"$asset_dir\"\n  echo '303d9137e3f494f2fb83dc2fafa05c4143eab2316a0438a8335fe661ee8b97bf  tiger.jpeg' | sha256sum -c -\n)\n```"
+  },
+  "prerequisites[4].title": {
+    "en": "AISBench GSM8K demo setup",
+    "zh": "AISBench GSM8K 小样本环境"
+  },
+  "prerequisites[4].content": {
+    "en": "Run in the verification shell inside the release container. Verify the OpenCompass GSM8K train and test files before running the demo.\n\n```bash\n(\n  set -euo pipefail\n  bench=/models/tools/aisbench-38b\n  revision=e968d1bd7f48404bd913b95560f33938072336fa\n  git init -q \"$bench/benchmark\"\n  git -C \"$bench/benchmark\" fetch --depth=1 https://gitee.com/aisbench/benchmark.git \"$revision\" \\\n    || git -C \"$bench/benchmark\" fetch --depth=1 https://github.com/AISBench/benchmark.git \"$revision\"\n  git -C \"$bench/benchmark\" checkout --detach \"$revision\"\n  python3 -m venv \"$bench/venv\"\n  \"$bench/venv/bin/python\" -m pip install -e \"$bench/benchmark\" --use-pep517\n  \"$bench/venv/bin/python\" -m pip install \\\n    -r \"$bench/benchmark/requirements/api.txt\" -r \"$bench/benchmark/requirements/extra.txt\"\n  cd \"$bench/benchmark/ais_bench/datasets\"\n  curl -fL --retry 3 https://opencompass.oss-cn-shanghai.aliyuncs.com/datasets/data/gsm8k.zip -o \"$bench/gsm8k.zip\"\n  unzip -oq \"$bench/gsm8k.zip\"\n  sha256sum -c <<'SHA'\n17f347dc51477c50d4efb83959dbb7c56297aba886e5544ee2aaed3024813465  gsm8k/train.jsonl\n3730d312f6e3440559ace48831e51066acaca737f6eabec99bccb9e4b3c39d14  gsm8k/test.jsonl\nSHA\n)\n```",
+    "zh": "在容器的验证终端执行。使用固定 AISBench 提交和 OpenCompass 的 GSM8K 数据，校验训练集和测试集后再运行场景评测。\n\n```bash\n(\n  set -euo pipefail\n  bench=/models/tools/aisbench-38b\n  revision=e968d1bd7f48404bd913b95560f33938072336fa\n  git init -q \"$bench/benchmark\"\n  git -C \"$bench/benchmark\" fetch --depth=1 https://gitee.com/aisbench/benchmark.git \"$revision\" \\\n    || git -C \"$bench/benchmark\" fetch --depth=1 https://github.com/AISBench/benchmark.git \"$revision\"\n  git -C \"$bench/benchmark\" checkout --detach \"$revision\"\n  python3 -m venv \"$bench/venv\"\n  \"$bench/venv/bin/python\" -m pip install -e \"$bench/benchmark\" --use-pep517\n  \"$bench/venv/bin/python\" -m pip install \\\n    -r \"$bench/benchmark/requirements/api.txt\" -r \"$bench/benchmark/requirements/extra.txt\"\n  cd \"$bench/benchmark/ais_bench/datasets\"\n  curl -fL --retry 3 https://opencompass.oss-cn-shanghai.aliyuncs.com/datasets/data/gsm8k.zip -o \"$bench/gsm8k.zip\"\n  unzip -oq \"$bench/gsm8k.zip\"\n  sha256sum -c <<'SHA'\n17f347dc51477c50d4efb83959dbb7c56297aba886e5544ee2aaed3024813465  gsm8k/train.jsonl\n3730d312f6e3440559ace48831e51066acaca737f6eabec99bccb9e4b3c39d14  gsm8k/test.jsonl\nSHA\n)\n```"
+  },
+  "prerequisites[5].title": {
+    "en": "MMMU evaluator and dataset setup",
+    "zh": "MMMU 评测环境与数据"
+  },
+  "prerequisites[5].content": {
+    "en": "Run in the verification shell inside the release container. This prepares all four task files from the locked lmms-eval commit and verifies the pinned MMMU validation Parquet and its 900 rows. Set HF_ENDPOINT if you need a different Hugging Face endpoint.\n\n```bash\n(\n  set -euo pipefail\n  vision=/models/tools/internvl-mmmu-21eff4c\n  task_dir=/models/evidence/internvl-release-retest/mmmu-task\n  revision=21eff4c82912300f5213114afe67bee4c0e0a31c\n  data_revision=364f2e2eb107b36e07ff4c5a15f5947a759cef47\n  mkdir -p \"$task_dir\"\n  git init -q \"$vision/lmms-eval\"\n  git -C \"$vision/lmms-eval\" fetch --depth=1 https://github.com/EvolvingLMMs-Lab/lmms-eval.git \"$revision\"\n  git -C \"$vision/lmms-eval\" checkout --detach \"$revision\"\n  python3 -m venv --system-site-packages \"$vision/venv\"\n  \"$vision/venv/bin/python\" -m pip install -e \"$vision/lmms-eval\"\n  for helper in _default_template_yaml arial.ttf utils.py; do\n    git -C \"$vision/lmms-eval\" show \"$revision:lmms_eval/tasks/mmmu/$helper\" > \"$task_dir/$helper\"\n  done\n  git -C \"$vision/lmms-eval\" show \"$revision:lmms_eval/tasks/mmmu/mmmu_val.yaml\" |\n    sed -e \"/^dataset_path:/a dataset_kwargs:\\n  revision: $data_revision\\n  data_files:\\n    validation: data/validation-00000-of-00001.parquet\" \\\n      -e 's/^task: \"mmmu_val\"$/task: \"mmmu_val_pinned\"/' > \"$task_dir/mmmu_val_pinned.yaml\"\n  cd \"$task_dir\"\n  sha256sum -c <<'SHA'\nf7877d5a314f6b94d15f906188f2c7f189edc8b5058faf0f87942a9174fbb481  _default_template_yaml\n35c0f3559d8db569e36c31095b8a60d441643d95f59139de40e23fada819b833  arial.ttf\naf694572294100a7d2cec604812a8bfcd910bae9ed0ed870735624f10ebe75b0  mmmu_val_pinned.yaml\nb15aab0b4002a463969b1ece0049b5435179092c4b7f9c42f747b19128c32672  utils.py\nSHA\n  export HF_ENDPOINT=\"${HF_ENDPOINT:-https://hf-mirror.com}\"\n  export HF_HOME=\"$vision/hf-cache\" HF_HUB_DISABLE_XET=1\n  \"$vision/venv/bin/python\" - <<'PY'\nfrom hashlib import file_digest\nfrom datasets import load_dataset\nfrom huggingface_hub import hf_hub_download\n\nrepo = \"lmms-lab-encoder/MMMU\"\nrev = \"364f2e2eb107b36e07ff4c5a15f5947a759cef47\"\nname = \"data/validation-00000-of-00001.parquet\"\nwith open(hf_hub_download(repo, name, revision=rev, repo_type=\"dataset\"), \"rb\") as stream:\n    assert file_digest(stream, \"sha256\").hexdigest() == \"18e0e97776217e7b5fc992dc9594014e7adc0cc0473f624ea957c18702e16681\"\nassert len(load_dataset(repo, revision=rev, data_files={\"validation\": name}, split=\"validation\")) == 900\nPY\n)\n```",
+    "zh": "在容器的验证终端执行。命令从固定的 lmms-eval 提交准备四个任务文件，并校验 MMMU validation Parquet 和 900 条记录。可设置 HF_ENDPOINT 选择可访问的 Hugging Face 端点。\n\n```bash\n(\n  set -euo pipefail\n  vision=/models/tools/internvl-mmmu-21eff4c\n  task_dir=/models/evidence/internvl-release-retest/mmmu-task\n  revision=21eff4c82912300f5213114afe67bee4c0e0a31c\n  data_revision=364f2e2eb107b36e07ff4c5a15f5947a759cef47\n  mkdir -p \"$task_dir\"\n  git init -q \"$vision/lmms-eval\"\n  git -C \"$vision/lmms-eval\" fetch --depth=1 https://github.com/EvolvingLMMs-Lab/lmms-eval.git \"$revision\"\n  git -C \"$vision/lmms-eval\" checkout --detach \"$revision\"\n  python3 -m venv --system-site-packages \"$vision/venv\"\n  \"$vision/venv/bin/python\" -m pip install -e \"$vision/lmms-eval\"\n  for helper in _default_template_yaml arial.ttf utils.py; do\n    git -C \"$vision/lmms-eval\" show \"$revision:lmms_eval/tasks/mmmu/$helper\" > \"$task_dir/$helper\"\n  done\n  git -C \"$vision/lmms-eval\" show \"$revision:lmms_eval/tasks/mmmu/mmmu_val.yaml\" |\n    sed -e \"/^dataset_path:/a dataset_kwargs:\\n  revision: $data_revision\\n  data_files:\\n    validation: data/validation-00000-of-00001.parquet\" \\\n      -e 's/^task: \"mmmu_val\"$/task: \"mmmu_val_pinned\"/' > \"$task_dir/mmmu_val_pinned.yaml\"\n  cd \"$task_dir\"\n  sha256sum -c <<'SHA'\nf7877d5a314f6b94d15f906188f2c7f189edc8b5058faf0f87942a9174fbb481  _default_template_yaml\n35c0f3559d8db569e36c31095b8a60d441643d95f59139de40e23fada819b833  arial.ttf\naf694572294100a7d2cec604812a8bfcd910bae9ed0ed870735624f10ebe75b0  mmmu_val_pinned.yaml\nb15aab0b4002a463969b1ece0049b5435179092c4b7f9c42f747b19128c32672  utils.py\nSHA\n  export HF_ENDPOINT=\"${HF_ENDPOINT:-https://hf-mirror.com}\"\n  export HF_HOME=\"$vision/hf-cache\" HF_HUB_DISABLE_XET=1\n  \"$vision/venv/bin/python\" - <<'PY'\nfrom hashlib import file_digest\nfrom datasets import load_dataset\nfrom huggingface_hub import hf_hub_download\n\nrepo = \"lmms-lab-encoder/MMMU\"\nrev = \"364f2e2eb107b36e07ff4c5a15f5947a759cef47\"\nname = \"data/validation-00000-of-00001.parquet\"\nwith open(hf_hub_download(repo, name, revision=rev, repo_type=\"dataset\"), \"rb\") as stream:\n    assert file_digest(stream, \"sha256\").hexdigest() == \"18e0e97776217e7b5fc992dc9594014e7adc0cc0473f624ea957c18702e16681\"\nassert len(load_dataset(repo, revision=rev, data_files={\"validation\": name}, split=\"validation\")) == 900\nPY\n)\n```"
+  },
+  "env_setup.container.A3.content": {
+    "en": "Run the container command on the host. Run the serve and evaluation commands in separate shells inside the release container. Stage the original tiger image and pinned evaluator files before evaluation.\n\n```bash\n# A3 release container\nIMAGE=quay.io/ascend/vllm-ascend:v0.30.0-a3-openeuler\ndocker run --rm -it --name internvl38-release --net=host --ipc=host \\\n  --device /dev/davinci0 --device /dev/davinci1 --device /dev/davinci2 --device /dev/davinci3 \\\n  --device /dev/davinci_manager --device /dev/devmm_svm --device /dev/hisi_hdc \\\n  -v /usr/local/Ascend/driver:/usr/local/Ascend/driver \\\n  -v /usr/local/dcmi:/usr/local/dcmi \\\n  -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n  -v /etc/ascend_install.info:/etc/ascend_install.info \\\n  -v /models:/models -w /models \"$IMAGE\" bash\n```",
+    "zh": "在宿主机启动容器，在容器内用独立终端运行服务和评测。先放置原始老虎图和已固定版本的评测文件。\n\n```bash\n# A3 release container\nIMAGE=quay.io/ascend/vllm-ascend:v0.30.0-a3-openeuler\ndocker run --rm -it --name internvl38-release --net=host --ipc=host \\\n  --device /dev/davinci0 --device /dev/davinci1 --device /dev/davinci2 --device /dev/davinci3 \\\n  --device /dev/davinci_manager --device /dev/devmm_svm --device /dev/hisi_hdc \\\n  -v /usr/local/Ascend/driver:/usr/local/Ascend/driver \\\n  -v /usr/local/dcmi:/usr/local/dcmi \\\n  -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n  -v /etc/ascend_install.info:/etc/ascend_install.info \\\n  -v /models:/models -w /models \"$IMAGE\" bash\n```"
+  },
+  "scenarios[0].deployment": {
+    "en": "Single-Node",
+    "zh": "单节点"
+  },
+  "scenarios[0].case": {
+    "en": "TP4",
+    "zh": "TP4"
+  },
+  "scenarios[0].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[0].steps[0].content": {
+    "en": "Run in the release container opened under Environment Setup. The service listens on the loopback interface.\n\n```bash\n# A3 release serve\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport TASK_QUEUE_ENABLE=1\nexport HCCL_OP_EXPANSION_MODE=AIV\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport HCCL_BUFFSIZE=1536\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3\n\nMODEL_PATH=Eco-Tech/InternVL3_5-38B-w8a8\ncase \"$MODEL_PATH\" in\n  /*) ;;\n  *) MODEL_PATH=\"/models/$MODEL_PATH\" ;;\nesac\n\nMEDIA_DIR=/models/evidence/internvl-release-retest\nmedia_args=()\nif [[ -d \"$MEDIA_DIR\" ]]; then\n  media_args=(--allowed-local-media-path \"$MEDIA_DIR\")\nfi\n\nvllm serve \"$MODEL_PATH\" \\\n  --host 127.0.0.1 \\\n  --port 2002 \\\n  --served-model-name internvl3_5 \\\n  --trust-remote-code \\\n  --max-model-len 40960 \\\n  --max-num-batched-tokens 16384 \\\n  --tensor-parallel-size 4 \\\n  --max-num-seqs 32 \\\n  --gpu-memory-utilization 0.9 \\\n  --compilation-config '{\"cudagraph_mode\":\"FULL_DECODE_ONLY\",\"cudagraph_capture_sizes\":[4,32,64,128,192,256,512]}' \\\n  --additional-config '{\"weight_nz_mode\":1,\"enable_cpu_binding\":true,\"enable_fused_mc2\":1}' \\\n  --mm-processor-cache-gb 0 \\\n  --enable-chunked-prefill \\\n  --safetensors-load-strategy prefetch \\\n  \"${media_args[@]}\"\n```",
+    "zh": "在「环境准备」启动的 release 容器内执行。服务监听本机回环地址。\n\n```bash\n# A3 release serve\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport TASK_QUEUE_ENABLE=1\nexport HCCL_OP_EXPANSION_MODE=AIV\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport HCCL_BUFFSIZE=1536\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3\n\nMODEL_PATH=Eco-Tech/InternVL3_5-38B-w8a8\ncase \"$MODEL_PATH\" in\n  /*) ;;\n  *) MODEL_PATH=\"/models/$MODEL_PATH\" ;;\nesac\n\nMEDIA_DIR=/models/evidence/internvl-release-retest\nmedia_args=()\nif [[ -d \"$MEDIA_DIR\" ]]; then\n  media_args=(--allowed-local-media-path \"$MEDIA_DIR\")\nfi\n\nvllm serve \"$MODEL_PATH\" \\\n  --host 127.0.0.1 \\\n  --port 2002 \\\n  --served-model-name internvl3_5 \\\n  --trust-remote-code \\\n  --max-model-len 40960 \\\n  --max-num-batched-tokens 16384 \\\n  --tensor-parallel-size 4 \\\n  --max-num-seqs 32 \\\n  --gpu-memory-utilization 0.9 \\\n  --compilation-config '{\"cudagraph_mode\":\"FULL_DECODE_ONLY\",\"cudagraph_capture_sizes\":[4,32,64,128,192,256,512]}' \\\n  --additional-config '{\"weight_nz_mode\":1,\"enable_cpu_binding\":true,\"enable_fused_mc2\":1}' \\\n  --mm-processor-cache-gb 0 \\\n  --enable-chunked-prefill \\\n  --safetensors-load-strategy prefetch \\\n  \"${media_args[@]}\"\n```"
+  },
+  "scenarios[0].steps[1].title": {
+    "en": "Check readiness and run image inference",
+    "zh": "检查服务并运行图文推理"
+  },
+  "scenarios[0].steps[1].content": {
+    "en": "For manual verification, place the tutorial photo at `/models/evidence/internvl-release-retest/tiger.jpeg` and confirm that the response describes a tiger lying on grass. CI uses a generated red image and checks the returned color.\n\n```python\nimport base64\nimport io\nimport json\nimport os\nimport urllib.request\nfrom pathlib import PurePosixPath\n\nbase_url = \"http://127.0.0.1:2002\"\nmodel = \"internvl3_5\"\nurllib.request.install_opener(\n    urllib.request.build_opener(urllib.request.ProxyHandler({}))\n)\n\nwith urllib.request.urlopen(f\"{base_url}/health\", timeout=15) as response:\n    print(f\"Health HTTP {response.status}\")\nwith urllib.request.urlopen(f\"{base_url}/v1/models\", timeout=15) as response:\n    models = json.load(response)\n    assert any(item[\"id\"] == model for item in models[\"data\"]), models\n    print(f\"Models HTTP {response.status}\")\n\nci = bool(os.getenv(\"CI_REQUEST_PROOF_FILE\"))\nif ci:\n    from PIL import Image\n\n    image = io.BytesIO()\n    Image.new(\"RGB\", (448, 448), \"red\").save(image, format=\"PNG\")\n    image_url = \"data:image/png;base64,\" + base64.b64encode(image.getvalue()).decode(\"ascii\")\n    prompt = \"What color fills this image? Answer with one color word.\"\nelse:\n    image_url = PurePosixPath(\"/models/evidence/internvl-release-retest/tiger.jpeg\").as_uri()\n    prompt = \"What animal is shown in the image, and what is it doing?\"\n\npayload = {\n    \"model\": model,\n    \"temperature\": 0,\n    \"max_tokens\": 64,\n    \"messages\": [{\"role\": \"user\", \"content\": [\n        {\"type\": \"image_url\", \"image_url\": {\"url\": image_url}},\n        {\"type\": \"text\", \"text\": prompt},\n    ]}],\n}\nrequest = urllib.request.Request(\n    f\"{base_url}/v1/chat/completions\",\n    data=json.dumps(payload).encode(),\n    headers={\"Content-Type\": \"application/json\"},\n)\nwith urllib.request.urlopen(request, timeout=120) as response:\n    result = json.load(response)\n    print(f\"Image request HTTP {response.status}\")\n    print(json.dumps(result, ensure_ascii=False, indent=2))\n\nif ci:\n    answer = result[\"choices\"][0][\"message\"][\"content\"]\n    assert answer.strip().casefold().rstrip(\".!\") == \"red\", answer\n```",
+    "zh": "手动验证前，将教程原图放在 `/models/evidence/internvl-release-retest/tiger.jpeg`，并确认回复描述老虎趴在草地上。CI 使用程序生成的红色图片，并校验返回的颜色。\n\n```python\nimport base64\nimport io\nimport json\nimport os\nimport urllib.request\nfrom pathlib import PurePosixPath\n\nbase_url = \"http://127.0.0.1:2002\"\nmodel = \"internvl3_5\"\nurllib.request.install_opener(\n    urllib.request.build_opener(urllib.request.ProxyHandler({}))\n)\n\nwith urllib.request.urlopen(f\"{base_url}/health\", timeout=15) as response:\n    print(f\"Health HTTP {response.status}\")\nwith urllib.request.urlopen(f\"{base_url}/v1/models\", timeout=15) as response:\n    models = json.load(response)\n    assert any(item[\"id\"] == model for item in models[\"data\"]), models\n    print(f\"Models HTTP {response.status}\")\n\nci = bool(os.getenv(\"CI_REQUEST_PROOF_FILE\"))\nif ci:\n    from PIL import Image\n\n    image = io.BytesIO()\n    Image.new(\"RGB\", (448, 448), \"red\").save(image, format=\"PNG\")\n    image_url = \"data:image/png;base64,\" + base64.b64encode(image.getvalue()).decode(\"ascii\")\n    prompt = \"What color fills this image? Answer with one color word.\"\nelse:\n    image_url = PurePosixPath(\"/models/evidence/internvl-release-retest/tiger.jpeg\").as_uri()\n    prompt = \"What animal is shown in the image, and what is it doing?\"\n\npayload = {\n    \"model\": model,\n    \"temperature\": 0,\n    \"max_tokens\": 64,\n    \"messages\": [{\"role\": \"user\", \"content\": [\n        {\"type\": \"image_url\", \"image_url\": {\"url\": image_url}},\n        {\"type\": \"text\", \"text\": prompt},\n    ]}],\n}\nrequest = urllib.request.Request(\n    f\"{base_url}/v1/chat/completions\",\n    data=json.dumps(payload).encode(),\n    headers={\"Content-Type\": \"application/json\"},\n)\nwith urllib.request.urlopen(request, timeout=120) as response:\n    result = json.load(response)\n    print(f\"Image request HTTP {response.status}\")\n    print(json.dumps(result, ensure_ascii=False, indent=2))\n\nif ci:\n    answer = result[\"choices\"][0][\"message\"][\"content\"]\n    assert answer.strip().casefold().rstrip(\".!\") == \"red\", answer\n```"
+  },
+  "scenarios[0].steps[2].title": {
+    "en": "Run the AISBench GSM8K demo",
+    "zh": "运行 AISBench GSM8K 小样本"
+  },
+  "scenarios[0].steps[2].content": {
+    "en": "Use the pinned AISBench checkout and eight-example GSM8K demo. Preserve the predictions and scores.\n\n```bash\n# A3 release AISBench GSM8K demo\nout=/models/evidence/internvl-release-retest/internvl38\nmkdir -p \"$out\"\ncat > \"$out/gsm8k-demo.py\" <<'PY'\nfrom mmengine.config import read_base\nwith read_base():\n    from ais_bench.benchmark.configs.models.vllm_api.vllm_api_general_chat import models\n    from ais_bench.benchmark.configs.datasets.demo.demo_gsm8k_gen_4_shot_cot_chat_prompt import gsm8k_datasets as datasets\nmodels[0][\"model\"] = \"internvl3_5\"\nmodels[0][\"host_ip\"] = \"127.0.0.1\"\nmodels[0][\"host_port\"] = 2002\nmodels[0][\"batch_size\"] = 1\nmodels[0][\"max_out_len\"] = 512\nmodels[0][\"generation_kwargs\"][\"temperature\"] = 0\nwork_dir = \"/models/evidence/internvl-release-retest/internvl38/aisbench-results\"\nPY\n(cd /models/tools/aisbench-38b/benchmark && /models/tools/aisbench-38b/venv/bin/ais_bench \"$out/gsm8k-demo.py\")\n```",
+    "zh": "使用固定 AISBench 提交及 8 题 GSM8K 小样本，保留逐题预测与计分。\n\n```bash\n# A3 release AISBench GSM8K demo\nout=/models/evidence/internvl-release-retest/internvl38\nmkdir -p \"$out\"\ncat > \"$out/gsm8k-demo.py\" <<'PY'\nfrom mmengine.config import read_base\nwith read_base():\n    from ais_bench.benchmark.configs.models.vllm_api.vllm_api_general_chat import models\n    from ais_bench.benchmark.configs.datasets.demo.demo_gsm8k_gen_4_shot_cot_chat_prompt import gsm8k_datasets as datasets\nmodels[0][\"model\"] = \"internvl3_5\"\nmodels[0][\"host_ip\"] = \"127.0.0.1\"\nmodels[0][\"host_port\"] = 2002\nmodels[0][\"batch_size\"] = 1\nmodels[0][\"max_out_len\"] = 512\nmodels[0][\"generation_kwargs\"][\"temperature\"] = 0\nwork_dir = \"/models/evidence/internvl-release-retest/internvl38/aisbench-results\"\nPY\n(cd /models/tools/aisbench-38b/benchmark && /models/tools/aisbench-38b/venv/bin/ais_bench \"$out/gsm8k-demo.py\")\n```"
+  },
+  "scenarios[0].steps[3].title": {
+    "en": "Run the MMMU diagnostic trial",
+    "zh": "试跑 MMMU 接口及计分"
+  },
+  "scenarios[0].steps[3].content": {
+    "en": "Check the API and evaluator with six samples.\n\n```bash\n# A3 release pinned MMMU trial\nout=/models/evidence/internvl-release-retest/internvl38\nmkdir -p \"$out\"\nexport HF_ENDPOINT=\"${HF_ENDPOINT:-https://hf-mirror.com}\"\nexport HF_HOME=/models/tools/internvl-mmmu-21eff4c/hf-cache HF_HUB_DISABLE_XET=1\nexport OPENAI_API_KEY=EMPTY PYTHONUNBUFFERED=1 TOKENIZERS_PARALLELISM=false\ntask_dir=/models/evidence/internvl-release-retest/mmmu-task\n/models/tools/internvl-mmmu-21eff4c/venv/bin/python -m lmms_eval --model openai \\\n  --model_args model_version=internvl3_5,base_url=http://127.0.0.1:2002/v1,num_concurrent=1,timeout=120,max_retries=1 \\\n  --include_path \"$task_dir\" --tasks mmmu_val_pinned --batch_size 1 --seed 0 \\\n  --gen_kwargs temperature=0,max_new_tokens=128 --log_samples \\\n  --output_path \"$out/mmmu-trial\" --limit 6\n```",
+    "zh": "用 6 条样本检查接口和计分流程。\n\n```bash\n# A3 release pinned MMMU trial\nout=/models/evidence/internvl-release-retest/internvl38\nmkdir -p \"$out\"\nexport HF_ENDPOINT=\"${HF_ENDPOINT:-https://hf-mirror.com}\"\nexport HF_HOME=/models/tools/internvl-mmmu-21eff4c/hf-cache HF_HUB_DISABLE_XET=1\nexport OPENAI_API_KEY=EMPTY PYTHONUNBUFFERED=1 TOKENIZERS_PARALLELISM=false\ntask_dir=/models/evidence/internvl-release-retest/mmmu-task\n/models/tools/internvl-mmmu-21eff4c/venv/bin/python -m lmms_eval --model openai \\\n  --model_args model_version=internvl3_5,base_url=http://127.0.0.1:2002/v1,num_concurrent=1,timeout=120,max_retries=1 \\\n  --include_path \"$task_dir\" --tasks mmmu_val_pinned --batch_size 1 --seed 0 \\\n  --gen_kwargs temperature=0,max_new_tokens=128 --log_samples \\\n  --output_path \"$out/mmmu-trial\" --limit 6\n```"
+  },
+  "scenarios[0].steps[4].title": {
+    "en": "Run the full MMMU validation",
+    "zh": "运行完整 MMMU 验证集"
+  },
+  "scenarios[0].steps[4].content": {
+    "en": "Use all 900 validation examples from the pinned MMMU revision at temperature 0 and a 128-token cap.\n\n```bash\n# A3 release pinned MMMU full\nout=/models/evidence/internvl-release-retest/internvl38\nmkdir -p \"$out\"\nexport HF_ENDPOINT=\"${HF_ENDPOINT:-https://hf-mirror.com}\"\nexport HF_HOME=/models/tools/internvl-mmmu-21eff4c/hf-cache HF_HUB_DISABLE_XET=1\nexport OPENAI_API_KEY=EMPTY PYTHONUNBUFFERED=1 TOKENIZERS_PARALLELISM=false\ntask_dir=/models/evidence/internvl-release-retest/mmmu-task\n/models/tools/internvl-mmmu-21eff4c/venv/bin/python -m lmms_eval --model openai \\\n  --model_args model_version=internvl3_5,base_url=http://127.0.0.1:2002/v1,num_concurrent=1,timeout=120,max_retries=1 \\\n  --include_path \"$task_dir\" --tasks mmmu_val_pinned --batch_size 1 --seed 0 \\\n  --gen_kwargs temperature=0,max_new_tokens=128 --log_samples \\\n  --output_path \"$out/mmmu-full\"\n```",
+    "zh": "以固定 MMMU 提交的完整 900 条验证集计分，温度为 0，输出上限为 128 token。\n\n```bash\n# A3 release pinned MMMU full\nout=/models/evidence/internvl-release-retest/internvl38\nmkdir -p \"$out\"\nexport HF_ENDPOINT=\"${HF_ENDPOINT:-https://hf-mirror.com}\"\nexport HF_HOME=/models/tools/internvl-mmmu-21eff4c/hf-cache HF_HUB_DISABLE_XET=1\nexport OPENAI_API_KEY=EMPTY PYTHONUNBUFFERED=1 TOKENIZERS_PARALLELISM=false\ntask_dir=/models/evidence/internvl-release-retest/mmmu-task\n/models/tools/internvl-mmmu-21eff4c/venv/bin/python -m lmms_eval --model openai \\\n  --model_args model_version=internvl3_5,base_url=http://127.0.0.1:2002/v1,num_concurrent=1,timeout=120,max_retries=1 \\\n  --include_path \"$task_dir\" --tasks mmmu_val_pinned --batch_size 1 --seed 0 \\\n  --gen_kwargs temperature=0,max_new_tokens=128 --log_samples \\\n  --output_path \"$out/mmmu-full\"\n```"
+  },
+  "scenarios[0].steps[5].title": {
+    "en": "Run the text benchmark",
+    "zh": "运行文本性能测试"
+  },
+  "scenarios[0].steps[5].content": {
+    "en": "Run three seeds, each with five warm-ups and 100 measured text requests. Record TTFT, TPOT, ITL and token throughput.\n\n```bash\n# A3 release text benchmark\nout=/models/evidence/internvl-release-retest/internvl38/text-benchmark\nmkdir -p \"$out\"\nfor seed in 0 1 2; do\n  vllm bench serve --backend vllm \\\n    --model /models/Eco-Tech/InternVL3_5-38B-w8a8 --served-model-name internvl3_5 \\\n    --base-url http://127.0.0.1:2002 --endpoint /v1/completions --dataset-name random \\\n    --random-input-len 2048 --random-output-len 128 --random-range-ratio 0 --random-prefix-len 0 \\\n    --seed \"$seed\" --num-prompts 100 --num-warmups 5 --max-concurrency 1 --request-rate inf --ignore-eos \\\n    --percentile-metrics ttft,tpot,itl,e2el --metric-percentiles 50,99 \\\n    --save-result --save-detailed --result-dir \"$out\" --result-filename \"seed-$seed.json\"\ndone\n```",
+    "zh": "使用三个 seed。每轮预热 5 次、计量 100 条文本请求，记录 TTFT、TPOT、ITL 和 token 吞吐。\n\n```bash\n# A3 release text benchmark\nout=/models/evidence/internvl-release-retest/internvl38/text-benchmark\nmkdir -p \"$out\"\nfor seed in 0 1 2; do\n  vllm bench serve --backend vllm \\\n    --model /models/Eco-Tech/InternVL3_5-38B-w8a8 --served-model-name internvl3_5 \\\n    --base-url http://127.0.0.1:2002 --endpoint /v1/completions --dataset-name random \\\n    --random-input-len 2048 --random-output-len 128 --random-range-ratio 0 --random-prefix-len 0 \\\n    --seed \"$seed\" --num-prompts 100 --num-warmups 5 --max-concurrency 1 --request-rate inf --ignore-eos \\\n    --percentile-metrics ttft,tpot,itl,e2el --metric-percentiles 50,99 \\\n    --save-result --save-detailed --result-dir \"$out\" --result-filename \"seed-$seed.json\"\ndone\n```"
+  },
+  "performance.accuracy": {
+    "en": "Tested on one Atlas 800I A3 with `v0.30.0-a3-openeuler`, W8A8, and TP4. The health check, model listing, and image request returned HTTP 200. The image response described a tiger lying on grass.\n\n| Evaluation | Completed | Result |\n| --- | --- | --- |\n| AISBench GSM8K demo | 8/8 requests | 6/8 correct (75.00%) |\n| MMMU diagnostic trial | 6/6 requests | Endpoint and scoring checks passed |\n| MMMU full validation | 900/900 nonempty responses | 64.22% accuracy |",
+    "zh": "在单台 Atlas 800I A3 上使用 `v0.30.0-a3-openeuler`、W8A8 和 TP4 完成测试。健康检查、模型列表和图文请求均返回 HTTP 200，图文响应描述了草地上躺着的老虎。\n\n| 测评 | 完成情况 | 结果 |\n| --- | --- | --- |\n| AISBench GSM8K 小样本 | 8/8 条请求 | 答对 6/8（75.00%） |\n| MMMU 试跑 | 6/6 条请求 | 接口和计分校验通过 |\n| MMMU 完整验证集 | 900/900 条非空响应 | 准确率 64.22% |"
+  },
+  "performance.benchmark": {
+    "en": "The text benchmark used a configured input length of 2048 tokens, 128 output tokens per request, and concurrency 1. All 300 measured requests completed across three runs.\n\n| Seed | Requests completed | Output throughput (tokens/s) |\n| --- | --- | --- |\n| 0 | 100/100 | 52.5265 |\n| 1 | 100/100 | 52.5942 |\n| 2 | 100/100 | 52.5562 |",
+    "zh": "文本性能测试的配置输入长度为 2048 token，每条输出 128 token，并发为 1。三轮共完成 300 条计入测评的请求。\n\n| 随机种子 | 完成请求 | 输出吞吐（token/s） |\n| --- | --- | --- |\n| 0 | 100/100 | 52.5265 |\n| 1 | 100/100 | 52.5942 |\n| 2 | 100/100 | 52.5562 |"
+  },
+  "references[0].title": {
+    "en": "Historical tutorial",
+    "zh": "历史教程"
+  },
+  "references[1].title": {
+    "en": "v0.30.0 release support status",
+    "zh": "v0.30.0 支持状态"
+  },
+  "references[2].title": {
+    "en": "Official model card",
+    "zh": "官方模型卡"
+  },
+  "references[3].title": {
+    "en": "Public image registry",
+    "zh": "公开镜像仓库"
+  },
+  "tuning": {
+    "en": "Use the deployed parallel configuration and 40,960-token context from the executable section of the tutorial. Reserve only the required logical devices.",
+    "zh": "使用教程可执行段的并行配置与 40,960 token 上下文，按场景保留所需逻辑设备。"
+  }
+}
