@@ -85,4 +85,5 @@ aliases:
   - model_id: Qwen/Qwen3-VL-32B-Instruct
     cache_dir: Qwen/Qwen3-VL-32B-Instruct
 
-
+  - model_id: Eco-Tech/Kimi-K3-w4a8
+    cache_dir: Kimi-K3-w4a8
