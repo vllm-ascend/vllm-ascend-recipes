@@ -207,7 +207,7 @@ scenarios:
             }'
           ```
 
-          Multimodal OCR smoke (replace `IMAGE_URL`):
+          Multimodal OCR smoke:
 
           ```bash
           curl http://127.0.0.1:8088/v1/chat/completions \
@@ -216,7 +216,7 @@ scenarios:
               "model": "qwen3.8-flash-next",
               "messages": [{"role":"user","content":[
                 {"type":"text","text":"Read the text in the image."},
-                {"type":"image_url","image_url":{"url":"IMAGE_URL"}}
+                {"type":"image_url","image_url":{"url":"https://modelscope.oss-cn-beijing.aliyuncs.com/resource/qwen.png"}}
               ]}],
               "max_tokens": 128,
               "temperature": 0
