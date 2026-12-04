@@ -1,140 +1,133 @@
 meta:
-  title: "GLM-5"
-  slug: "glm-5"
-  provider: "THUDM"
-  description: "GLM-5 and GLM-5.1 are Mixture-of-Experts (MoE) models from Zhipu AI, targeting complex systems engineering and long-horizon agentic tasks. GLM-5 features 744B total parameters, with support for MTP speculative decoding, expert parallelism, and PD disaggregation on Ascend NPUs."
-  date_added: 2026-07-13
-  date_updated: 2026-07-13
+  title: GLM-5
+  slug: glm-5
+  provider: THUDM
+  description: Deploy GLM-5 W8A8 on one, two, or four Atlas 800I A3 nodes, including Mooncake V1 Prefill-Decode
+    disaggregation.
+  date_added: '2026-07-13'
+  date_updated: '2026-12-04'
   difficulty: advanced
   tasks:
-    - text
-  related_recipes:
-    - "zai-org/GLM-5.1"
-  performance_headline: "Multi-node deployment on Atlas 800 A3 (128G × 8) with W4A8/W8A8 precision"
+  - text
+  performance_headline: 'A3 single-node, two-node DP and four-node PD: 32/32 GSM8K-lite requests completed per scenario'
   hardware:
     atlas_800_a3: verified
     atlas_800_a2: verified
-    ascend_950dt: verified
-
 model:
-  model_id: "zai-org/GLM-5"
-  min_vllm_version: "0.17.0rc1"
+  model_id: zai-org/GLM-5
+  min_vllm_version: 0.23.0
   architecture: moe
-  parameter_count: "744B"
+  parameter_count: 744B
   active_parameters: null
   context_length: 131072
   modality: text
   base_args:
-    - "--trust-remote-code"
-    - "--enable-expert-parallel"
+  - --trust-remote-code
+  - --enable-expert-parallel
   base_env:
-    HCCL_OP_EXPANSION_MODE: "AIV"
-    HCCL_BUFFSIZE: "200"
-    OMP_PROC_BIND: "false"
-    OMP_NUM_THREADS: "1"
-    PYTORCH_NPU_ALLOC_CONF: "expandable_segments:True"
-    VLLM_ASCEND_BALANCE_SCHEDULING: "1"
+    HCCL_OP_EXPANSION_MODE: AIV
+    HCCL_BUFFSIZE: '200'
+    OMP_PROC_BIND: 'false'
+    OMP_NUM_THREADS: '1'
+    PYTORCH_NPU_ALLOC_CONF: expandable_segments:True
+    VLLM_ASCEND_BALANCE_SCHEDULING: '1'
   docker_image:
-    atlas_800_a2: "quay.io/ascend/vllm-ascend:v0.30.0rc2"
-    atlas_800_a3: "quay.io/ascend/vllm-ascend:v0.30.0rc2-a3"
-    ascend_950dt: "quay.io/ascend/vllm-ascend:v0.30.0rc2-a5"
+    atlas_800_a3: quay.io/ascend/vllm-ascend:v0.23.0-a3
+    atlas_800_a2: quay.io/ascend/vllm-ascend:v0.23.0
   nightly_required: false
   install:
-    # Ascend recommends Docker; pip requires source build (no official wheel), so the pip tab is hidden.
     pip: false
-    docker:
-      command: "docker run --rm --net=host --shm-size=128g --device /dev/davinci0 --device /dev/davinci1 ... --device /dev/davinci15 -it quay.io/ascend/vllm-ascend:v0.22.1rc bash"
-      note: "Official Ascend image; full device/driver mounts are covered in env_setup.container."
-
-# —— Upstream alignment: features / variants / strategies / overrides / guide ——
 features:
   expert_parallel:
-    description: "MoE expert parallelism across the DP ranks (required for GLM-5 MoE)"
-    args: ["--enable-expert-parallel"]
+    description: MoE expert parallelism across the DP ranks (required for GLM-5 MoE)
+    args:
+    - --enable-expert-parallel
   tool_calling:
-    description: "GLM function calling"
-    args: ["--enable-auto-tool-choice", "--tool-call-parser", "glm47"]
+    description: GLM function calling
+    args:
+    - --enable-auto-tool-choice
+    - --tool-call-parser
+    - glm47
   reasoning:
-    description: "GLM reasoning parser"
-    args: ["--reasoning-parser", "glm45"]
+    description: GLM reasoning parser
+    args:
+    - --reasoning-parser
+    - glm45
   spec_decoding:
-    label: "MTP Spec Decoding"
-    description: "MTP speculative decoding (deepseek_mtp, 3 tokens) to accelerate inference"
-    args: ["--speculative-config", '{"num_speculative_tokens": 3, "method": "deepseek_mtp", "enforce_eager": true}']
+    label: MTP Spec Decoding
+    description: MTP speculative decoding (deepseek_mtp, 3 tokens) to accelerate inference
+    args:
+    - --speculative-config
+    - '{"num_speculative_tokens": 3, "method": "deepseek_mtp", "enforce_eager": true}'
   flashcomm1:
-    label: "FlashComm1"
-    description: "FlashComm communication optimization (disable for long-sequence / low-concurrency scenarios)"
+    label: FlashComm1
+    description: FlashComm communication optimization (disable for long-sequence / low-concurrency scenarios)
     env:
-      VLLM_ASCEND_ENABLE_FLASHCOMM1: "1"
+      VLLM_ASCEND_ENABLE_FLASHCOMM1: '1'
   prefix_caching:
-    label: "Prefix Caching"
-    description: "KV-cache prefix caching (recommended for long context)"
-    args: ["--enable-prefix-caching"]
-    flag_when_false: "--no-enable-prefix-caching"
+    label: Prefix Caching
+    description: KV-cache prefix caching (recommended for long context)
+    args:
+    - --enable-prefix-caching
+    flag_when_false: --no-enable-prefix-caching
   compilation_config:
-    label: "Compilation Config"
-    description: "Full ACL graph execution in decode (--compilation-config cudagraph_mode=FULL_DECODE_ONLY)"
-    args: ["--compilation-config", '{"cudagraph_mode":"FULL_DECODE_ONLY"}']
+    label: Compilation Config
+    description: Full ACL graph execution in decode (--compilation-config cudagraph_mode=FULL_DECODE_ONLY)
+    args:
+    - --compilation-config
+    - '{"cudagraph_mode":"FULL_DECODE_ONLY"}'
   multistream_overlap:
-    label: "Multi-stream Overlap"
-    description: "MoE shared expert multi-stream overlap"
-    args: ["--additional-config", '{"multistream_overlap_shared_expert": true}']
-
+    label: Multi-stream Overlap
+    description: MoE shared expert multi-stream overlap
+    args:
+    - --additional-config
+    - '{"multistream_overlap_shared_expert": true}'
 opt_in_features: []
-
 variants:
   default:
     precision: W4A8
     vram_minimum_gb: 447
-    description: "W4A8 quantized weights on Atlas 800 A2/A3"
+    description: W4A8 quantized weights on Atlas 800 A2/A3
+    model_id: Eco-Tech/GLM-5-w4a8
   w8a8:
-    model_id: "Eco-Tech/GLM-5-w8a8"
+    model_id: Eco-Tech/GLM-5-w8a8
     precision: W8A8
     vram_minimum_gb: 893
-    description: "W8A8 quantized weights (requires VLLM_ASCEND_ENABLE_MLAPO=1)"
+    description: W8A8 checkpoint validated on A3; use the environment variables of the selected scenario
   bf16:
-    model_id: "ZhipuAI/GLM-5"
+    model_id: ZhipuAI/GLM-5
     precision: bf16
     vram_minimum_gb: 1786
-    description: "BF16 weights — needs 2× Atlas 800 A3 (16 chips each)"
-  w4a4_a5:
-    precision: W4A4
-    vram_minimum_gb: 768
-    description: "W4A4 quantized weights for one Ascend 950DT server"
-
+    description: BF16 weights — needs 2× Atlas 800 A3 (16 chips each)
 compatible_strategies:
-  - single_node_A3
-  - single_node_A2
-  - single_node_A5
-  - multi_node_dp
-  - pd_cluster
-
+- single_node_A3
+- single_node_A2
+- multi_node_dp
+- pd_cluster
 hardware_overrides: {}
 strategy_overrides:
   pd_cluster:
     prefill:
-      nodes: { default: 2 }
+      nodes:
+        default: 2
     decode:
-      nodes: { default: 4 }
-
+      nodes:
+        default: 2
 dependencies:
-  - note: "transformers >= 5.2.0 is required for the GLM-5 tokenizer"
-    command: "pip install 'transformers>=5.2.0'"
-
-guide: ""
+- note: transformers >= 5.2.0 is required for the GLM-5 tokenizer
+  command: pip install 'transformers>=5.2.0'
+guide: ''
 performance_model_names:
-  - "GLM-5"
-  - "GLM-5.1"
-
-# —— Configurable value params (page/CI extension; defaults = tutorial baseline) ——
+- GLM-5
 config_params:
   gpu_memory_utilization:
     default: 0.95
     type: number
-    description: "Fraction of NPU memory available for the KV cache"
-
-overview: |-
-  GLM-5 and GLM-5.1 are Mixture-of-Experts (MoE) models from Zhipu AI (THUDM), targeting complex systems engineering and long-horizon agentic tasks. With 744B total parameters.
+    description: Fraction of NPU memory available for the KV cache
+overview: GLM-5 is a 744B MoE model from Zhipu AI. This recipe retains the tutorial A3 W4A8, two-node A3 BF16 and
+  A2 W4A8 configurations, and adds three A3 W8A8 configurations exercised on 2026-12-02–03. Each A3 node exposes
+  16 × 64 GB NPU devices. Single-node, two-node and four-node PD each completed 32/32 GSM8K-lite requests with 100%
+  accuracy.
 weight_download:
 - weight_version: BF16
   sources:
@@ -170,33 +163,6 @@ weight_download:
       pip install modelscope
       modelscope download --model Eco-Tech/GLM-5-w8a8
       ```
-- weight_version: GLM-5.1 BF16
-  sources:
-  - source: HuggingFace
-    url: https://huggingface.co/zai-org/GLM-5.1
-    command: |-
-      ```bash
-      pip install -U huggingface_hub
-      huggingface-cli download zai-org/GLM-5.1
-      ```
-- weight_version: GLM-5.1 W4A8 (Pre-quantized)
-  sources:
-  - source: Modelers
-    url: https://modelers.cn/models/Eco-Tech/GLM-5.1-w4a8
-    command: |-
-      ```bash
-      pip install modelers
-      modelers download --model Eco-Tech/GLM-5.1-w4a8
-      ```
-- weight_version: GLM-5.1 W8A8 (Pre-quantized)
-  sources:
-  - source: Modelers
-    url: https://modelers.cn/models/Eco-Tech/GLM-5.1-w8a8
-    command: |-
-      ```bash
-      pip install modelers
-      modelers download --model Eco-Tech/GLM-5.1-w8a8
-      ```
 prerequisites:
 - title: Model Weight
   content: |-
@@ -208,14 +174,16 @@ prerequisites:
     | GLM-5-w4a8 | Atlas 800I A3 (64G×16) × 1 | [Download](https://modelscope.cn/models/Eco-Tech/GLM-5-w4a8) |
     | GLM-5-w8a8 | Atlas 800I A3 (64G×16) × 1 | [Download](https://www.modelscope.cn/models/Eco-Tech/GLM-5-w8a8) |
     | GLM-5-w4a8 (A2) | Atlas 800I A2 (64G×8) × 1 | [Download](https://modelscope.cn/models/Eco-Tech/GLM-5-w4a8) |
-    | GLM-5.1 (BF16) | Atlas 800I A3 (64G×16) × 2 | [Download](https://huggingface.co/zai-org/GLM-5.1) |
-    | GLM-5.1-w4a8 | Atlas 800I A3 (64G×16) × 1 | [Download](https://modelers.cn/models/Eco-Tech/GLM-5.1-w4a8) |
-    | GLM-5.1-w8a8 | Atlas 800I A3 (64G×16) × 1 | [Download](https://modelers.cn/models/Eco-Tech/GLM-5.1-w8a8) |
 
     These are the recommended numbers of cards, which can be adjusted according to the actual situation.
 - title: BF16 MTP Weight Adjustment
-  content: |-
-    For BF16 weights with MTP speculative decoding, you need to run `adjust_weight.py` to create `mtp-others.safetensors` containing remapped `embed_tokens.weight` and `lm_head.weight` for layer 78. This step is not required for quantized (W4A8/W8A8) weights.
+  content: For BF16 weights with MTP speculative decoding, you need to run `adjust_weight.py` to create `mtp-others.safetensors`
+    containing remapped `embed_tokens.weight` and `lm_head.weight` for layer 78. This step is not required for quantized
+    (W4A8/W8A8) weights.
+- title: A3 W8A8 validation baseline
+  content: Validation used vLLM/vLLM-Ascend 0.23.0, CANN 9.1.0, torch-npu 2.10.0.post4 and GLM-5-w8a8 weights. Multi-node
+    hosts are in one HCCS SuperPod; set LOCAL_IP and NIC_NAME on each host. Both P hosts share one DP2 group and
+    both D hosts share one DP8 group.
 env_setup:
   container:
     A3:
@@ -225,14 +193,14 @@ env_setup:
         **Docker Pull:**
 
         ```bash
-        docker pull quay.io/ascend/vllm-ascend:v0.22.1rc-a3
+        docker pull quay.io/ascend/vllm-ascend:v0.23.0-a3
         ```
 
         **Docker Run:**
 
         ```bash
 
-        export IMAGE=quay.io/ascend/vllm-ascend:v0.22.1rc-a3
+        export IMAGE=quay.io/ascend/vllm-ascend:v0.23.0-a3
 
         docker run \
             --name vllm-ascend-env \
@@ -273,6 +241,13 @@ env_setup:
         ```
 
         > **Note**: A3 has 8 NPUs with dual-die design (16 chips total: `/dev/davinci[0-15]`). If you are on a shared machine, map only the chips you need.
+
+        For all three validated W8A8 scenarios, set the same checkpoint path inside every container:
+
+        ```bash
+        export MODEL_PATH=/path/to/GLM-5-w8a8
+        python3 -m pip show vllm vllm-ascend torch-npu
+        ```
     A2:
       content: |-
         You can use the official all-in-one Docker image for GLM-5 models.
@@ -280,14 +255,14 @@ env_setup:
         **Docker Pull:**
 
         ```bash
-        docker pull quay.io/ascend/vllm-ascend:v0.22.1rc
+        docker pull quay.io/ascend/vllm-ascend:v0.23.0
         ```
 
         **Docker Run:**
 
         ```bash
 
-        export IMAGE=quay.io/ascend/vllm-ascend:v0.22.1rc
+        export IMAGE=quay.io/ascend/vllm-ascend:v0.23.0
 
         docker run \
             --name vllm-ascend-env \
@@ -343,7 +318,7 @@ env_setup:
       1. Clone and install vLLM:
 
          ```bash
-         git clone https://github.com/vllm-project/vllm.git
+         git clone --branch v0.23.0 --depth 1 https://github.com/vllm-project/vllm.git
          cd vllm
          pip install -e .
          ```
@@ -351,7 +326,7 @@ env_setup:
       2. Clone and install the vLLM-Ascend repository:
 
          ```bash
-         git clone https://github.com/vllm-project/vllm-ascend.git
+         git clone --branch v0.23.0 --depth 1 https://github.com/vllm-project/vllm-ascend.git
          cd vllm-ascend
          pip install -e .
          ```
@@ -367,78 +342,426 @@ env_setup:
       > **Note**: `transformers >= 5.2.0` is required for GLM-5 models. If you encounter tokenizer errors, update transformers:
 
       ```bash
-      pip install transformers>=5.2.0
+      pip install 'transformers>=5.2.0'
       ```
 
       > **Note**: If deploying a multi-node environment, set up the environment on each node.
 
-      For more details, please refer to the [Installation Guide](https://docs.vllm.ai/projects/ascend/en/latest/installation.html).
+      For more details, please refer to the [Installation Guide](https://docs.vllm.ai/projects/ascend/en/v0.23.0/installation.html).
 scenarios:
-- npu: Ascend 950DT
-  precision: W4A4
+- npu: Atlas 800I A3
+  precision: W8A8
   deployment: Single-Node
-  case: Single Node Multi Card (A5)
-  tags: [a5-single]
-  strategy: single_node_A5
+  case: 1-node
+  tags:
+  - a3-single
+  strategy: single_node_A3
+  test_id: glm5-a3-w8a8-single
+  npu_per_node: 16
   steps:
   - title: Start the server
     content: |-
-      GLM-5 W4A4 runs on one Ascend 950DT server with eight NPUs. This A5 scenario uses the pre-installed `Eco-Tech/GLM-5.1-w4a4c8-mxfp4` weights and the dedicated `linux-aarch64-a5-8` runner.
+      DP1/TP16/EP, MTP3, context 40960.
 
       ```bash
-      export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7
-      export HCCL_DFS_CONFIG="task_exception:off,inconsistent_check:off"
-      export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+      #!/bin/bash
+      set -euo pipefail
+      export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+      export VLLM_ENGINE_READY_TIMEOUT_S=3600
       export HCCL_OP_EXPANSION_MODE="AIV"
-      export VLLM_ASCEND_ENABLE_FLASHCOMM1=1
-      export VLLM_ASCEND_ENABLE_PREFETCH_MLP=1
-      export HCCL_INTRA_PCIE_ENABLE=1
-      export HCCL_INTRA_ROCE_ENABLE=0
-      export DYNAMIC_EPLB="true"
       export OMP_PROC_BIND=false
-      export OMP_NUM_THREADS=100
-      export HCCL_BUFFSIZE=400
+      export OMP_NUM_THREADS=1
+      export HCCL_BUFFSIZE=200
+      export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+      export VLLM_ASCEND_BALANCE_SCHEDULING=1
+      export VLLM_ASCEND_ENABLE_MLAPO=1
+      export VLLM_ASCEND_ENABLE_FLASHCOMM1=1
 
-      vllm serve your_model_path \
+      vllm serve "${MODEL_PATH:-your_model_path}" \
+      --host 0.0.0.0 \
+      --port 8077 \
+      --data-parallel-size 1 \
+      --tensor-parallel-size 16 \
+      --enable-expert-parallel \
+      --seed 1024 \
+      --served-model-name glm-5 \
+      --max-num-seqs 16 \
+      --max-model-len 40960 \
+      --max-num-batched-tokens 4096 \
+      --trust-remote-code \
+      --gpu-memory-utilization 0.95 \
+      --quantization ascend \
+      --enable-chunked-prefill \
+      --enable-prefix-caching \
+      --additional-config '{"multistream_overlap_shared_expert": true}' \
+      --compilation-config '{"cudagraph_mode": "FULL_DECODE_ONLY"}' \
+      --speculative-config '{"num_speculative_tokens": 3, "method": "deepseek_mtp", "enforce_eager": true}' \
+      --hf-overrides '{"use_index_cache": true, "index_topk_freq": 4}'
+      ```
+- npu: Atlas 800I A3
+  precision: W8A8
+  deployment: Multi-Node
+  case: 2-node
+  tags:
+  - a3-multi
+  strategy: multi_node_dp
+  test_id: glm5-a3-w8a8-two
+  npu_per_node: 16
+  steps:
+  - title: Set host addresses
+    content: |-
+      Set addresses in both containers; NODE0_IP must be identical on both hosts. DP2/TP16/EP, context 16384, client max_tokens=8192.
+
+      ```bash
+      export LOCAL_IP="<this_node_ip>"
+      export NODE0_IP="<node_0_ip>"
+      export NIC_NAME="<communication_nic>"
+      ```
+  - title: Start node 0
+    content: |-
+      ```bash
+      #!/bin/bash
+      set -euo pipefail
+      nic_name="${NIC_NAME:?Set NIC_NAME}"
+      local_ip="${LOCAL_IP:?Set LOCAL_IP}"
+
+      # The value of node0_ip must be consistent with the value of local_ip set in node0 (master node)
+      node0_ip="${NODE0_IP:?Set NODE0_IP}"
+
+      export VLLM_ENGINE_READY_TIMEOUT_S=3600
+      export HCCL_OP_EXPANSION_MODE="AIV"
+      export HCCL_IF_IP=$local_ip
+      export GLOO_SOCKET_IFNAME=$nic_name
+      export TP_SOCKET_IFNAME=$nic_name
+      export HCCL_SOCKET_IFNAME=$nic_name
+      export OMP_PROC_BIND=false
+      export OMP_NUM_THREADS=1
+      export HCCL_BUFFSIZE=200
+      export VLLM_ASCEND_BALANCE_SCHEDULING=1
+      export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+      export VLLM_ASCEND_ENABLE_FLASHCOMM1=1
+
+      vllm serve "${MODEL_PATH:-/models/GLM-5-w8a8}" \
+      --host 0.0.0.0 \
+      --port 8077 \
+      --data-parallel-size 2 \
+      --data-parallel-size-local 1 \
+      --data-parallel-address $node0_ip \
+      --data-parallel-rpc-port 12890 \
+      --tensor-parallel-size 16 \
+      --seed 1024 \
+      --served-model-name glm-5 \
+      --enable-expert-parallel \
+      --max-num-seqs 16 \
+      --max-model-len 16384 \
+      --max-num-batched-tokens 4096 \
+      --trust-remote-code \
+      --quantization ascend \
+      --gpu-memory-utilization 0.95 \
+      --compilation-config '{"cudagraph_mode": "FULL_DECODE_ONLY"}' \
+      --hf-overrides '{"use_index_cache": true, "index_topk_freq": 4}' \
+      --speculative-config '{"num_speculative_tokens": 3, "method": "deepseek_mtp", "enforce_eager": true}'
+      ```
+  - title: Start node 1
+    content: |-
+      ```bash
+      #!/bin/bash
+      set -euo pipefail
+      nic_name="${NIC_NAME:?Set NIC_NAME}"
+      local_ip="${LOCAL_IP:?Set LOCAL_IP}"
+
+      # The value of node0_ip must be consistent with the value of local_ip set in node0 (master node)
+      node0_ip="${NODE0_IP:?Set NODE0_IP}"
+
+      export VLLM_ENGINE_READY_TIMEOUT_S=3600
+      export HCCL_OP_EXPANSION_MODE="AIV"
+      export HCCL_IF_IP=$local_ip
+      export GLOO_SOCKET_IFNAME=$nic_name
+      export TP_SOCKET_IFNAME=$nic_name
+      export HCCL_SOCKET_IFNAME=$nic_name
+      export OMP_PROC_BIND=false
+      export OMP_NUM_THREADS=1
+      export HCCL_BUFFSIZE=200
+      export VLLM_ASCEND_BALANCE_SCHEDULING=1
+      export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+      export VLLM_ASCEND_ENABLE_FLASHCOMM1=1
+
+      vllm serve "${MODEL_PATH:-/models/GLM-5-w8a8}" \
+      --host 0.0.0.0 \
+      --port 8077 \
+      --headless \
+      --data-parallel-size 2 \
+      --data-parallel-size-local 1 \
+      --data-parallel-start-rank 1 \
+      --data-parallel-address $node0_ip \
+      --data-parallel-rpc-port 12890 \
+      --tensor-parallel-size 16 \
+      --seed 1024 \
+      --served-model-name glm-5 \
+      --enable-expert-parallel \
+      --max-num-seqs 16 \
+      --max-model-len 16384 \
+      --max-num-batched-tokens 4096 \
+      --trust-remote-code \
+      --quantization ascend \
+      --gpu-memory-utilization 0.95 \
+      --compilation-config '{"cudagraph_mode": "FULL_DECODE_ONLY"}' \
+      --hf-overrides '{"use_index_cache": true, "index_topk_freq": 4}' \
+      --speculative-config '{"num_speculative_tokens": 3, "method": "deepseek_mtp", "enforce_eager": true}'
+      ```
+- npu: Atlas 800I A3
+  precision: W8A8
+  deployment: Multi-Node PD Separation
+  case: 2p2d
+  tags:
+  - a3-pd
+  strategy: pd_cluster
+  test_id: glm5-a3-w8a8-pd
+  npu_per_node: 16
+  steps:
+  - title: Set cluster addresses
+    content: |-
+      The four-node configuration adapts the tutorial's six-node example to two P and two D hosts, including the connector topology and all eight D endpoints. Keep `VLLM_ASCEND_ENABLE_FUSED_MC2=0` on D: the initial run failed during MTP profiling in `aclnnDispatchFFNCombine` with it enabled. P retains `1`. The successful final run reused the healthy P workers and restarted D. The v0.23.0 proxy is identical to the validated proxy; the launcher below additionally propagates worker failures, matching the recorded launcher.
+
+      Use a separate working directory in each container and run the role-specific steps on the stated host. The P0/P1 workers form one DP2/TP16 group; D0/D1 form one DP8/TP4 group, with four local ranks per D host. Set the shared addresses in all containers and LOCAL_IP/NIC_NAME for the current host. Run the gateway in another shell on a host reachable from the evaluator; its Python environment must contain the image dependencies.
+
+      ```bash
+      export PREFILL_NODE_0_IP="<prefill_0_ip>"
+      export PREFILL_NODE_1_IP="<prefill_1_ip>"
+      export DECODE_NODE_0_IP="<decode_0_ip>"
+      export DECODE_NODE_1_IP="<decode_1_ip>"
+      export LOCAL_IP="<this_node_ip>"
+      export NIC_NAME="<communication_nic>"
+      ```
+  - title: Create the P worker script on P0 and P1
+    content: |-
+      ```bash
+      cat > run_dp_template.sh <<'BASH'
+      #!/bin/bash
+      set -euo pipefail
+      export VLLM_ENGINE_READY_TIMEOUT_S=3600
+      nic_name="${NIC_NAME:?Set NIC_NAME}"
+      local_ip="${LOCAL_IP:?Set LOCAL_IP}"
+
+      export HCCL_OP_EXPANSION_MODE="AIV"
+      export HCCL_IF_IP=$local_ip
+      export GLOO_SOCKET_IFNAME=$nic_name
+      export TP_SOCKET_IFNAME=$nic_name
+      export HCCL_SOCKET_IFNAME=$nic_name
+      export OMP_PROC_BIND=false
+      export OMP_NUM_THREADS=1
+      export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+      export HCCL_BUFFSIZE=256
+      export ASCEND_AGGREGATE_ENABLE=1
+      export ASCEND_TRANSPORT_PRINT=1
+      export ACL_OP_INIT_MODE=1
+      export ASCEND_A3_ENABLE=1
+      # Timeout (in seconds) for automatically releasing the prefiller’s KV cache for a particular request.
+      export VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480
+      export ASCEND_RT_VISIBLE_DEVICES=$1
+      export VLLM_ASCEND_ENABLE_FLASHCOMM1=1
+      export VLLM_ASCEND_ENABLE_FUSED_MC2=1
+      export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}:/usr/local/lib"
+
+      vllm serve "${MODEL_PATH:-/models/GLM-5-w8a8}" \
           --host 0.0.0.0 \
-          --port 8077 \
-          --data-parallel-size 1 \
-          --tensor-parallel-size 8 \
+          --port $2 \
+          --data-parallel-size $3 \
+          --data-parallel-rank $4 \
+          --data-parallel-address $5 \
+          --data-parallel-rpc-port $6 \
+          --tensor-parallel-size $7 \
+          --enable-expert-parallel \
+          --speculative-config '{"num_speculative_tokens": 1, "method":"deepseek_mtp", "enforce_eager": true}' \
           --seed 1024 \
           --served-model-name glm-5 \
-          --enable-expert-parallel \
-          --max-num-seqs 128 \
-          --max-model-len 202752 \
-          --max-num-batched-tokens 8192 \
+          --max-model-len 131072 \
+          --additional-config '{"enable_dsa_cp": true}' \
+          --max-num-batched-tokens 4096 \
           --trust-remote-code \
-          --enable-prefix-caching \
+          --max-num-seqs 64 \
+          --enable-chunked-prefill \
+          --quantization ascend \
           --gpu-memory-utilization 0.95 \
+          --hf-overrides '{"use_index_cache": true, "index_topk_freq": 4}' \
+          --enforce-eager \
+          --enable-auto-tool-choice \
+          --tool-call-parser glm47 \
+          --reasoning-parser glm45 \
+          --kv-transfer-config \
+          '{"kv_connector": "MooncakeConnectorV1",
+          "kv_role": "kv_producer",
+          "kv_port": "30000",
+          "kv_connector_extra_config": {
+                      "use_ascend_direct": true,
+                      "prefill": {
+                              "dp_size": 2,
+                              "tp_size": 16
+                      },
+                      "decode": {
+                              "dp_size": 8,
+                              "tp_size": 4
+                      }
+              }
+          }'
+      BASH
+      curl --fail --location --retry 3 \
+        https://raw.githubusercontent.com/vllm-project/vllm-ascend/v0.23.0/examples/external_online_dp/launch_online_dp.py -o launch_online_dp.py
+
+      cat >> launch_online_dp.py <<'PYEXIT'
+
+      if __name__ == "__main__" and any(p.exitcode != 0 for p in processes):
+          sys.exit(1)
+      PYEXIT
+      ```
+  - title: Start P0
+    content: |-
+      ```bash
+      python3 launch_online_dp.py --dp-size 2 --tp-size 16 \
+        --dp-size-local 1 --dp-rank-start 0 \
+        --dp-address "${PREFILL_NODE_0_IP}" --dp-rpc-port 10521 \
+        --vllm-start-port 6700
+      ```
+  - title: Start P1
+    content: |-
+      ```bash
+      python3 launch_online_dp.py --dp-size 2 --tp-size 16 \
+        --dp-size-local 1 --dp-rank-start 1 \
+        --dp-address "${PREFILL_NODE_0_IP}" --dp-rpc-port 10521 \
+        --vllm-start-port 6700
+      ```
+  - title: Create the D worker script on D0 and D1
+    content: |-
+      ```bash
+      cat > run_dp_template.sh <<'BASH'
+      #!/bin/bash
+      set -euo pipefail
+      export VLLM_ENGINE_READY_TIMEOUT_S=3600
+      nic_name="${NIC_NAME:?Set NIC_NAME}"
+      local_ip="${LOCAL_IP:?Set LOCAL_IP}"
+
+      export HCCL_OP_EXPANSION_MODE="AIV"
+      export HCCL_IF_IP=$local_ip
+      export GLOO_SOCKET_IFNAME=$nic_name
+      export TP_SOCKET_IFNAME=$nic_name
+      export HCCL_SOCKET_IFNAME=$nic_name
+      #Mooncake
+      export OMP_PROC_BIND=false
+      export OMP_NUM_THREADS=1
+      export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+      export HCCL_BUFFSIZE=256
+      export ASCEND_AGGREGATE_ENABLE=1
+      export ASCEND_TRANSPORT_PRINT=1
+      export ACL_OP_INIT_MODE=1
+      export ASCEND_A3_ENABLE=1
+      # Timeout (in seconds) for automatically releasing the prefiller’s KV cache for a particular request.
+      export VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480
+      export TASK_QUEUE_ENABLE=1
+      export ASCEND_RT_VISIBLE_DEVICES=$1
+      export VLLM_ASCEND_ENABLE_FUSED_MC2=0
+      export VLLM_ASCEND_ENABLE_MLAPO=1
+      export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}:/usr/local/lib"
+
+      vllm serve "${MODEL_PATH:-/models/GLM-5-w8a8}" \
+          --host 0.0.0.0 \
+          --port $2 \
+          --data-parallel-size $3 \
+          --data-parallel-rank $4 \
+          --data-parallel-address $5 \
+          --data-parallel-rpc-port $6 \
+          --tensor-parallel-size $7 \
+          --enable-expert-parallel \
+          --speculative-config '{"num_speculative_tokens": 3,  "method":"deepseek_mtp", "enforce_eager": true}' \
+          --seed 1024 \
+          --served-model-name glm-5 \
+          --max-model-len 200000 \
+          --max-num-batched-tokens 32 \
+          --compilation-config '{"cudagraph_mode":"FULL_DECODE_ONLY"}' \
+          --additional-config '{"recompute_scheduler_enable": true}' \
+          --trust-remote-code \
+          --max-num-seqs 8 \
+          --gpu-memory-utilization 0.92 \
+          --hf-overrides '{"use_index_cache": true, "index_topk_freq": 4}' \
           --quantization ascend \
           --enable-auto-tool-choice \
           --tool-call-parser glm47 \
           --reasoning-parser glm45 \
-          --kv-cache-dtype fp8 \
-          --attention_config.indexer_kv_dtype fp8 \
-          --compilation-config '{"cudagraph_mode": "FULL_DECODE_ONLY"}' \
-          --hf-overrides '{"use_index_cache": true, "index_topk_freq": 4}' \
-          --additional-config '{"enable_cpu_binding": "True", "multistream_overlap_shared_expert": "True", "enable_dsa_cp": true, "eplb_config": {"dynamic_eplb": true, "expert_heat_collection_interval": 50, "algorithm_execution_interval": 5, "eplb_policy_type": 2, "num_redundant_experts": 0}}'
+          --kv-transfer-config \
+          '{"kv_connector": "MooncakeConnectorV1",
+          "kv_role": "kv_consumer",
+          "kv_port": "30100",
+          "kv_connector_extra_config": {
+                      "use_ascend_direct": true,
+                      "prefill": {
+                              "dp_size": 2,
+                              "tp_size": 16
+                      },
+                      "decode": {
+                              "dp_size": 8,
+                              "tp_size": 4
+                      }
+              }
+          }'
+      BASH
+      curl --fail --location --retry 3 \
+        https://raw.githubusercontent.com/vllm-project/vllm-ascend/v0.23.0/examples/external_online_dp/launch_online_dp.py -o launch_online_dp.py
+
+      cat >> launch_online_dp.py <<'PYEXIT'
+
+      if __name__ == "__main__" and any(p.exitcode != 0 for p in processes):
+          sys.exit(1)
+      PYEXIT
       ```
-  - title: Service Verification
+  - title: Start D0
     content: |-
       ```bash
-      curl http://localhost:8077/v1/chat/completions \
-          -H 'Content-Type: application/json' \
-          -d '{"model":"glm-5","messages":[{"role":"user","content":"Who are you?"}],"max_tokens":1024,"temperature":0}'
+      python3 launch_online_dp.py --dp-size 8 --tp-size 4 \
+        --dp-size-local 4 --dp-rank-start 0 \
+        --dp-address "${DECODE_NODE_0_IP}" --dp-rpc-port 10523 \
+        --vllm-start-port 6721
       ```
-
-      Expected result: HTTP 200 with a response containing the `choices` field.
+  - title: Start D1
+    content: |-
+      ```bash
+      python3 launch_online_dp.py --dp-size 8 --tp-size 4 \
+        --dp-size-local 4 --dp-rank-start 4 \
+        --dp-address "${DECODE_NODE_0_IP}" --dp-rpc-port 10523 \
+        --vllm-start-port 6721
+      ```
+  - title: Start the gateway after all ten engines are healthy
+    content: |-
+      ```bash
+      set -euo pipefail
+      wait_for_health() {
+        local url="$1" deadline=$((SECONDS + 3600))
+        until curl --fail --silent --max-time 5 "$url/health" >/dev/null; do
+          if (( SECONDS >= deadline )); then return 1; fi
+          sleep 5
+        done
+      }
+      for host in "$PREFILL_NODE_0_IP" "$PREFILL_NODE_1_IP"; do
+        wait_for_health "http://${host}:6700"
+      done
+      for host in "$DECODE_NODE_0_IP" "$DECODE_NODE_1_IP"; do
+        for port in {6721..6724}; do wait_for_health "http://${host}:${port}"; done
+      done
+      curl --fail --location --retry 3 https://raw.githubusercontent.com/vllm-project/vllm-ascend/v0.23.0/examples/disaggregated_prefill_v1/load_balance_proxy_server_example.py -o proxy.py
+      python3 proxy.py --host 0.0.0.0 --port 8090 \
+        --prefiller-hosts "$PREFILL_NODE_0_IP" "$PREFILL_NODE_1_IP" --prefiller-ports 6700 6700 \
+        --decoder-hosts "$DECODE_NODE_0_IP" "$DECODE_NODE_0_IP" "$DECODE_NODE_0_IP" "$DECODE_NODE_0_IP" "$DECODE_NODE_1_IP" "$DECODE_NODE_1_IP" "$DECODE_NODE_1_IP" "$DECODE_NODE_1_IP" \
+        --decoder-ports 6721 6722 6723 6724 6721 6722 6723 6724
+      ```
 - npu: Atlas 800I A3
   precision: W4A8
   deployment: Single-Node
   case: Multi Card
-  tags: [a3-single]
+  tags:
+  - a3-single
   strategy: single_node_A3
   steps:
+  - title: Tutorial configuration
+    content: Migrated from the original GLM-5 tutorial. The W8A8 validation record applies to the three new scenarios
+      below. Use weights matching this scenario precision.
   - title: Start the server
     content: |-
       Single-node deployment completes both Prefill and Decode within the same node, suitable for development, testing, and small-to-medium scale inference scenarios. For the GLM-5 MoE model, Expert Parallelism (EP) is required to distribute experts across NPUs.
@@ -487,61 +810,19 @@ scenarios:
       - [Environment Variables](https://docs.vllm.ai/projects/ascend/en/latest/user_guide/configuration/env_vars.html) — Ascend-specific environment variables
       - [Additional Configuration](https://docs.vllm.ai/projects/ascend/en/latest/user_guide/configuration/additional_config.html) — `--additional-config` format and options
   - title: Service Verification
-    content: |-
-      After the service is started, verify it is running by sending a prompt. Refer to the verification section below for a usage example.
-- npu: Atlas 800I A3
-  precision: W8A8
-  deployment: Single-Node
-  case: Multi Card
-  tags: [a3-single]
-  strategy: single_node_A3
-  steps:
-  - title: Start the server
-    content: |-
-      Single-node deployment for GLM-5 W8A8 quantized model on Atlas 800I A3.
-
-      ```bash
-      export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
-      export HCCL_OP_EXPANSION_MODE="AIV"
-      export HCCL_BUFFSIZE=200
-      export OMP_PROC_BIND=false
-      export OMP_NUM_THREADS=1
-      export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
-      export VLLM_ASCEND_BALANCE_SCHEDULING=1
-      {{flashcomm1}}
-      export VLLM_ASCEND_ENABLE_MLAPO=1
-
-      vllm serve your_model_path \
-          --served-model-name glm-5 \
-          --trust-remote-code \
-          --max-num-seqs 8 \
-          --max-model-len 40960 \
-          --max-num-batched-tokens 4096 \
-          --tensor-parallel-size 16 \
-          --enable-expert-parallel \
-          --quantization ascend \
-          --gpu-memory-utilization {{gpu_memory_utilization}} \
-          --enable-chunked-prefill \
-          {{prefix_caching}} \
-          {{multistream_overlap}} \
-          {{compilation_config}} \
-          {{spec_decoding}} \
-          --seed 1024 \
-          --port 8000
-      ```
-
-      > - `VLLM_ASCEND_ENABLE_MLAPO=1`: required for W8A8 quantized models to enable MLAPO optimization.
-      > - `--max-model-len`: W8A8 supports up to 40960 on single-node A3 due to memory constraints.
-  - title: Service Verification
-    content: |-
-      After the service is started, verify it is running by sending a prompt. Refer to the verification section below for a usage example.
+    content: After the service is started, verify it is running by sending a prompt. Refer to the verification section
+      below for a usage example.
 - npu: Atlas 800I A2
   precision: W4A8
   deployment: Single-Node
   case: Multi Card
-  tags: [a2-single]
+  tags:
+  - a2-single
   strategy: single_node_A2
   steps:
+  - title: Tutorial configuration
+    content: Migrated from the original GLM-5 tutorial. The W8A8 validation record applies to the three new scenarios
+      below. Use weights matching this scenario precision.
   - title: Start the server
     content: |-
       Single-node deployment for GLM-5 W4A8 quantized model on Atlas 800I A2.
@@ -578,8 +859,8 @@ scenarios:
       > - A2 has 8 NPUs, so `--tensor-parallel-size 8` uses all available NPUs.
       > - `--max-num-seqs 2` and `--max-model-len 32768` are limited due to A2 memory constraints.
   - title: Service Verification
-    content: |-
-      After the service is started, verify it is running by sending a prompt. Refer to the verification section below for a usage example.
+    content: After the service is started, verify it is running by sending a prompt. Refer to the verification section
+      below for a usage example.
 - npu: Atlas 800I A3
   precision: BF16
   deployment: Multi-Node
@@ -595,29 +876,102 @@ scenarios:
   scripts:
     api-0:
       language: bash
-      content: "nic_name=\"${HCCL_SOCKET_IFNAME:-<auto>}\"\nlocal_ip=\"$MULTI_NODE_LOCAL_IP\"\nnode0_ip=\"$API_NODE_0_IP\"\n\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport HCCL_BUFFSIZE=200\nexport VLLM_ASCEND_BALANCE_SCHEDULING=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_ASCEND_ENABLE_FLASHCOMM1=1\n\nvllm serve vllm-ascend/GLM5-bf16 \\\n    --host \"$API_NODE_0_IP\" \\\n    --port 8077 \\\n    --data-parallel-size 2 \\\n    --data-parallel-size-local 1 \\\n    --data-parallel-address $API_NODE_0_IP \\\n    --data-parallel-rpc-port 12890 \\\n    --tensor-parallel-size 16 \\\n    --seed 1024 \\\n    --served-model-name glm-5 \\\n    --enable-expert-parallel \\\n    --max-num-seqs 16 \\\n    --max-model-len 8192 \\\n    --max-num-batched-tokens 4096 \\\n    --trust-remote-code\
-        \ \\\n    --gpu-memory-utilization {{gpu_memory_utilization}} \\\n    --compilation-config '{\"cudagraph_mode\":\"FULL_DECODE_ONLY\"}' \\\n    --speculative-config '{\"num_speculative_tokens\": 3, \"method\": \"deepseek_mtp\", \"enforce_eager\": true}'"
+      content: |-
+        nic_name="${HCCL_SOCKET_IFNAME:-<auto>}"
+        local_ip="$MULTI_NODE_LOCAL_IP"
+        node0_ip="$API_NODE_0_IP"
+
+        export HCCL_OP_EXPANSION_MODE="AIV"
+        export HCCL_IF_IP=$local_ip
+        export GLOO_SOCKET_IFNAME=$nic_name
+        export TP_SOCKET_IFNAME=$nic_name
+        export HCCL_SOCKET_IFNAME=$nic_name
+        export OMP_PROC_BIND=false
+        export OMP_NUM_THREADS=1
+        export HCCL_BUFFSIZE=200
+        export VLLM_ASCEND_BALANCE_SCHEDULING=1
+        export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+        export VLLM_ASCEND_ENABLE_FLASHCOMM1=1
+
+        vllm serve vllm-ascend/GLM5-bf16 \
+            --host "$API_NODE_0_IP" \
+            --port 8077 \
+            --data-parallel-size 2 \
+            --data-parallel-size-local 1 \
+            --data-parallel-address $API_NODE_0_IP \
+            --data-parallel-rpc-port 12890 \
+            --tensor-parallel-size 16 \
+            --seed 1024 \
+            --served-model-name glm-5 \
+            --enable-expert-parallel \
+            --max-num-seqs 16 \
+            --max-model-len 8192 \
+            --max-num-batched-tokens 4096 \
+            --trust-remote-code \
+            --gpu-memory-utilization {{gpu_memory_utilization}} \
+            --compilation-config '{"cudagraph_mode":"FULL_DECODE_ONLY"}' \
+            --speculative-config '{"num_speculative_tokens": 3, "method": "deepseek_mtp", "enforce_eager": true}'
     headless-0:
       language: bash
-      content: "nic_name=\"${HCCL_SOCKET_IFNAME:-<auto>}\"\nlocal_ip=\"$MULTI_NODE_LOCAL_IP\"\nnode0_ip=\"$API_NODE_0_IP\"\n\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport HCCL_BUFFSIZE=200\nexport VLLM_ASCEND_BALANCE_SCHEDULING=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_ASCEND_ENABLE_FLASHCOMM1=1\n\nvllm serve vllm-ascend/GLM5-bf16 \\\n    --host 0.0.0.0 \\\n    --port 8077 \\\n    --headless \\\n    --data-parallel-size 2 \\\n    --data-parallel-size-local 1 \\\n    --data-parallel-start-rank 1 \\\n    --data-parallel-address $API_NODE_0_IP \\\n    --data-parallel-rpc-port 12890 \\\n    --tensor-parallel-size 16 \\\n    --seed 1024 \\\n    --served-model-name glm-5 \\\n    --enable-expert-parallel \\\n    --max-num-seqs 16 \\\n    --max-model-len 8192 \\\n    --max-num-batched-tokens\
-        \ 4096 \\\n    --trust-remote-code \\\n    --gpu-memory-utilization {{gpu_memory_utilization}} \\\n    --compilation-config '{\"cudagraph_mode\":\"FULL_DECODE_ONLY\"}' \\\n    --speculative-config '{\"num_speculative_tokens\": 3, \"method\": \"deepseek_mtp\", \"enforce_eager\": true}'"
+      content: |-
+        nic_name="${HCCL_SOCKET_IFNAME:-<auto>}"
+        local_ip="$MULTI_NODE_LOCAL_IP"
+        node0_ip="$API_NODE_0_IP"
+
+        export HCCL_OP_EXPANSION_MODE="AIV"
+        export HCCL_IF_IP=$local_ip
+        export GLOO_SOCKET_IFNAME=$nic_name
+        export TP_SOCKET_IFNAME=$nic_name
+        export HCCL_SOCKET_IFNAME=$nic_name
+        export OMP_PROC_BIND=false
+        export OMP_NUM_THREADS=1
+        export HCCL_BUFFSIZE=200
+        export VLLM_ASCEND_BALANCE_SCHEDULING=1
+        export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+        export VLLM_ASCEND_ENABLE_FLASHCOMM1=1
+
+        vllm serve vllm-ascend/GLM5-bf16 \
+            --host 0.0.0.0 \
+            --port 8077 \
+            --headless \
+            --data-parallel-size 2 \
+            --data-parallel-size-local 1 \
+            --data-parallel-start-rank 1 \
+            --data-parallel-address $API_NODE_0_IP \
+            --data-parallel-rpc-port 12890 \
+            --tensor-parallel-size 16 \
+            --seed 1024 \
+            --served-model-name glm-5 \
+            --enable-expert-parallel \
+            --max-num-seqs 16 \
+            --max-model-len 8192 \
+            --max-num-batched-tokens 4096 \
+            --trust-remote-code \
+            --gpu-memory-utilization {{gpu_memory_utilization}} \
+            --compilation-config '{"cudagraph_mode":"FULL_DECODE_ONLY"}' \
+            --speculative-config '{"num_speculative_tokens": 3, "method": "deepseek_mtp", "enforce_eager": true}'
     service-check:
       language: bash
-      content: "response=$(curl --fail --silent --show-error \\\n  \"http://${API_NODE_0_IP}:8077/v1/completions\" \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"glm-5\",\"prompt\":\"The future of AI is\",\"max_tokens\":50,\"temperature\":0}')\n\npython3 -c 'import json, sys; assert json.load(sys.stdin)[\"choices\"]' <<<\"$response\""
+      content: |-
+        response=$(curl --fail --silent --show-error \
+          "http://${API_NODE_0_IP}:8077/v1/completions" \
+          -H 'Content-Type: application/json' \
+          -d '{"model":"glm-5","prompt":"The future of AI is","max_tokens":50,"temperature":0}')
+
+        python3 -c 'import json, sys; assert json.load(sys.stdin)["choices"]' <<<"$response"
   steps:
+  - title: Tutorial configuration
+    content: Migrated from the original GLM-5 tutorial. The W8A8 validation record applies to the three new scenarios
+      below. Use weights matching this scenario precision.
   - title: Topology and variables
-    content: '`2-node` means a two-node internal-DP deployment: node 0 (API) hosts
-
+    content: |-
+      `2-node` means a two-node internal-DP deployment: node 0 (API) hosts
       rank 0, node 1 (headless) hosts rank 1, each using 16 NPUs
-
       (`DP=2`, `TP=16`). Set the API-node address:
 
-
       ```bash
-
       export API_NODE_0_IP="${API_NODE_0_IP:-<api_node_0_ip>}"
-
-      ```'
+      ```
   - title: Start API node 0
     content: '{{script:api-0}}'
   - title: Start Headless node 0
@@ -639,29 +993,106 @@ scenarios:
   scripts:
     api-0:
       language: bash
-      content: "nic_name=\"${HCCL_SOCKET_IFNAME:-<auto>}\"\nlocal_ip=\"$MULTI_NODE_LOCAL_IP\"\nnode0_ip=\"$API_NODE_0_IP\"\n\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport HCCL_BUFFSIZE=200\nexport VLLM_ASCEND_BALANCE_SCHEDULING=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_ASCEND_ENABLE_FLASHCOMM1=1\n\nvllm serve vllm-ascend/GLM5-w4a8 \\\n    --host \"$API_NODE_0_IP\" \\\n    --port 8077 \\\n    --data-parallel-size 2 \\\n    --data-parallel-size-local 1 \\\n    --data-parallel-address $API_NODE_0_IP \\\n    --data-parallel-rpc-port 13389 \\\n    --tensor-parallel-size 8 \\\n    --quantization ascend \\\n    --seed 1024 \\\n    --served-model-name glm-5 \\\n    --enable-expert-parallel \\\n    --max-num-seqs 2 \\\n    --max-model-len 131072 \\\n    --max-num-batched-tokens\
-        \ 4096 \\\n    --trust-remote-code \\\n    --gpu-memory-utilization {{gpu_memory_utilization}} \\\n    --compilation-config '{\"cudagraph_mode\":\"FULL_DECODE_ONLY\"}' \\\n    --additional-config '{\"multistream_overlap_shared_expert\": true}' \\\n    --speculative-config '{\"num_speculative_tokens\": 3, \"method\": \"deepseek_mtp\", \"enforce_eager\": true}'"
+      content: |-
+        nic_name="${HCCL_SOCKET_IFNAME:-<auto>}"
+        local_ip="$MULTI_NODE_LOCAL_IP"
+        node0_ip="$API_NODE_0_IP"
+
+        export HCCL_OP_EXPANSION_MODE="AIV"
+        export HCCL_IF_IP=$local_ip
+        export GLOO_SOCKET_IFNAME=$nic_name
+        export TP_SOCKET_IFNAME=$nic_name
+        export HCCL_SOCKET_IFNAME=$nic_name
+        export OMP_PROC_BIND=false
+        export OMP_NUM_THREADS=1
+        export HCCL_BUFFSIZE=200
+        export VLLM_ASCEND_BALANCE_SCHEDULING=1
+        export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+        export VLLM_ASCEND_ENABLE_FLASHCOMM1=1
+
+        vllm serve vllm-ascend/GLM5-w4a8 \
+            --host "$API_NODE_0_IP" \
+            --port 8077 \
+            --data-parallel-size 2 \
+            --data-parallel-size-local 1 \
+            --data-parallel-address $API_NODE_0_IP \
+            --data-parallel-rpc-port 13389 \
+            --tensor-parallel-size 8 \
+            --quantization ascend \
+            --seed 1024 \
+            --served-model-name glm-5 \
+            --enable-expert-parallel \
+            --max-num-seqs 2 \
+            --max-model-len 131072 \
+            --max-num-batched-tokens 4096 \
+            --trust-remote-code \
+            --gpu-memory-utilization {{gpu_memory_utilization}} \
+            --compilation-config '{"cudagraph_mode":"FULL_DECODE_ONLY"}' \
+            --additional-config '{"multistream_overlap_shared_expert": true}' \
+            --speculative-config '{"num_speculative_tokens": 3, "method": "deepseek_mtp", "enforce_eager": true}'
     headless-0:
       language: bash
-      content: "nic_name=\"${HCCL_SOCKET_IFNAME:-<auto>}\"\nlocal_ip=\"$MULTI_NODE_LOCAL_IP\"\nnode0_ip=\"$API_NODE_0_IP\"\n\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport HCCL_BUFFSIZE=200\nexport VLLM_ASCEND_BALANCE_SCHEDULING=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_ASCEND_ENABLE_FLASHCOMM1=1\n\nvllm serve vllm-ascend/GLM5-w4a8 \\\n    --host 0.0.0.0 \\\n    --port 8077 \\\n    --headless \\\n    --data-parallel-size 2 \\\n    --data-parallel-size-local 1 \\\n    --data-parallel-start-rank 1 \\\n    --data-parallel-address $API_NODE_0_IP \\\n    --data-parallel-rpc-port 13389 \\\n    --tensor-parallel-size 8 \\\n    --quantization ascend \\\n    --seed 1024 \\\n    --served-model-name glm-5 \\\n    --enable-expert-parallel \\\n    --max-num-seqs 2 \\\n    --max-model-len\
-        \ 131072 \\\n    --max-num-batched-tokens 4096 \\\n    --trust-remote-code \\\n    --gpu-memory-utilization {{gpu_memory_utilization}} \\\n    --compilation-config '{\"cudagraph_mode\":\"FULL_DECODE_ONLY\"}' \\\n    --additional-config '{\"multistream_overlap_shared_expert\": true}' \\\n    --speculative-config '{\"num_speculative_tokens\": 3, \"method\": \"deepseek_mtp\", \"enforce_eager\": true}'"
+      content: |-
+        nic_name="${HCCL_SOCKET_IFNAME:-<auto>}"
+        local_ip="$MULTI_NODE_LOCAL_IP"
+        node0_ip="$API_NODE_0_IP"
+
+        export HCCL_OP_EXPANSION_MODE="AIV"
+        export HCCL_IF_IP=$local_ip
+        export GLOO_SOCKET_IFNAME=$nic_name
+        export TP_SOCKET_IFNAME=$nic_name
+        export HCCL_SOCKET_IFNAME=$nic_name
+        export OMP_PROC_BIND=false
+        export OMP_NUM_THREADS=1
+        export HCCL_BUFFSIZE=200
+        export VLLM_ASCEND_BALANCE_SCHEDULING=1
+        export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+        export VLLM_ASCEND_ENABLE_FLASHCOMM1=1
+
+        vllm serve vllm-ascend/GLM5-w4a8 \
+            --host 0.0.0.0 \
+            --port 8077 \
+            --headless \
+            --data-parallel-size 2 \
+            --data-parallel-size-local 1 \
+            --data-parallel-start-rank 1 \
+            --data-parallel-address $API_NODE_0_IP \
+            --data-parallel-rpc-port 13389 \
+            --tensor-parallel-size 8 \
+            --quantization ascend \
+            --seed 1024 \
+            --served-model-name glm-5 \
+            --enable-expert-parallel \
+            --max-num-seqs 2 \
+            --max-model-len 131072 \
+            --max-num-batched-tokens 4096 \
+            --trust-remote-code \
+            --gpu-memory-utilization {{gpu_memory_utilization}} \
+            --compilation-config '{"cudagraph_mode":"FULL_DECODE_ONLY"}' \
+            --additional-config '{"multistream_overlap_shared_expert": true}' \
+            --speculative-config '{"num_speculative_tokens": 3, "method": "deepseek_mtp", "enforce_eager": true}'
     service-check:
       language: bash
-      content: "response=$(curl --fail --silent --show-error \\\n  \"http://${API_NODE_0_IP}:8077/v1/completions\" \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"glm-5\",\"prompt\":\"The future of AI is\",\"max_tokens\":50,\"temperature\":0}')\n\npython3 -c 'import json, sys; assert json.load(sys.stdin)[\"choices\"]' <<<\"$response\""
+      content: |-
+        response=$(curl --fail --silent --show-error \
+          "http://${API_NODE_0_IP}:8077/v1/completions" \
+          -H 'Content-Type: application/json' \
+          -d '{"model":"glm-5","prompt":"The future of AI is","max_tokens":50,"temperature":0}')
+
+        python3 -c 'import json, sys; assert json.load(sys.stdin)["choices"]' <<<"$response"
   steps:
+  - title: Tutorial configuration
+    content: Migrated from the original GLM-5 tutorial. The W8A8 validation record applies to the three new scenarios
+      below. Use weights matching this scenario precision.
   - title: Topology and variables
-    content: '`2-node` means a two-node internal-DP deployment: node 0 (API) hosts
-
+    content: |-
+      `2-node` means a two-node internal-DP deployment: node 0 (API) hosts
       rank 0, node 1 (headless) hosts rank 1, each using 8 NPUs
-
       (`DP=2`, `TP=8`). Set the API-node address:
 
-
       ```bash
-
       export API_NODE_0_IP="${API_NODE_0_IP:-<api_node_0_ip>}"
-
-      ```'
+      ```
   - title: Start API node 0
     content: '{{script:api-0}}'
   - title: Start Headless node 0
@@ -670,11 +1101,10 @@ scenarios:
     content: '{{script:service-check}}'
 - npu: Atlas 800I A3
   precision: W8A8
-  deployment: Multi-Node PD Separation
-  case: 2P4D (PD Separation)
+  deployment: PD Tutorial Reference
+  case: 2p4d
   tags:
-  - pd-multinode
-  strategy: pd_cluster
+  - historical-reference
   test_id: glm5-pd-cluster
   npu_per_node: 16
   aisbench:
@@ -683,270 +1113,521 @@ scenarios:
   scripts:
     prefill-0-template:
       language: bash
-      content: "nic_name=\"${HCCL_SOCKET_IFNAME:-<auto>}\"\nlocal_ip=\"$MULTI_NODE_LOCAL_IP\"\n\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport HCCL_BUFFSIZE=256\nexport ASCEND_AGGREGATE_ENABLE=1\nexport ASCEND_TRANSPORT_PRINT=1\nexport ACL_OP_INIT_MODE=1\nexport ASCEND_A3_ENABLE=1\nexport VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480\nexport ASCEND_RT_VISIBLE_DEVICES=$1\nexport VLLM_ASCEND_ENABLE_FLASHCOMM1=1\nexport VLLM_ASCEND_ENABLE_FUSED_MC2=1\nexport LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/lib\n\nvllm serve vllm-ascend/GLM5-w8a8 \\\n    --host 0.0.0.0 \\\n    --port $2 \\\n    --data-parallel-size $3 \\\n    --data-parallel-rank $4 \\\n    --data-parallel-address $5 \\\n    --data-parallel-rpc-port $6 \\\n    --tensor-parallel-size $7 \\\n \
-        \   --enable-expert-parallel \\\n    --speculative-config '{\"num_speculative_tokens\": 1, \"method\":\"deepseek_mtp\", \"enforce_eager\": true}' \\\n    --seed 1024 \\\n    --served-model-name glm-5 \\\n    --max-model-len 131072 \\\n    --additional-config '{\"enable_dsa_cp\": true, \"layer_sharding\": [\"q_b_proj\", \"o_proj\"]}' \\\n    --max-num-batched-tokens 4096 \\\n    --trust-remote-code \\\n    --max-num-seqs 64 \\\n    --enable-chunked-prefill \\\n    --quantization ascend \\\n    --gpu-memory-utilization 0.95 \\\n    --enforce-eager \\\n    --enable-auto-tool-choice \\\n    --tool-call-parser glm47 \\\n    --reasoning-parser glm45 \\\n    --kv-transfer-config \\\n    '{\"kv_connector\": \"MooncakeConnectorV1\", \"kv_role\": \"kv_producer\", \"kv_port\": \"30000\", \"kv_connector_extra_config\": { \"use_ascend_direct\": true, \"prefill\": {\"dp_size\": 2, \"tp_size\": 16}, \"decode\": {\"dp_size\": 16, \"tp_size\": 4} } }'"
+      content: |-
+        nic_name="${HCCL_SOCKET_IFNAME:-<auto>}"
+        local_ip="$MULTI_NODE_LOCAL_IP"
+
+        export HCCL_OP_EXPANSION_MODE="AIV"
+        export HCCL_IF_IP=$local_ip
+        export GLOO_SOCKET_IFNAME=$nic_name
+        export TP_SOCKET_IFNAME=$nic_name
+        export HCCL_SOCKET_IFNAME=$nic_name
+        export OMP_PROC_BIND=false
+        export OMP_NUM_THREADS=1
+        export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+        export HCCL_BUFFSIZE=256
+        export ASCEND_AGGREGATE_ENABLE=1
+        export ASCEND_TRANSPORT_PRINT=1
+        export ACL_OP_INIT_MODE=1
+        export ASCEND_A3_ENABLE=1
+        export VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480
+        export ASCEND_RT_VISIBLE_DEVICES=$1
+        export VLLM_ASCEND_ENABLE_FLASHCOMM1=1
+        export VLLM_ASCEND_ENABLE_FUSED_MC2=1
+        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/lib
+
+        vllm serve vllm-ascend/GLM5-w8a8 \
+            --host 0.0.0.0 \
+            --port $2 \
+            --data-parallel-size $3 \
+            --data-parallel-rank $4 \
+            --data-parallel-address $5 \
+            --data-parallel-rpc-port $6 \
+            --tensor-parallel-size $7 \
+            --enable-expert-parallel \
+            --speculative-config '{"num_speculative_tokens": 1, "method":"deepseek_mtp", "enforce_eager": true}' \
+            --seed 1024 \
+            --served-model-name glm-5 \
+            --max-model-len 131072 \
+            --additional-config '{"enable_dsa_cp": true, "layer_sharding": ["q_b_proj", "o_proj"]}' \
+            --max-num-batched-tokens 4096 \
+            --trust-remote-code \
+            --max-num-seqs 64 \
+            --enable-chunked-prefill \
+            --quantization ascend \
+            --gpu-memory-utilization 0.95 \
+            --enforce-eager \
+            --enable-auto-tool-choice \
+            --tool-call-parser glm47 \
+            --reasoning-parser glm45 \
+            --kv-transfer-config \
+            '{"kv_connector": "MooncakeConnectorV1", "kv_role": "kv_producer", "kv_port": "30000", "kv_connector_extra_config": { "use_ascend_direct": true, "prefill": {"dp_size": 2, "tp_size": 16}, "decode": {"dp_size": 16, "tp_size": 4} } }'
     prefill-1-template:
       language: bash
-      content: "nic_name=\"${HCCL_SOCKET_IFNAME:-<auto>}\"\nlocal_ip=\"$MULTI_NODE_LOCAL_IP\"\n\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport HCCL_BUFFSIZE=256\nexport ASCEND_AGGREGATE_ENABLE=1\nexport ASCEND_TRANSPORT_PRINT=1\nexport ACL_OP_INIT_MODE=1\nexport ASCEND_A3_ENABLE=1\nexport VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480\nexport ASCEND_RT_VISIBLE_DEVICES=$1\nexport VLLM_ASCEND_ENABLE_FLASHCOMM1=1\nexport VLLM_ASCEND_ENABLE_FUSED_MC2=1\nexport LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/lib\n\nvllm serve vllm-ascend/GLM5-w8a8 \\\n    --host 0.0.0.0 \\\n    --port $2 \\\n    --data-parallel-size $3 \\\n    --data-parallel-rank $4 \\\n    --data-parallel-address $5 \\\n    --data-parallel-rpc-port $6 \\\n    --tensor-parallel-size $7 \\\n \
-        \   --enable-expert-parallel \\\n    --speculative-config '{\"num_speculative_tokens\": 1, \"method\":\"deepseek_mtp\", \"enforce_eager\": true}' \\\n    --seed 1024 \\\n    --served-model-name glm-5 \\\n    --max-model-len 131072 \\\n    --additional-config '{\"enable_dsa_cp\": true, \"layer_sharding\": [\"q_b_proj\", \"o_proj\"]}' \\\n    --max-num-batched-tokens 4096 \\\n    --trust-remote-code \\\n    --max-num-seqs 64 \\\n    --enable-chunked-prefill \\\n    --quantization ascend \\\n    --gpu-memory-utilization 0.95 \\\n    --enforce-eager \\\n    --enable-auto-tool-choice \\\n    --tool-call-parser glm47 \\\n    --reasoning-parser glm45 \\\n    --kv-transfer-config \\\n    '{\"kv_connector\": \"MooncakeConnectorV1\", \"kv_role\": \"kv_producer\", \"kv_port\": \"30000\", \"kv_connector_extra_config\": { \"use_ascend_direct\": true, \"prefill\": {\"dp_size\": 2, \"tp_size\": 16}, \"decode\": {\"dp_size\": 16, \"tp_size\": 4} } }'"
+      content: |-
+        nic_name="${HCCL_SOCKET_IFNAME:-<auto>}"
+        local_ip="$MULTI_NODE_LOCAL_IP"
+
+        export HCCL_OP_EXPANSION_MODE="AIV"
+        export HCCL_IF_IP=$local_ip
+        export GLOO_SOCKET_IFNAME=$nic_name
+        export TP_SOCKET_IFNAME=$nic_name
+        export HCCL_SOCKET_IFNAME=$nic_name
+        export OMP_PROC_BIND=false
+        export OMP_NUM_THREADS=1
+        export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+        export HCCL_BUFFSIZE=256
+        export ASCEND_AGGREGATE_ENABLE=1
+        export ASCEND_TRANSPORT_PRINT=1
+        export ACL_OP_INIT_MODE=1
+        export ASCEND_A3_ENABLE=1
+        export VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480
+        export ASCEND_RT_VISIBLE_DEVICES=$1
+        export VLLM_ASCEND_ENABLE_FLASHCOMM1=1
+        export VLLM_ASCEND_ENABLE_FUSED_MC2=1
+        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/lib
+
+        vllm serve vllm-ascend/GLM5-w8a8 \
+            --host 0.0.0.0 \
+            --port $2 \
+            --data-parallel-size $3 \
+            --data-parallel-rank $4 \
+            --data-parallel-address $5 \
+            --data-parallel-rpc-port $6 \
+            --tensor-parallel-size $7 \
+            --enable-expert-parallel \
+            --speculative-config '{"num_speculative_tokens": 1, "method":"deepseek_mtp", "enforce_eager": true}' \
+            --seed 1024 \
+            --served-model-name glm-5 \
+            --max-model-len 131072 \
+            --additional-config '{"enable_dsa_cp": true, "layer_sharding": ["q_b_proj", "o_proj"]}' \
+            --max-num-batched-tokens 4096 \
+            --trust-remote-code \
+            --max-num-seqs 64 \
+            --enable-chunked-prefill \
+            --quantization ascend \
+            --gpu-memory-utilization 0.95 \
+            --enforce-eager \
+            --enable-auto-tool-choice \
+            --tool-call-parser glm47 \
+            --reasoning-parser glm45 \
+            --kv-transfer-config \
+            '{"kv_connector": "MooncakeConnectorV1", "kv_role": "kv_producer", "kv_port": "30000", "kv_connector_extra_config": { "use_ascend_direct": true, "prefill": {"dp_size": 2, "tp_size": 16}, "decode": {"dp_size": 16, "tp_size": 4} } }'
     decode-0-template:
       language: bash
-      content: "nic_name=\"${HCCL_SOCKET_IFNAME:-<auto>}\"\nlocal_ip=\"$MULTI_NODE_LOCAL_IP\"\n\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport HCCL_BUFFSIZE=256\nexport ASCEND_AGGREGATE_ENABLE=1\nexport ASCEND_TRANSPORT_PRINT=1\nexport ACL_OP_INIT_MODE=1\nexport ASCEND_A3_ENABLE=1\nexport VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480\nexport TASK_QUEUE_ENABLE=1\nexport ASCEND_RT_VISIBLE_DEVICES=$1\nexport VLLM_ASCEND_ENABLE_FUSED_MC2=1\nexport VLLM_ASCEND_ENABLE_MLAPO=1\nexport LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/lib\n\nvllm serve vllm-ascend/GLM5-w8a8 \\\n    --host 0.0.0.0 \\\n    --port $2 \\\n    --data-parallel-size $3 \\\n    --data-parallel-rank $4 \\\n    --data-parallel-address $5 \\\n    --data-parallel-rpc-port $6 \\\n    --tensor-parallel-size\
-        \ $7 \\\n    --enable-expert-parallel \\\n    --speculative-config '{\"num_speculative_tokens\": 3, \"method\":\"deepseek_mtp\", \"enforce_eager\": true}' \\\n    --seed 1024 \\\n    --served-model-name glm-5 \\\n    --max-model-len 200000 \\\n    --max-num-batched-tokens 32 \\\n    --compilation-config '{\"cudagraph_mode\":\"FULL_DECODE_ONLY\"}' \\\n    --additional-config '{\"recompute_scheduler_enable\": true}' \\\n    --trust-remote-code \\\n    --max-num-seqs 8 \\\n    --gpu-memory-utilization 0.92 \\\n    --quantization ascend \\\n    --enable-auto-tool-choice \\\n    --tool-call-parser glm47 \\\n    --reasoning-parser glm45 \\\n    --kv-transfer-config \\\n    '{\"kv_connector\": \"MooncakeConnectorV1\", \"kv_role\": \"kv_consumer\", \"kv_port\": \"30100\", \"kv_connector_extra_config\": { \"use_ascend_direct\": true, \"prefill\": {\"dp_size\": 2, \"tp_size\": 16}, \"decode\": {\"dp_size\": 16, \"tp_size\": 4} } }'"
+      content: |-
+        nic_name="${HCCL_SOCKET_IFNAME:-<auto>}"
+        local_ip="$MULTI_NODE_LOCAL_IP"
+
+        export HCCL_OP_EXPANSION_MODE="AIV"
+        export HCCL_IF_IP=$local_ip
+        export GLOO_SOCKET_IFNAME=$nic_name
+        export TP_SOCKET_IFNAME=$nic_name
+        export HCCL_SOCKET_IFNAME=$nic_name
+        export OMP_PROC_BIND=false
+        export OMP_NUM_THREADS=1
+        export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+        export HCCL_BUFFSIZE=256
+        export ASCEND_AGGREGATE_ENABLE=1
+        export ASCEND_TRANSPORT_PRINT=1
+        export ACL_OP_INIT_MODE=1
+        export ASCEND_A3_ENABLE=1
+        export VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480
+        export TASK_QUEUE_ENABLE=1
+        export ASCEND_RT_VISIBLE_DEVICES=$1
+        export VLLM_ASCEND_ENABLE_FUSED_MC2=1
+        export VLLM_ASCEND_ENABLE_MLAPO=1
+        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/lib
+
+        vllm serve vllm-ascend/GLM5-w8a8 \
+            --host 0.0.0.0 \
+            --port $2 \
+            --data-parallel-size $3 \
+            --data-parallel-rank $4 \
+            --data-parallel-address $5 \
+            --data-parallel-rpc-port $6 \
+            --tensor-parallel-size $7 \
+            --enable-expert-parallel \
+            --speculative-config '{"num_speculative_tokens": 3, "method":"deepseek_mtp", "enforce_eager": true}' \
+            --seed 1024 \
+            --served-model-name glm-5 \
+            --max-model-len 200000 \
+            --max-num-batched-tokens 32 \
+            --compilation-config '{"cudagraph_mode":"FULL_DECODE_ONLY"}' \
+            --additional-config '{"recompute_scheduler_enable": true}' \
+            --trust-remote-code \
+            --max-num-seqs 8 \
+            --gpu-memory-utilization 0.92 \
+            --quantization ascend \
+            --enable-auto-tool-choice \
+            --tool-call-parser glm47 \
+            --reasoning-parser glm45 \
+            --kv-transfer-config \
+            '{"kv_connector": "MooncakeConnectorV1", "kv_role": "kv_consumer", "kv_port": "30100", "kv_connector_extra_config": { "use_ascend_direct": true, "prefill": {"dp_size": 2, "tp_size": 16}, "decode": {"dp_size": 16, "tp_size": 4} } }'
     decode-1-template:
       language: bash
-      content: "nic_name=\"${HCCL_SOCKET_IFNAME:-<auto>}\"\nlocal_ip=\"$MULTI_NODE_LOCAL_IP\"\n\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport HCCL_BUFFSIZE=256\nexport ASCEND_AGGREGATE_ENABLE=1\nexport ASCEND_TRANSPORT_PRINT=1\nexport ACL_OP_INIT_MODE=1\nexport ASCEND_A3_ENABLE=1\nexport VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480\nexport TASK_QUEUE_ENABLE=1\nexport ASCEND_RT_VISIBLE_DEVICES=$1\nexport VLLM_ASCEND_ENABLE_FUSED_MC2=1\nexport VLLM_ASCEND_ENABLE_MLAPO=1\nexport LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/lib\n\nvllm serve vllm-ascend/GLM5-w8a8 \\\n    --host 0.0.0.0 \\\n    --port $2 \\\n    --data-parallel-size $3 \\\n    --data-parallel-rank $4 \\\n    --data-parallel-address $5 \\\n    --data-parallel-rpc-port $6 \\\n    --tensor-parallel-size\
-        \ $7 \\\n    --enable-expert-parallel \\\n    --speculative-config '{\"num_speculative_tokens\": 3, \"method\":\"deepseek_mtp\", \"enforce_eager\": true}' \\\n    --seed 1024 \\\n    --served-model-name glm-5 \\\n    --max-model-len 200000 \\\n    --max-num-batched-tokens 32 \\\n    --compilation-config '{\"cudagraph_mode\":\"FULL_DECODE_ONLY\"}' \\\n    --additional-config '{\"recompute_scheduler_enable\": true}' \\\n    --trust-remote-code \\\n    --max-num-seqs 8 \\\n    --gpu-memory-utilization 0.92 \\\n    --quantization ascend \\\n    --enable-auto-tool-choice \\\n    --tool-call-parser glm47 \\\n    --reasoning-parser glm45 \\\n    --kv-transfer-config \\\n    '{\"kv_connector\": \"MooncakeConnectorV1\", \"kv_role\": \"kv_consumer\", \"kv_port\": \"30100\", \"kv_connector_extra_config\": { \"use_ascend_direct\": true, \"prefill\": {\"dp_size\": 2, \"tp_size\": 16}, \"decode\": {\"dp_size\": 16, \"tp_size\": 4} } }'"
+      content: |-
+        nic_name="${HCCL_SOCKET_IFNAME:-<auto>}"
+        local_ip="$MULTI_NODE_LOCAL_IP"
+
+        export HCCL_OP_EXPANSION_MODE="AIV"
+        export HCCL_IF_IP=$local_ip
+        export GLOO_SOCKET_IFNAME=$nic_name
+        export TP_SOCKET_IFNAME=$nic_name
+        export HCCL_SOCKET_IFNAME=$nic_name
+        export OMP_PROC_BIND=false
+        export OMP_NUM_THREADS=1
+        export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+        export HCCL_BUFFSIZE=256
+        export ASCEND_AGGREGATE_ENABLE=1
+        export ASCEND_TRANSPORT_PRINT=1
+        export ACL_OP_INIT_MODE=1
+        export ASCEND_A3_ENABLE=1
+        export VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480
+        export TASK_QUEUE_ENABLE=1
+        export ASCEND_RT_VISIBLE_DEVICES=$1
+        export VLLM_ASCEND_ENABLE_FUSED_MC2=1
+        export VLLM_ASCEND_ENABLE_MLAPO=1
+        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/lib
+
+        vllm serve vllm-ascend/GLM5-w8a8 \
+            --host 0.0.0.0 \
+            --port $2 \
+            --data-parallel-size $3 \
+            --data-parallel-rank $4 \
+            --data-parallel-address $5 \
+            --data-parallel-rpc-port $6 \
+            --tensor-parallel-size $7 \
+            --enable-expert-parallel \
+            --speculative-config '{"num_speculative_tokens": 3, "method":"deepseek_mtp", "enforce_eager": true}' \
+            --seed 1024 \
+            --served-model-name glm-5 \
+            --max-model-len 200000 \
+            --max-num-batched-tokens 32 \
+            --compilation-config '{"cudagraph_mode":"FULL_DECODE_ONLY"}' \
+            --additional-config '{"recompute_scheduler_enable": true}' \
+            --trust-remote-code \
+            --max-num-seqs 8 \
+            --gpu-memory-utilization 0.92 \
+            --quantization ascend \
+            --enable-auto-tool-choice \
+            --tool-call-parser glm47 \
+            --reasoning-parser glm45 \
+            --kv-transfer-config \
+            '{"kv_connector": "MooncakeConnectorV1", "kv_role": "kv_consumer", "kv_port": "30100", "kv_connector_extra_config": { "use_ascend_direct": true, "prefill": {"dp_size": 2, "tp_size": 16}, "decode": {"dp_size": 16, "tp_size": 4} } }'
     decode-2-template:
       language: bash
-      content: "nic_name=\"${HCCL_SOCKET_IFNAME:-<auto>}\"\nlocal_ip=\"$MULTI_NODE_LOCAL_IP\"\n\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport HCCL_BUFFSIZE=256\nexport ASCEND_AGGREGATE_ENABLE=1\nexport ASCEND_TRANSPORT_PRINT=1\nexport ACL_OP_INIT_MODE=1\nexport ASCEND_A3_ENABLE=1\nexport VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480\nexport TASK_QUEUE_ENABLE=1\nexport ASCEND_RT_VISIBLE_DEVICES=$1\nexport VLLM_ASCEND_ENABLE_FUSED_MC2=1\nexport VLLM_ASCEND_ENABLE_MLAPO=1\nexport LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/lib\n\nvllm serve vllm-ascend/GLM5-w8a8 \\\n    --host 0.0.0.0 \\\n    --port $2 \\\n    --data-parallel-size $3 \\\n    --data-parallel-rank $4 \\\n    --data-parallel-address $5 \\\n    --data-parallel-rpc-port $6 \\\n    --tensor-parallel-size\
-        \ $7 \\\n    --enable-expert-parallel \\\n    --speculative-config '{\"num_speculative_tokens\": 3, \"method\":\"deepseek_mtp\", \"enforce_eager\": true}' \\\n    --seed 1024 \\\n    --served-model-name glm-5 \\\n    --max-model-len 200000 \\\n    --max-num-batched-tokens 32 \\\n    --compilation-config '{\"cudagraph_mode\":\"FULL_DECODE_ONLY\"}' \\\n    --additional-config '{\"recompute_scheduler_enable\": true}' \\\n    --trust-remote-code \\\n    --max-num-seqs 8 \\\n    --gpu-memory-utilization 0.92 \\\n    --quantization ascend \\\n    --enable-auto-tool-choice \\\n    --tool-call-parser glm47 \\\n    --reasoning-parser glm45 \\\n    --kv-transfer-config \\\n    '{\"kv_connector\": \"MooncakeConnectorV1\", \"kv_role\": \"kv_consumer\", \"kv_port\": \"30100\", \"kv_connector_extra_config\": { \"use_ascend_direct\": true, \"prefill\": {\"dp_size\": 2, \"tp_size\": 16}, \"decode\": {\"dp_size\": 16, \"tp_size\": 4} } }'"
+      content: |-
+        nic_name="${HCCL_SOCKET_IFNAME:-<auto>}"
+        local_ip="$MULTI_NODE_LOCAL_IP"
+
+        export HCCL_OP_EXPANSION_MODE="AIV"
+        export HCCL_IF_IP=$local_ip
+        export GLOO_SOCKET_IFNAME=$nic_name
+        export TP_SOCKET_IFNAME=$nic_name
+        export HCCL_SOCKET_IFNAME=$nic_name
+        export OMP_PROC_BIND=false
+        export OMP_NUM_THREADS=1
+        export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+        export HCCL_BUFFSIZE=256
+        export ASCEND_AGGREGATE_ENABLE=1
+        export ASCEND_TRANSPORT_PRINT=1
+        export ACL_OP_INIT_MODE=1
+        export ASCEND_A3_ENABLE=1
+        export VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480
+        export TASK_QUEUE_ENABLE=1
+        export ASCEND_RT_VISIBLE_DEVICES=$1
+        export VLLM_ASCEND_ENABLE_FUSED_MC2=1
+        export VLLM_ASCEND_ENABLE_MLAPO=1
+        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/lib
+
+        vllm serve vllm-ascend/GLM5-w8a8 \
+            --host 0.0.0.0 \
+            --port $2 \
+            --data-parallel-size $3 \
+            --data-parallel-rank $4 \
+            --data-parallel-address $5 \
+            --data-parallel-rpc-port $6 \
+            --tensor-parallel-size $7 \
+            --enable-expert-parallel \
+            --speculative-config '{"num_speculative_tokens": 3, "method":"deepseek_mtp", "enforce_eager": true}' \
+            --seed 1024 \
+            --served-model-name glm-5 \
+            --max-model-len 200000 \
+            --max-num-batched-tokens 32 \
+            --compilation-config '{"cudagraph_mode":"FULL_DECODE_ONLY"}' \
+            --additional-config '{"recompute_scheduler_enable": true}' \
+            --trust-remote-code \
+            --max-num-seqs 8 \
+            --gpu-memory-utilization 0.92 \
+            --quantization ascend \
+            --enable-auto-tool-choice \
+            --tool-call-parser glm47 \
+            --reasoning-parser glm45 \
+            --kv-transfer-config \
+            '{"kv_connector": "MooncakeConnectorV1", "kv_role": "kv_consumer", "kv_port": "30100", "kv_connector_extra_config": { "use_ascend_direct": true, "prefill": {"dp_size": 2, "tp_size": 16}, "decode": {"dp_size": 16, "tp_size": 4} } }'
     decode-3-template:
       language: bash
-      content: "nic_name=\"${HCCL_SOCKET_IFNAME:-<auto>}\"\nlocal_ip=\"$MULTI_NODE_LOCAL_IP\"\n\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport HCCL_BUFFSIZE=256\nexport ASCEND_AGGREGATE_ENABLE=1\nexport ASCEND_TRANSPORT_PRINT=1\nexport ACL_OP_INIT_MODE=1\nexport ASCEND_A3_ENABLE=1\nexport VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480\nexport TASK_QUEUE_ENABLE=1\nexport ASCEND_RT_VISIBLE_DEVICES=$1\nexport VLLM_ASCEND_ENABLE_FUSED_MC2=1\nexport VLLM_ASCEND_ENABLE_MLAPO=1\nexport LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/lib\n\nvllm serve vllm-ascend/GLM5-w8a8 \\\n    --host 0.0.0.0 \\\n    --port $2 \\\n    --data-parallel-size $3 \\\n    --data-parallel-rank $4 \\\n    --data-parallel-address $5 \\\n    --data-parallel-rpc-port $6 \\\n    --tensor-parallel-size\
-        \ $7 \\\n    --enable-expert-parallel \\\n    --speculative-config '{\"num_speculative_tokens\": 3, \"method\":\"deepseek_mtp\", \"enforce_eager\": true}' \\\n    --seed 1024 \\\n    --served-model-name glm-5 \\\n    --max-model-len 200000 \\\n    --max-num-batched-tokens 32 \\\n    --compilation-config '{\"cudagraph_mode\":\"FULL_DECODE_ONLY\"}' \\\n    --additional-config '{\"recompute_scheduler_enable\": true}' \\\n    --trust-remote-code \\\n    --max-num-seqs 8 \\\n    --gpu-memory-utilization 0.92 \\\n    --quantization ascend \\\n    --enable-auto-tool-choice \\\n    --tool-call-parser glm47 \\\n    --reasoning-parser glm45 \\\n    --kv-transfer-config \\\n    '{\"kv_connector\": \"MooncakeConnectorV1\", \"kv_role\": \"kv_consumer\", \"kv_port\": \"30100\", \"kv_connector_extra_config\": { \"use_ascend_direct\": true, \"prefill\": {\"dp_size\": 2, \"tp_size\": 16}, \"decode\": {\"dp_size\": 16, \"tp_size\": 4} } }'"
+      content: |-
+        nic_name="${HCCL_SOCKET_IFNAME:-<auto>}"
+        local_ip="$MULTI_NODE_LOCAL_IP"
+
+        export HCCL_OP_EXPANSION_MODE="AIV"
+        export HCCL_IF_IP=$local_ip
+        export GLOO_SOCKET_IFNAME=$nic_name
+        export TP_SOCKET_IFNAME=$nic_name
+        export HCCL_SOCKET_IFNAME=$nic_name
+        export OMP_PROC_BIND=false
+        export OMP_NUM_THREADS=1
+        export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+        export HCCL_BUFFSIZE=256
+        export ASCEND_AGGREGATE_ENABLE=1
+        export ASCEND_TRANSPORT_PRINT=1
+        export ACL_OP_INIT_MODE=1
+        export ASCEND_A3_ENABLE=1
+        export VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480
+        export TASK_QUEUE_ENABLE=1
+        export ASCEND_RT_VISIBLE_DEVICES=$1
+        export VLLM_ASCEND_ENABLE_FUSED_MC2=1
+        export VLLM_ASCEND_ENABLE_MLAPO=1
+        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/lib
+
+        vllm serve vllm-ascend/GLM5-w8a8 \
+            --host 0.0.0.0 \
+            --port $2 \
+            --data-parallel-size $3 \
+            --data-parallel-rank $4 \
+            --data-parallel-address $5 \
+            --data-parallel-rpc-port $6 \
+            --tensor-parallel-size $7 \
+            --enable-expert-parallel \
+            --speculative-config '{"num_speculative_tokens": 3, "method":"deepseek_mtp", "enforce_eager": true}' \
+            --seed 1024 \
+            --served-model-name glm-5 \
+            --max-model-len 200000 \
+            --max-num-batched-tokens 32 \
+            --compilation-config '{"cudagraph_mode":"FULL_DECODE_ONLY"}' \
+            --additional-config '{"recompute_scheduler_enable": true}' \
+            --trust-remote-code \
+            --max-num-seqs 8 \
+            --gpu-memory-utilization 0.92 \
+            --quantization ascend \
+            --enable-auto-tool-choice \
+            --tool-call-parser glm47 \
+            --reasoning-parser glm45 \
+            --kv-transfer-config \
+            '{"kv_connector": "MooncakeConnectorV1", "kv_role": "kv_consumer", "kv_port": "30100", "kv_connector_extra_config": { "use_ascend_direct": true, "prefill": {"dp_size": 2, "tp_size": 16}, "decode": {"dp_size": 16, "tp_size": 4} } }'
     prefill-0-launch:
       language: bash
-      content: python "$MULTI_NODE_VLLM_ASCEND_ROOT/examples/external_online_dp/launch_online_dp.py" --dp-size 2 --tp-size 16 --dp-size-local 1 --dp-rank-start 0 --dp-address "$PREFILL_NODE_0_IP" --dp-rpc-port 10521 --vllm-start-port 6700
+      content: python "$MULTI_NODE_VLLM_ASCEND_ROOT/examples/external_online_dp/launch_online_dp.py" --dp-size 2
+        --tp-size 16 --dp-size-local 1 --dp-rank-start 0 --dp-address "$PREFILL_NODE_0_IP" --dp-rpc-port 10521 --vllm-start-port
+        6700
     prefill-1-launch:
       language: bash
-      content: python "$MULTI_NODE_VLLM_ASCEND_ROOT/examples/external_online_dp/launch_online_dp.py" --dp-size 2 --tp-size 16 --dp-size-local 1 --dp-rank-start 1 --dp-address "$PREFILL_NODE_1_IP" --dp-rpc-port 10521 --vllm-start-port 6700
+      content: python "$MULTI_NODE_VLLM_ASCEND_ROOT/examples/external_online_dp/launch_online_dp.py" --dp-size 2
+        --tp-size 16 --dp-size-local 1 --dp-rank-start 1 --dp-address "$PREFILL_NODE_1_IP" --dp-rpc-port 10521 --vllm-start-port
+        6700
     decode-0-launch:
       language: bash
-      content: python "$MULTI_NODE_VLLM_ASCEND_ROOT/examples/external_online_dp/launch_online_dp.py" --dp-size 16 --tp-size 4 --dp-size-local 4 --dp-rank-start 0 --dp-address "$DECODE_NODE_0_IP" --dp-rpc-port 10523 --vllm-start-port 6721
+      content: python "$MULTI_NODE_VLLM_ASCEND_ROOT/examples/external_online_dp/launch_online_dp.py" --dp-size 16
+        --tp-size 4 --dp-size-local 4 --dp-rank-start 0 --dp-address "$DECODE_NODE_0_IP" --dp-rpc-port 10523 --vllm-start-port
+        6721
     decode-1-launch:
       language: bash
-      content: python "$MULTI_NODE_VLLM_ASCEND_ROOT/examples/external_online_dp/launch_online_dp.py" --dp-size 16 --tp-size 4 --dp-size-local 4 --dp-rank-start 4 --dp-address "$DECODE_NODE_1_IP" --dp-rpc-port 10523 --vllm-start-port 6721
+      content: python "$MULTI_NODE_VLLM_ASCEND_ROOT/examples/external_online_dp/launch_online_dp.py" --dp-size 16
+        --tp-size 4 --dp-size-local 4 --dp-rank-start 4 --dp-address "$DECODE_NODE_1_IP" --dp-rpc-port 10523 --vllm-start-port
+        6721
     decode-2-launch:
       language: bash
-      content: python "$MULTI_NODE_VLLM_ASCEND_ROOT/examples/external_online_dp/launch_online_dp.py" --dp-size 16 --tp-size 4 --dp-size-local 4 --dp-rank-start 8 --dp-address "$DECODE_NODE_2_IP" --dp-rpc-port 10523 --vllm-start-port 6721
+      content: python "$MULTI_NODE_VLLM_ASCEND_ROOT/examples/external_online_dp/launch_online_dp.py" --dp-size 16
+        --tp-size 4 --dp-size-local 4 --dp-rank-start 8 --dp-address "$DECODE_NODE_2_IP" --dp-rpc-port 10523 --vllm-start-port
+        6721
     decode-3-launch:
       language: bash
-      content: python "$MULTI_NODE_VLLM_ASCEND_ROOT/examples/external_online_dp/launch_online_dp.py" --dp-size 16 --tp-size 4 --dp-size-local 4 --dp-rank-start 12 --dp-address "$DECODE_NODE_3_IP" --dp-rpc-port 10523 --vllm-start-port 6721
+      content: python "$MULTI_NODE_VLLM_ASCEND_ROOT/examples/external_online_dp/launch_online_dp.py" --dp-size 16
+        --tp-size 4 --dp-size-local 4 --dp-rank-start 12 --dp-address "$DECODE_NODE_3_IP" --dp-rpc-port 10523 --vllm-start-port
+        6721
     gateway-0:
       language: bash
-      content: "unset http_proxy\nunset https_proxy\n\npython \"$MULTI_NODE_VLLM_ASCEND_ROOT/examples/disaggregated_prefill_v1/load_balance_proxy_server_example.py\" \\\n    --port 8000 \\\n    --host \"$GATEWAY_NODE_0_IP\" \\\n    --prefiller-hosts $PREFILL_NODE_0_IP $PREFILL_NODE_1_IP \\\n    --prefiller-ports 6700 6700 \\\n    --decoder-hosts $DECODE_NODE_0_IP $DECODE_NODE_0_IP $DECODE_NODE_0_IP $DECODE_NODE_0_IP $DECODE_NODE_1_IP $DECODE_NODE_1_IP $DECODE_NODE_1_IP $DECODE_NODE_1_IP $DECODE_NODE_2_IP $DECODE_NODE_2_IP $DECODE_NODE_2_IP $DECODE_NODE_2_IP $DECODE_NODE_3_IP $DECODE_NODE_3_IP $DECODE_NODE_3_IP $DECODE_NODE_3_IP \\\n    --decoder-ports 6721 6722 6723 6724 6721 6722 6723 6724 6721 6722 6723 6724 6721 6722 6723 6724"
+      content: |-
+        unset http_proxy
+        unset https_proxy
+
+        python "$MULTI_NODE_VLLM_ASCEND_ROOT/examples/disaggregated_prefill_v1/load_balance_proxy_server_example.py" \
+            --port 8000 \
+            --host "$GATEWAY_NODE_0_IP" \
+            --prefiller-hosts $PREFILL_NODE_0_IP $PREFILL_NODE_1_IP \
+            --prefiller-ports 6700 6700 \
+            --decoder-hosts $DECODE_NODE_0_IP $DECODE_NODE_0_IP $DECODE_NODE_0_IP $DECODE_NODE_0_IP $DECODE_NODE_1_IP $DECODE_NODE_1_IP $DECODE_NODE_1_IP $DECODE_NODE_1_IP $DECODE_NODE_2_IP $DECODE_NODE_2_IP $DECODE_NODE_2_IP $DECODE_NODE_2_IP $DECODE_NODE_3_IP $DECODE_NODE_3_IP $DECODE_NODE_3_IP $DECODE_NODE_3_IP \
+            --decoder-ports 6721 6722 6723 6724 6721 6722 6723 6724 6721 6722 6723 6724 6721 6722 6723 6724
     service-check:
       language: bash
-      content: "response=$(curl --fail --silent --show-error \\\n  \"http://${GATEWAY_NODE_0_IP}:8000/v1/completions\" \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"glm-5\",\"prompt\":\"The future of AI is\",\"max_tokens\":50,\"temperature\":0}')\n\npython3 -c 'import json, sys; assert json.load(sys.stdin)[\"choices\"]' <<<\"$response\""
+      content: |-
+        response=$(curl --fail --silent --show-error \
+          "http://${GATEWAY_NODE_0_IP}:8000/v1/completions" \
+          -H 'Content-Type: application/json' \
+          -d '{"model":"glm-5","prompt":"The future of AI is","max_tokens":50,"temperature":0}')
+
+        python3 -c 'import json, sys; assert json.load(sys.stdin)["choices"]' <<<"$response"
   steps:
+  - title: Six-node tutorial reference
+    content: 'This is the original six-node tutorial layout: two P hosts and four D hosts. It is retained separately
+      from the validated four-node 2p2d case. The 32-question results above do not cover this topology. These scripts
+      follow the existing multi-node CI contract; review its address binding before a manual deployment. Save the
+      appropriate template block as run_dp_template.sh in the working directory on every role host, and use the
+      v0.23.0 external-DP launcher and proxy.'
   - title: Topology and variables
-    content: '`PD Separation` runs 2 prefill nodes and 4 decode nodes. Each prefill node
-
+    content: |-
+      `PD Separation` runs 2 prefill nodes and 4 decode nodes. Each prefill node
       hosts one rank on 16 NPUs (`DP=2`, `TP=16`); each decode node hosts 4 ranks
-
       on 16 NPUs (`DP=16`, `TP=4`), connected via Mooncake KV transfer. Set the
-
       node addresses:
 
-
       ```bash
-
       export PREFILL_NODE_0_IP="${PREFILL_NODE_0_IP:-<prefill_node_0_ip>}"
-
       export PREFILL_NODE_1_IP="${PREFILL_NODE_1_IP:-<prefill_node_1_ip>}"
-
       export DECODE_NODE_0_IP="${DECODE_NODE_0_IP:-<decode_node_0_ip>}"
-
       export DECODE_NODE_1_IP="${DECODE_NODE_1_IP:-<decode_node_1_ip>}"
-
       export DECODE_NODE_2_IP="${DECODE_NODE_2_IP:-<decode_node_2_ip>}"
-
       export DECODE_NODE_3_IP="${DECODE_NODE_3_IP:-<decode_node_3_ip>}"
-
       export GATEWAY_NODE_0_IP="${GATEWAY_NODE_0_IP:-$PREFILL_NODE_0_IP}"
-
-      ```'
+      ```
   - title: Prepare run_dp_template.sh – Prefill node
     content: '{{script:prefill-0-template}}'
   - title: Prepare run_dp_template.sh – Decode node
     content: '{{script:decode-0-template}}'
   - title: Start the service
-    content: '```bash
-
+    content: |-
+      ```bash
       unset ftp_proxy
-
       unset https_proxy
-
       unset http_proxy
-
       ```
-
 
       {{script:prefill-0-launch}}
 
-
       {{script:prefill-1-launch}}
-
 
       {{script:decode-0-launch}}
 
-
       {{script:decode-1-launch}}
-
 
       {{script:decode-2-launch}}
 
-
       {{script:decode-3-launch}}
-
 
       Start the gateway after all rank services are ready:
 
-
-      {{script:gateway-0}}'
+      {{script:gateway-0}}
   - title: Verify the service
     content: '{{script:service-check}}'
 verification: |-
-  After the service is started, the model can be invoked by sending a prompt.
-
-  **Chat Completions API:**
-
-  ```shell
-  curl http://localhost:<port>/v1/chat/completions \
-      -H "Content-Type: application/json" \
-      -d '{
-          "model": "glm-5",
-          "messages": [
-              {"role": "user", "content": "Give me a short introduction to large language models."}
-          ],
-          "max_tokens": 256,
-          "temperature": 0
-      }'
-  ```
-
-  > - **URL**: Replace `localhost` with your server IP and use the port from the `vllm serve` command.
-  > - **`model`**: Must match the `--served-model-name` value from the `vllm serve` command (e.g., `glm-5`).
-
-  **Function Calling:**
-
-  To enable function calling, add the following flags to the `vllm serve` command:
+  Set the API URL to port 8077 for the validated single/two-node configurations, port 8090 for the PD gateway, or the port in the selected historical command. Expect HTTP 200, nonempty choices and a final [DONE] event for streaming.
 
   ```bash
-  --tool-call-parser glm47 --reasoning-parser glm45 --enable-auto-tool-choice
+  export BASE_URL="http://<server_ip>:<port>"
+  # For PD use http://<gateway_ip>:8090.
+  curl --fail --max-time 30 "$BASE_URL/v1/models"
+  curl --fail --max-time 600 "$BASE_URL/v1/chat/completions" \
+    -H 'Content-Type: application/json' \
+    -d '{"model":"glm-5","messages":[{"role":"user","content":"What is 2+2? Answer only with the number."}],"temperature":0,"max_tokens":1024}'
+  curl --fail --no-buffer --max-time 600 "$BASE_URL/v1/chat/completions" \
+    -H 'Content-Type: application/json' \
+    -d '{"model":"glm-5","messages":[{"role":"user","content":"请用中文介绍你自己。"}],"temperature":0,"max_tokens":1024,"stream":true}'
   ```
-
-  Expected result: HTTP 200 with a JSON response containing the `choices` field with generated text.
 performance:
   accuracy: |-
-    ### Using AISBench
+    The 2026-12-02–03 runs used the first 32 questions of GSM8K, zero-shot CoT, temperature 0, batch size 2, one attempt per request and an 8192-token output budget. Each of the single-node, two-node and four-node configurations completed 32/32 requests and scored **32/32 (100%)**. These are small-dataset measurements; full GSM8K was not evaluated in these runs.
 
-    1. Refer to [Using AISBench](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/evaluation/using_ais_bench.html) for details.
+    Use an isolated Python 3.12 evaluator with the GLM-5 W8A8 tokenizer checkpoint mounted locally. Set `SERVER_IP` and `SERVER_PORT` for the chosen service (8077 for single/two-node, 8090 for PD). The pinned dataset revision below reproduces the 32-question test file, checked against its recorded SHA256. Keep each run in a separate result directory and retain raw predictions, scores, package versions and launch commands.
 
-    2. After execution, you can get the result.
+    ```bash
+    python3.12 -m venv aisbench-venv
+    source aisbench-venv/bin/activate
+    python -m pip install 'ais_bench_benchmark==3.1.20260611' \
+      'numpy==1.26.4' 'pyarrow==21.0.0' 'setuptools==80.10.2' \
+      'datasets==3.6.0' 'transformers==5.24.1' 'openai==3.60.0'
+    export TORCH_DEVICE_BACKEND_AUTOLOAD=0
+    mkdir -p datasets/gsm8k-lite datasets/gsm8k-full results
+    for split in test train; do
+      curl --fail --location --retry 3 \
+        "https://raw.githubusercontent.com/openai/grade-school-math/3101c7d5072418e28b9008a6636bde82a006892c/grade_school_math/data/${split}.jsonl" \
+        -o "datasets/gsm8k-full/${split}.jsonl"
+      head -n 32 "datasets/gsm8k-full/${split}.jsonl" > "datasets/gsm8k-lite/${split}.jsonl"
+    done
+    printf '%s  %s\n' \
+      6b1b25e3c772d87e36c01839e3b91e910793caae412785024700e2c270176bb9 \
+      datasets/gsm8k-lite/test.jsonl | sha256sum --check
+    python -m pip freeze > results/aisbench-requirements.txt
+    export MODEL_PATH=/path/to/GLM-5-w8a8
+    export SERVER_IP=127.0.0.1
+    export SERVER_PORT=8077
+    # For PD, use the gateway address and SERVER_PORT=8090.
+    cat > glm5_accuracy.py <<'PYCONFIG'
+    import os
+    from mmengine.config import read_base
+    with read_base():
+        from ais_bench.benchmark.configs.models.vllm_api.vllm_api_general_chat import models
+        from ais_bench.benchmark.configs.datasets.gsm8k.gsm8k_gen_0_shot_cot_chat_prompt import gsm8k_datasets as datasets
+
+    models[0].update(
+        abbr='glm5-w8a8', path=os.environ['MODEL_PATH'], model='glm-5',
+        host_ip=os.environ['SERVER_IP'], host_port=int(os.environ['SERVER_PORT']),
+        max_out_len=8192, batch_size=2, retry=1,
+        generation_kwargs=dict(temperature=0.0, ignore_eos=False),
+    )
+    datasets[0].update(abbr='gsm8k', path=os.environ['DATASET_PATH'])
+    summarizer = dict(attr='accuracy', summary_groups=[])
+    PYCONFIG
+    DATASET_PATH="$PWD/datasets/gsm8k-lite" ais_bench glm5_accuracy.py \
+      --mode all --num-prompts 32 --max-num-workers 1 --dump-eval-details \
+      --work-dir results/gsm8k-lite
+    DATASET_PATH="$PWD/datasets/gsm8k-full" ais_bench glm5_accuracy.py \
+      --mode all --max-num-workers 1 --dump-eval-details \
+      --work-dir results/gsm8k-full
+    ```
+
+    The full GSM8K test contains 1319 questions. Compare results only for identical checkpoints, datasets, prompt templates and generation settings, and report request failures and output truncation separately. The v0.23.0 GLM-5 tutorial does not publish a numerical accuracy target; these measurements do not establish full-dataset accuracy parity.
   benchmark: |-
-    ### Recommended Configurations
+    Use the vLLM 0.23.0 benchmark client in the serving image. This example defines a repeatable 16k-input/1k-output workload for the four-node PD deployment. No performance results were collected in the validation runs above; the commands below are a measurement procedure, not a measured throughput claim. Save successful/failed requests, actual token counts, request rate/concurrency, TTFT, TPOT and throughput.
 
-    > **Note**: The following configurations are validated in specific test environments and are for reference only. The optimal configuration depends on factors such as maximum input/output length, prefix cache hit rate, precision requirements, and deployment machine ratios.
+    ```bash
+    export MODEL_PATH=/path/to/GLM-5-w8a8
+    export SERVER_IP=127.0.0.1
+    export SERVER_PORT=8090
+    mkdir -p results/performance
+    vllm bench serve --help
+    vllm bench serve --backend openai-chat --endpoint /v1/chat/completions \
+      --model "$MODEL_PATH" --served-model-name glm-5 \
+      --host "$SERVER_IP" --port "$SERVER_PORT" \
+      --dataset-name random --random-input-len 16384 --random-output-len 1024 \
+      --num-prompts 4 --max-concurrency 1 --request-rate inf --ignore-eos --seed 1023
+    vllm bench serve --backend openai-chat --endpoint /v1/chat/completions \
+      --model "$MODEL_PATH" --served-model-name glm-5 \
+      --host "$SERVER_IP" --port "$SERVER_PORT" \
+      --dataset-name random --random-input-len 16384 --random-output-len 1024 \
+      --num-prompts 32 --max-concurrency 2 --request-rate inf --ignore-eos --seed 1024 \
+      --save-result --save-detailed --result-dir results/performance \
+      --result-filename glm5-pd-16k-1k-c2.json
+    ```
 
-    #### Table 1: Scenario Overview
-
-    | Scenario | Deployment Mode | *Total NPUs | Weight Version | Key Considerations |
-    |----------|----------------|-------------|----------------|-------------------|
-    | High Throughput | Single-Node (A3) | 16 (A3) | W4A8 | dp1 tp16 with expert parallel for maximum throughput |
-    | Low Latency | Single-Node (A3) | 16 (A3) | W4A8 | dp1 tp16 with expert parallel disabled for lower latency |
-    | Long Context | Multi-Node (A3) | 32 (A3) | W4A8 | 2 nodes, dp2 tp16 for extended context |
-    | PD Separation | Multi-Node (A3) | 32 (A3) | W4A8 | 1P1D deployment for production workloads |
-
-    > `*Total NPUs` indicates the total number of NPU chips used across all nodes.
-
-    #### Table 2: PD Separation Configuration
-
-    | Scenario | P-node Config | D-node Config | Max Model Len | MTP Tokens |
-    |----------|--------------|--------------|---------------|------------|
-    | High Throughput | dp=4, tp=8 | dp=8, tp=4 | P:133120, D:150000 | 3 |
-    | Low Latency | dp=4, tp=8 | dp=4, tp=8 | P:133120, D:150000 | 3 |
-
-    #### Table 3: GLM-5.1 Feature Matrix (A3, 32-card PD Disaggregation)
-
-    | Scenario | Topology / Config | Cards | P Cards | D Cards | Sequence Length | Prefix Cache | Card TPOT | Avg Input | Avg Output |
-    |----------|-------------------|-------|---------|---------|-----------------|--------------|-----------|-----------|------------|
-    | High Throughput | PD disaggregation 1P1D | 32 | 16 | 16 | 3.5k/1.5k | 0 | 50 | 3500 | 1500 |
-    | High Throughput | PD disaggregation 1P1D | 32 | 16 | 16 | 16k/1k | 0 | 50 | 16384 | 1024 |
-    | High Throughput | PD disaggregation 1P1D | 32 | 16 | 16 | 64k/1k | 0 | 50 | 65536 | 1024 |
-    | High Throughput | PD disaggregation 1P1D | 32 | 16 | 16 | 64k/1k | 50 | 50 | 65536 | 1024 |
-    | High Throughput | PD disaggregation 1P1D | 32 | 16 | 16 | 64k/1k | 90 | 50 | 65536 | 1024 |
-    | High Throughput | PD disaggregation 1P1D | 32 | 16 | 16 | 128k/1k | 50 | 50 | 131072 | 1024 |
-    | High Throughput | PD disaggregation 1P1D | 32 | 16 | 16 | 128k/1k | 90 | 50 | 131072 | 1024 |
-    | High Throughput | PD disaggregation 1P1D | 32 | 16 | 16 | 190k/1k | 50 | 50 | 194560 | 1024 |
-    | High Throughput | PD disaggregation 1P1D | 32 | 16 | 16 | 190k/1k | 90 | 50 | 194560 | 1024 |
-    | Low Latency | PD disaggregation 1P1D | 32 | 16 | 16 | 3.5k/1.5k | 0 | 20 | 3500 | 1500 |
-    | Low Latency | C8 operator disabled | 32 | - | - | 3.5k/1.5k | 0 | 20 | - | - |
-    | Low Latency | New config | 32 | - | - | 3.5k/1.5k | 0 | 20 | - | - |
-    | Low Latency | PD disaggregation 1P1D | 32 | 16 | 16 | 16k/1k | 0 | 20 | 16384 | 1024 |
-    | Low Latency | C8 operator disabled | 32 | - | - | 16k/1k | 0 | 20 | - | - |
-    | Low Latency | New config | 32 | - | - | 16k/1k | 0 | 20 | - | - |
-    | Low Latency | PD disaggregation 1P1D | 32 | 16 | 16 | 64k/1k | 0 | 20 | 65536 | 1024 |
-    | Low Latency | PD disaggregation 1P1D | 32 | 16 | 16 | 64k/1k | 50 | 20 | 65536 | 1024 |
-    | Low Latency | PD disaggregation 1P1D | 32 | 16 | 16 | 64k/1k | 90 | 20 | 65536 | 1024 |
-    | Low Latency | PD disaggregation 1P1D | 32 | 16 | 16 | 128k/1k | 50 | 20 | 131072 | 1024 |
-    | Low Latency | PD disaggregation 1P1D | 32 | 16 | 16 | 128k/1k | 90 | 20 | 131072 | 1024 |
-    | Low Latency | PD disaggregation 1P1D | 32 | 16 | 16 | 190k/1k | 50 | 20 | 194560 | 1024 |
-    | Low Latency | PD disaggregation 1P1D | 32 | 16 | 16 | 190k/1k | 90 | 20 | 194560 | 1024 |
-    | Longest Sequence | PD disaggregation 1P1D | 32 | 16 | 16 | Longest sequence | 99 | 20 | - | - |
-
-    #### Table 4: GLM-5.1 Feature Matrix (A3, 16-card Two-machine Co-location)
-
-    | Scenario | Topology / Config | Cards | P Cards | D Cards | Sequence Length | Prefix Cache | Card TPOT | Avg Input | Avg Output |
-    |----------|-------------------|-------|---------|---------|-----------------|--------------|-----------|-----------|------------|
-    | High Throughput | Two-machine co-location, 16 cards | 16 | - | - | 3.5k/1.5k | 0 | 50 | 3500 | 1500 |
-    | High Throughput | Two-machine co-location, 16 cards | 16 | - | - | 16k/1k | 0 | 50 | 16384 | 1024 |
-    | High Throughput | Two-machine co-location, 16 cards | 16 | - | - | 64k/1k | 0 | 50 | 65536 | 1024 |
-    | High Throughput | Two-machine co-location, 16 cards | 16 | - | - | 64k/1k | 50 | 50 | 65536 | 1024 |
-    | High Throughput | Two-machine co-location, 16 cards | 16 | - | - | 64k/1k | 90 | 50 | 65536 | 1024 |
-    | High Throughput | Two-machine co-location, 16 cards | 16 | - | - | 128k/1k | 50 | 50 | 131072 | 1024 |
-    | High Throughput | Two-machine co-location, 16 cards | 16 | - | - | 128k/1k | 90 | 50 | 131072 | 1024 |
-    | High Throughput | Two-machine co-location, 16 cards | 16 | - | - | 190k/1k | 50 | 50 | - | - |
-    | High Throughput | Two-machine co-location, 16 cards | 16 | - | - | 190k/1k | 90 | 50 | - | - |
-    | Low Latency | Two-machine co-location, 16 cards | 16 | - | - | 3.5k/1.5k | 0 | 20 | 3500 | 1500 |
-    | Low Latency | Two-machine co-location, 16 cards | 16 | - | - | 16k/1k | 0 | 20 | - | - |
-    | Low Latency | Two-machine co-location, 16 cards | 16 | - | - | 64k/1k | 0 | 20 | - | - |
-    | Low Latency | Two-machine co-location, 16 cards | 16 | - | - | 64k/1k | 50 | 20 | 65536 | 1024 |
-    | Low Latency | Two-machine co-location, 16 cards | 16 | - | - | 64k/1k | 90 | 20 | 65536 | 1024 |
-    | Low Latency | Two-machine co-location, 16 cards | 16 | - | - | 128k/1k | 50 | 20 | 131072 | 1024 |
-    | Low Latency | Two-machine co-location, 16 cards | 16 | - | - | 128k/1k | 90 | 20 | 131072 | 1024 |
-    | Low Latency | Two-machine co-location, 16 cards | 16 | - | - | 190k/1k | 50 | 20 | - | - |
-    | Low Latency | Two-machine co-location, 16 cards | 16 | - | - | 190k/1k | 90 | 20 | - | - |
-    | Longest Sequence | Two-machine co-location, 16 cards | 16 | - | - | 198k/1 | 99 | 20 | - | - |
-
-    > `Prefix Cache` indicates the prefix cache hit rate. `Card TPOT` is the per-card TPOT target. `-` means the original feature table did not provide that field.
-tuning: |-
-  ### Tuning Guidelines
-
-  Please refer to the [Public Performance Tuning Documentation](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/performance_and_debug/optimization_and_tuning.html) for tuning methods.
-  Please refer to the [Feature Guide](https://docs.vllm.ai/projects/ascend/en/latest/user_guide/support_matrix/feature_matrix.html) for detailed feature descriptions.
-
-  **Key tuning notes for GLM-5:**
-
-  - For single-node low-latency scenarios, recommend `dp1 tp16` with expert parallel disabled.
-  - `VLLM_ASCEND_ENABLE_FLASHCOMM1=1` should be disabled for long-sequence (>=16k) and low-concurrency (<=8 batch size) scenarios.
-  - `VLLM_ASCEND_ENABLE_MLAPO=1` is required for W8A8 quantized models.
-faq: |-
-  For common environment, installation, and general parameter issues, please refer to the [Public FAQ](https://docs.vllm.ai/projects/ascend/en/latest/faqs.html). This chapter only covers model-specific issues.
-
-  **Q: Tokenizer error when loading GLM-5?**
-  A: Ensure `transformers >= 5.2.0` is installed. Run `pip install transformers>=5.2.0` to update.
-
-  **Q: How to enable function calling?**
-  A: Add the following flags to the `vllm serve` command:
-  ```
-  --tool-call-parser glm47 --reasoning-parser glm45 --enable-auto-tool-choice
-  ```
-
-  **Q: Single-node low-latency recommendation?**
-  A: Use `dp1 tp16` with expert parallel disabled for lower per-token latency.
+    Warm up before timing, use the same checkpoint and server flags, and save separate results at concurrency 1, 2 and 4. Fresh random prompts reduce prefix reuse but do not prove a specific cache-hit ratio. For the single-node or two-node service, change the port to 8077 and choose input/output lengths that fit its context limit; the validated two-node context is 16384, so the 16384+1024 example above cannot be used unchanged. See the [v0.23.0 AISBench performance guide](https://docs.vllm.ai/projects/ascend/en/v0.23.0/developer_guide/evaluation/using_ais_bench.html#execute-performance-evaluation) for controlled workloads. No full-context performance result or official throughput comparison is claimed.
+tuning: The two-node run uses max_model_len=16384 with enough room for output. Set VLLM_ASCEND_ENABLE_FUSED_MC2=0
+  on PD Decode; Prefill keeps 1. Use VLLM_ENGINE_READY_TIMEOUT_S=3600 for cold loading.
+faq: For communication failures, check LOCAL_IP, NIC_NAME, the shared DP master and ports on every host. W4A8, W8A8
+  and BF16 scenarios require their respective checkpoints.
 references:
 - title: vllm-ascend Documentation (GLM-5)
-  url: https://docs.vllm.ai/projects/ascend/en/latest/tutorials/models/GLM5.html
+  url: https://docs.vllm.ai/projects/ascend/en/v0.23.0/tutorials/models/GLM5.html
 - title: Additional Configuration
-  url: https://docs.vllm.ai/projects/ascend/en/latest/user_guide/configuration/additional_config.html
+  url: https://docs.vllm.ai/projects/ascend/en/v0.23.0/user_guide/configuration/additional_config.html
 - title: ModelScope Model Download (GLM-5 BF16)
   url: https://www.modelscope.cn/models/ZhipuAI/GLM-5
 - title: ModelScope Model Download (GLM-5 W4A8)
   url: https://modelscope.cn/models/Eco-Tech/GLM-5-w4a8
 - title: ModelScope Model Download (GLM-5 W8A8)
   url: https://www.modelscope.cn/models/Eco-Tech/GLM-5-w8a8
-- title: HuggingFace Model Download (GLM-5.1 BF16)
-  url: https://huggingface.co/zai-org/GLM-5.1
 - title: vllm-ascend GitHub
   url: https://github.com/vllm-project/vllm-ascend
+- title: GLM-5 v0.23.0 tutorial
+  url: https://github.com/vllm-project/vllm-ascend/blob/v0.23.0/docs/source/tutorials/models/GLM5.md

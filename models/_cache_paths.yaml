@@ -50,7 +50,9 @@ aliases:
       ascend_950dt: deepseek-ai/DeepSeek-V4-Flash
 
   - model_id: zai-org/GLM-5
-    cache_dir: GLM-5.1-w4a4c8-mxfp4
+    # The recipe includes W4A8 and W8A8 checkpoints. A model-wide alias
+    # cannot select the right precision; never substitute GLM-5.1 weights.
+    cache_dir: {}
 
   - model_id: PaddlePaddle/PaddleOCR-VL
     cache_dir: PaddlePaddle/PaddleOCR-VL
