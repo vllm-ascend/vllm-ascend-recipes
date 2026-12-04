@@ -49,6 +49,10 @@ aliases:
       default: DeepSeek-V4-Flash-w8a8-mtp
       ascend_950dt: deepseek-ai/DeepSeek-V4-Flash
 
+  # GLM-5 mixes W8A8/W4A8/BF16; the verifier currently uses one cache per model.
+  - model_id: zai-org/GLM-5
+    cache_dir: {}
+
   - model_id: PaddlePaddle/PaddleOCR-VL
     cache_dir: PaddlePaddle/PaddleOCR-VL
 

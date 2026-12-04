@@ -1536,7 +1536,8 @@ performance:
     ```bash
     python3.12 -m venv aisbench-venv
     source aisbench-venv/bin/activate
-    python -m pip install 'ais_bench_benchmark==3.1.20260611' datasets transformers openai
+    python -m pip install 'ais_bench_benchmark==3.1.20260611' \
+      'pyarrow==21.0.0' 'setuptools<81' datasets transformers openai
     export TORCH_DEVICE_BACKEND_AUTOLOAD=0
     mkdir -p datasets/gsm8k-lite datasets/gsm8k-full results
     for split in test train; do

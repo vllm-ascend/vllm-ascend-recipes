@@ -393,6 +393,26 @@ class RecipeParserTests(unittest.TestCase):
             self.assertNotIn('"model":"qwen3.5"', command.replace(" ", ""))
         self.assertTrue(result["scenarios"][0]["benchmark_chat"])
 
+    def test_glm5_mixed_precision_recipe_does_not_reuse_model_wide_cached_weights(self):
+        # Mixed-precision scenarios need separate cached checkpoints.
+        with tempfile.TemporaryDirectory() as directory:
+            cache = Path(directory)
+            for checkpoint in (
+                "zai-org/GLM-5", "ZhipuAI/GLM-5", "GLM-5-w4a8", "GLM-5-w8a8",
+                "Eco-Tech/GLM-5-w4a8", "Eco-Tech/GLM-5-w8a8",
+                "GLM-5.1-w4a4c8-mxfp4", "Eco-Tech/GLM-5.1-w4a4c8-mxfp4",
+            ):
+                weights = cache / checkpoint
+                weights.mkdir(parents=True)
+                (weights / "config.json").write_text("{}", encoding="utf-8")
+            for language in ("en", "zh"):
+                for hardware in ("atlas_800_a2", "atlas_800_a3", "ascend_950dt"):
+                    with self.subTest(language=language, hardware=hardware):
+                        recipe = ROOT / f"models/{language}/THUDM/GLM-5.yaml"
+                        result = self.parse_file(recipe, hardware, ROOT / "models/_cache_paths.yaml", cache)
+                        self.assertEqual(result["action"], "skip")
+                        self.assertFalse(result.get("scenarios"))
+
     def test_python_reranker_check_is_not_reduced_to_server_readiness(self):
         text = "```python\nimport requests\nrequests.post('http://<server_ip>:<port>/score', json={})\n```"
         result = self.parse([scenario()], verification=text, tasks=["reranking"])
