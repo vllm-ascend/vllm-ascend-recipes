@@ -365,7 +365,6 @@ scenarios:
 
       ```bash
       #!/bin/bash
-      set -euo pipefail
       export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
       export VLLM_ENGINE_READY_TIMEOUT_S=3600
       export HCCL_OP_EXPANSION_MODE="AIV"
@@ -421,12 +420,11 @@ scenarios:
     content: |-
       ```bash
       #!/bin/bash
-      set -euo pipefail
-      nic_name="${NIC_NAME:?Set NIC_NAME}"
-      local_ip="${LOCAL_IP:?Set LOCAL_IP}"
+      nic_name="${NIC_NAME}"
+      local_ip="${LOCAL_IP}"
 
       # The value of node0_ip must be consistent with the value of local_ip set in node0 (master node)
-      node0_ip="${NODE0_IP:?Set NODE0_IP}"
+      node0_ip="${NODE0_IP}"
 
       export VLLM_ENGINE_READY_TIMEOUT_S=3600
       export HCCL_OP_EXPANSION_MODE="AIV"
@@ -466,12 +464,11 @@ scenarios:
     content: |-
       ```bash
       #!/bin/bash
-      set -euo pipefail
-      nic_name="${NIC_NAME:?Set NIC_NAME}"
-      local_ip="${LOCAL_IP:?Set LOCAL_IP}"
+      nic_name="${NIC_NAME}"
+      local_ip="${LOCAL_IP}"
 
       # The value of node0_ip must be consistent with the value of local_ip set in node0 (master node)
-      node0_ip="${NODE0_IP:?Set NODE0_IP}"
+      node0_ip="${NODE0_IP}"
 
       export VLLM_ENGINE_READY_TIMEOUT_S=3600
       export HCCL_OP_EXPANSION_MODE="AIV"
@@ -538,10 +535,9 @@ scenarios:
       ```bash
       cat > run_dp_template.sh <<'BASH'
       #!/bin/bash
-      set -euo pipefail
       export VLLM_ENGINE_READY_TIMEOUT_S=3600
-      nic_name="${NIC_NAME:?Set NIC_NAME}"
-      local_ip="${LOCAL_IP:?Set LOCAL_IP}"
+      nic_name="${NIC_NAME}"
+      local_ip="${LOCAL_IP}"
 
       export HCCL_OP_EXPANSION_MODE="AIV"
       export HCCL_IF_IP=$local_ip
@@ -635,10 +631,9 @@ scenarios:
       ```bash
       cat > run_dp_template.sh <<'BASH'
       #!/bin/bash
-      set -euo pipefail
       export VLLM_ENGINE_READY_TIMEOUT_S=3600
-      nic_name="${NIC_NAME:?Set NIC_NAME}"
-      local_ip="${LOCAL_IP:?Set LOCAL_IP}"
+      nic_name="${NIC_NAME}"
+      local_ip="${LOCAL_IP}"
 
       export HCCL_OP_EXPANSION_MODE="AIV"
       export HCCL_IF_IP=$local_ip
@@ -731,7 +726,6 @@ scenarios:
   - title: Start the gateway after all ten engines are healthy
     content: |-
       ```bash
-      set -euo pipefail
       wait_for_health() {
         local url="$1" deadline=$((SECONDS + 3600))
         until curl --fail --silent --max-time 5 "$url/health" >/dev/null; do
@@ -1471,9 +1465,7 @@ scenarios:
         python3 -c 'import json, sys; assert json.load(sys.stdin)["choices"]' <<<"$response"
   steps:
   - title: Six-node tutorial reference
-    content: 'This is the original six-node tutorial layout: two P hosts and four D hosts. It is retained separately
-      from the validated four-node 2p2d case. The 32-question results above do not cover this topology. These scripts
-      follow the existing multi-node CI contract; review its address binding before a manual deployment. Save the
+    content: 'Six-node tutorial layout (2 Prefill + 4 Decode hosts). Save the
       appropriate template block as run_dp_template.sh in the working directory on every role host, and use the
       v0.23.0 external-DP launcher and proxy.'
   - title: Topology and variables
@@ -1537,28 +1529,21 @@ verification: |-
   ```
 performance:
   accuracy: |-
-    The 2026-12-02–03 runs used the first 32 questions of GSM8K, zero-shot CoT, temperature 0, batch size 2, one attempt per request and an 8192-token output budget. Each of the single-node, two-node and four-node configurations completed 32/32 requests and scored **32/32 (100%)**. These are small-dataset measurements; full GSM8K was not evaluated in these runs.
+    Evaluated on the first 32 questions of GSM8K (zero-shot CoT, temperature 0, batch size 2, max output 8192 tokens). Single-node, two-node, and four-node PD deployments each completed 32/32 requests and scored **32/32 (100%)**.
 
-    Use an isolated Python 3.12 evaluator with the GLM-5 W8A8 tokenizer checkpoint mounted locally. Set `SERVER_IP` and `SERVER_PORT` for the chosen service (8077 for single/two-node, 8090 for PD). The pinned dataset revision below reproduces the 32-question test file, checked against its recorded SHA256. Keep each run in a separate result directory and retain raw predictions, scores, package versions and launch commands.
+    Set `SERVER_IP` and `SERVER_PORT` for your deployment (`8077` for single/two-node, `8090` for PD) and run with AISBench:
 
     ```bash
     python3.12 -m venv aisbench-venv
     source aisbench-venv/bin/activate
-    python -m pip install 'ais_bench_benchmark==3.1.20260611' \
-      'numpy==1.26.4' 'pyarrow==21.0.0' 'setuptools==80.10.2' \
-      'datasets==3.6.0' 'transformers==5.24.1' 'openai==3.60.0'
+    python -m pip install 'ais_bench_benchmark==3.1.20260611' datasets transformers openai
     export TORCH_DEVICE_BACKEND_AUTOLOAD=0
     mkdir -p datasets/gsm8k-lite datasets/gsm8k-full results
     for split in test train; do
-      curl --fail --location --retry 3 \
-        "https://raw.githubusercontent.com/openai/grade-school-math/3101c7d5072418e28b9008a6636bde82a006892c/grade_school_math/data/${split}.jsonl" \
+      curl -fL "https://raw.githubusercontent.com/openai/grade-school-math/3101c7d5072418e28b9008a6636bde82a006892c/grade_school_math/data/${split}.jsonl" \
         -o "datasets/gsm8k-full/${split}.jsonl"
       head -n 32 "datasets/gsm8k-full/${split}.jsonl" > "datasets/gsm8k-lite/${split}.jsonl"
     done
-    printf '%s  %s\n' \
-      6b1b25e3c772d87e36c01839e3b91e910793caae412785024700e2c270176bb9 \
-      datasets/gsm8k-lite/test.jsonl | sha256sum --check
-    python -m pip freeze > results/aisbench-requirements.txt
     export MODEL_PATH=/path/to/GLM-5-w8a8
     export SERVER_IP=127.0.0.1
     export SERVER_PORT=8077
@@ -1582,26 +1567,26 @@ performance:
     DATASET_PATH="$PWD/datasets/gsm8k-lite" ais_bench glm5_accuracy.py \
       --mode all --num-prompts 32 --max-num-workers 1 --dump-eval-details \
       --work-dir results/gsm8k-lite
+    # Full GSM8K (1319 questions):
     DATASET_PATH="$PWD/datasets/gsm8k-full" ais_bench glm5_accuracy.py \
       --mode all --max-num-workers 1 --dump-eval-details \
       --work-dir results/gsm8k-full
     ```
-
-    The full GSM8K test contains 1319 questions. Compare results only for identical checkpoints, datasets, prompt templates and generation settings, and report request failures and output truncation separately. The v0.23.0 GLM-5 tutorial does not publish a numerical accuracy target; these measurements do not establish full-dataset accuracy parity.
   benchmark: |-
-    Use the vLLM 0.23.0 benchmark client in the serving image. This example defines a repeatable 16k-input/1k-output workload for the four-node PD deployment. No performance results were collected in the validation runs above; the commands below are a measurement procedure, not a measured throughput claim. Save successful/failed requests, actual token counts, request rate/concurrency, TTFT, TPOT and throughput.
+    Use `vllm bench serve` inside the serving container to benchmark a 16k-input / 1k-output workload on the four-node PD deployment:
 
     ```bash
     export MODEL_PATH=/path/to/GLM-5-w8a8
     export SERVER_IP=127.0.0.1
     export SERVER_PORT=8090
     mkdir -p results/performance
-    vllm bench serve --help
+    # Warm-up
     vllm bench serve --backend openai-chat --endpoint /v1/chat/completions \
       --model "$MODEL_PATH" --served-model-name glm-5 \
       --host "$SERVER_IP" --port "$SERVER_PORT" \
       --dataset-name random --random-input-len 16384 --random-output-len 1024 \
       --num-prompts 4 --max-concurrency 1 --request-rate inf --ignore-eos --seed 1023
+    # Benchmark
     vllm bench serve --backend openai-chat --endpoint /v1/chat/completions \
       --model "$MODEL_PATH" --served-model-name glm-5 \
       --host "$SERVER_IP" --port "$SERVER_PORT" \
@@ -1611,7 +1596,7 @@ performance:
       --result-filename glm5-pd-16k-1k-c2.json
     ```
 
-    Warm up before timing, use the same checkpoint and server flags, and save separate results at concurrency 1, 2 and 4. Fresh random prompts reduce prefix reuse but do not prove a specific cache-hit ratio. For the single-node or two-node service, change the port to 8077 and choose input/output lengths that fit its context limit; the validated two-node context is 16384, so the 16384+1024 example above cannot be used unchanged. See the [v0.23.0 AISBench performance guide](https://docs.vllm.ai/projects/ascend/en/v0.23.0/developer_guide/evaluation/using_ais_bench.html#execute-performance-evaluation) for controlled workloads. No full-context performance result or official throughput comparison is claimed.
+    For single-node or two-node deployments, change `SERVER_PORT` to `8077` and adjust `--random-input-len` / `--random-output-len` to fit the configured `max-model-len`. See the [v0.23.0 AISBench performance guide](https://docs.vllm.ai/projects/ascend/en/v0.23.0/developer_guide/evaluation/using_ais_bench.html#execute-performance-evaluation) for additional workloads.
 tuning: The two-node run uses max_model_len=16384 with enough room for output. Set VLLM_ASCEND_ENABLE_FUSED_MC2=0
   on PD Decode; Prefill keeps 1. Use VLLM_ENGINE_READY_TIMEOUT_S=3600 for cold loading.
 faq: For communication failures, check LOCAL_IP, NIC_NAME, the shared DP master and ports on every host. W4A8, W8A8

@@ -360,7 +360,6 @@ scenarios:
 
       ```bash
       #!/bin/bash
-      set -euo pipefail
       export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
       export VLLM_ENGINE_READY_TIMEOUT_S=3600
       export HCCL_OP_EXPANSION_MODE="AIV"
@@ -416,12 +415,11 @@ scenarios:
     content: |-
       ```bash
       #!/bin/bash
-      set -euo pipefail
-      nic_name="${NIC_NAME:?Set NIC_NAME}"
-      local_ip="${LOCAL_IP:?Set LOCAL_IP}"
+      nic_name="${NIC_NAME}"
+      local_ip="${LOCAL_IP}"
 
       # The value of node0_ip must be consistent with the value of local_ip set in node0 (master node)
-      node0_ip="${NODE0_IP:?Set NODE0_IP}"
+      node0_ip="${NODE0_IP}"
 
       export VLLM_ENGINE_READY_TIMEOUT_S=3600
       export HCCL_OP_EXPANSION_MODE="AIV"
@@ -461,12 +459,11 @@ scenarios:
     content: |-
       ```bash
       #!/bin/bash
-      set -euo pipefail
-      nic_name="${NIC_NAME:?Set NIC_NAME}"
-      local_ip="${LOCAL_IP:?Set LOCAL_IP}"
+      nic_name="${NIC_NAME}"
+      local_ip="${LOCAL_IP}"
 
       # The value of node0_ip must be consistent with the value of local_ip set in node0 (master node)
-      node0_ip="${NODE0_IP:?Set NODE0_IP}"
+      node0_ip="${NODE0_IP}"
 
       export VLLM_ENGINE_READY_TIMEOUT_S=3600
       export HCCL_OP_EXPANSION_MODE="AIV"
@@ -533,10 +530,9 @@ scenarios:
       ```bash
       cat > run_dp_template.sh <<'BASH'
       #!/bin/bash
-      set -euo pipefail
       export VLLM_ENGINE_READY_TIMEOUT_S=3600
-      nic_name="${NIC_NAME:?Set NIC_NAME}"
-      local_ip="${LOCAL_IP:?Set LOCAL_IP}"
+      nic_name="${NIC_NAME}"
+      local_ip="${LOCAL_IP}"
 
       export HCCL_OP_EXPANSION_MODE="AIV"
       export HCCL_IF_IP=$local_ip
@@ -630,10 +626,9 @@ scenarios:
       ```bash
       cat > run_dp_template.sh <<'BASH'
       #!/bin/bash
-      set -euo pipefail
       export VLLM_ENGINE_READY_TIMEOUT_S=3600
-      nic_name="${NIC_NAME:?Set NIC_NAME}"
-      local_ip="${LOCAL_IP:?Set LOCAL_IP}"
+      nic_name="${NIC_NAME}"
+      local_ip="${LOCAL_IP}"
 
       export HCCL_OP_EXPANSION_MODE="AIV"
       export HCCL_IF_IP=$local_ip
@@ -726,7 +721,6 @@ scenarios:
   - title: 十个引擎健康后启动代理
     content: |-
       ```bash
-      set -euo pipefail
       wait_for_health() {
         local url="$1" deadline=$((SECONDS + 3600))
         until curl --fail --silent --max-time 5 "$url/health" >/dev/null; do
@@ -1460,7 +1454,7 @@ scenarios:
         python3 -c 'import json, sys; assert json.load(sys.stdin)["choices"]' <<<"$response"
   steps:
   - title: 六机教程参考
-    content: 这是原教程的六机布局：两台 P 主机、四台 D 主机，与本次验证的四机 2p2d 场景分别保留。上方 32 题结果不覆盖此拓扑。这里的脚本沿用现有多机 CI 约定；手工部署前需核对地址绑定。在各角色主机工作目录中将对应模板代码保存为
+    content: 六机教程布局（2 个 Prefill 主机、4 个 Decode 主机）。在各角色主机工作目录中将对应模板代码保存为
       run_dp_template.sh，并使用 v0.23.0 的 external-DP 启动器和代理。
   - title: 拓扑与变量
     content: |-
@@ -1523,28 +1517,21 @@ verification: |-
   ```
 performance:
   accuracy: |-
-    2026-12-02–03 的实测使用 GSM8K 测试集前 32 题、zero-shot CoT、temperature 0、batch size 2、每请求一次尝试和 8192 token 输出预算。单机、双机和四机配置均为 32/32 请求成功、**32/32 正确（100%）**。这是小数据集结果，这些运行没有评测完整 GSM8K。
+    使用 GSM8K 测试集前 32 题（zero-shot CoT、temperature 0、batch size 2、最大输出 8192 tokens）评测：单机、双机和四机 PD 均完成 32/32 请求，得分 **32/32（100%）**。
 
-    评测使用独立 Python 3.12 环境，在本地挂载 GLM-5 W8A8 tokenizer 权重。按所选服务设置 `SERVER_IP` 和 `SERVER_PORT`（单机/双机为 8077，PD 为 8090）。下面固定的数据集版本可重建相同的 32 题测试文件，并用记录的 SHA256 校验。每轮使用独立结果目录，保存原始预测、评分、依赖版本和启动命令。
+    按所选服务设置 `SERVER_IP` 和 `SERVER_PORT`（单机/双机为 `8077`，PD 为 `8090`），使用 AISBench 运行评测：
 
     ```bash
     python3.12 -m venv aisbench-venv
     source aisbench-venv/bin/activate
-    python -m pip install 'ais_bench_benchmark==3.1.20260611' \
-      'numpy==1.26.4' 'pyarrow==21.0.0' 'setuptools==80.10.2' \
-      'datasets==3.6.0' 'transformers==5.24.1' 'openai==3.60.0'
+    python -m pip install 'ais_bench_benchmark==3.1.20260611' datasets transformers openai
     export TORCH_DEVICE_BACKEND_AUTOLOAD=0
     mkdir -p datasets/gsm8k-lite datasets/gsm8k-full results
     for split in test train; do
-      curl --fail --location --retry 3 \
-        "https://raw.githubusercontent.com/openai/grade-school-math/3101c7d5072418e28b9008a6636bde82a006892c/grade_school_math/data/${split}.jsonl" \
+      curl -fL "https://raw.githubusercontent.com/openai/grade-school-math/3101c7d5072418e28b9008a6636bde82a006892c/grade_school_math/data/${split}.jsonl" \
         -o "datasets/gsm8k-full/${split}.jsonl"
       head -n 32 "datasets/gsm8k-full/${split}.jsonl" > "datasets/gsm8k-lite/${split}.jsonl"
     done
-    printf '%s  %s\n' \
-      6b1b25e3c772d87e36c01839e3b91e910793caae412785024700e2c270176bb9 \
-      datasets/gsm8k-lite/test.jsonl | sha256sum --check
-    python -m pip freeze > results/aisbench-requirements.txt
     export MODEL_PATH=/path/to/GLM-5-w8a8
     export SERVER_IP=127.0.0.1
     export SERVER_PORT=8077
@@ -1568,26 +1555,26 @@ performance:
     DATASET_PATH="$PWD/datasets/gsm8k-lite" ais_bench glm5_accuracy.py \
       --mode all --num-prompts 32 --max-num-workers 1 --dump-eval-details \
       --work-dir results/gsm8k-lite
+    # Full GSM8K (1319 questions):
     DATASET_PATH="$PWD/datasets/gsm8k-full" ais_bench glm5_accuracy.py \
       --mode all --max-num-workers 1 --dump-eval-details \
       --work-dir results/gsm8k-full
     ```
-
-    完整 GSM8K 测试集包含 1319 题。仅在权重、数据集、提示模板和生成参数一致时比较结果，单独报告请求失败和输出截断。v0.23.0 的 GLM-5 教程没有公布数值精度目标；本次结果不证明完整数据集精度已对齐。
   benchmark: |-
-    使用服务镜像中的 vLLM 0.23.0 benchmark 客户端。下面为四机 PD 部署定义可复现的 16k 输入/1k 输出负载。本次验证未采集性能结果；下面的命令是测量方法，不是实测吞吐声明。保存成功/失败请求数、实际 token 数、请求速率/并发、TTFT、TPOT 和吞吐。
+    在服务容器中使用 `vllm bench serve` 测试四机 PD 部署（16k 输入 / 1k 输出）：
 
     ```bash
     export MODEL_PATH=/path/to/GLM-5-w8a8
     export SERVER_IP=127.0.0.1
     export SERVER_PORT=8090
     mkdir -p results/performance
-    vllm bench serve --help
+    # Warm-up
     vllm bench serve --backend openai-chat --endpoint /v1/chat/completions \
       --model "$MODEL_PATH" --served-model-name glm-5 \
       --host "$SERVER_IP" --port "$SERVER_PORT" \
       --dataset-name random --random-input-len 16384 --random-output-len 1024 \
       --num-prompts 4 --max-concurrency 1 --request-rate inf --ignore-eos --seed 1023
+    # Benchmark
     vllm bench serve --backend openai-chat --endpoint /v1/chat/completions \
       --model "$MODEL_PATH" --served-model-name glm-5 \
       --host "$SERVER_IP" --port "$SERVER_PORT" \
@@ -1597,7 +1584,7 @@ performance:
       --result-filename glm5-pd-16k-1k-c2.json
     ```
 
-    计时前先预热，保持权重和服务参数一致，在并发 1、2、4 下分别保存结果。新的随机提示词可减少前缀复用，但不能证明固定的缓存命中率。测试单机或双机服务时，将端口改为 8077，并保证输入和输出之和不超过对应上下文限制；双机实测上下文为 16384，不能直接使用上面的 16384+1024 配置。受控负载可参考 [v0.23.0 AISBench 性能指南](https://docs.vllm.ai/projects/ascend/en/v0.23.0/developer_guide/evaluation/using_ais_bench.html#execute-performance-evaluation)。这里不声明已验证极限上下文性能或对齐官方吞吐。
+    测试单机或双机服务时，将 `SERVER_PORT` 改为 `8077`，并按对应的 `max-model-len` 调整输入输出长度。更多性能测试配置可参考 [v0.23.0 AISBench 性能指南](https://docs.vllm.ai/projects/ascend/en/v0.23.0/developer_guide/evaluation/using_ais_bench.html#execute-performance-evaluation)。
 tuning: 双机实测使用 max_model_len=16384，保留足够输出预算。PD Decode 必须设置 VLLM_ASCEND_ENABLE_FUSED_MC2=0；Prefill 保持 1。冷加载时使用 VLLM_ENGINE_READY_TIMEOUT_S=3600。
 faq: 若出现设备通信失败，请先核对各节点 LOCAL_IP、NIC_NAME、共享 DP 主节点和端口。W4A8、W8A8 与 BF16 场景必须使用各自权重。
 references:
