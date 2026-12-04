@@ -4699,7 +4699,8 @@ performance:
     ```bash
     python3.12 -m venv aisbench-venv
     source aisbench-venv/bin/activate
-    python -m pip install 'ais_bench_benchmark==3.1.20260611' 'setuptools<81' modelscope
+    python -m pip install 'ais_bench_benchmark==3.1.20260611' \
+      'pyarrow==21.0.0' 'setuptools<81' modelscope
     mkdir -p datasets/gsm8k-lite datasets/gsm8k-full results
     modelscope download --dataset vllm-ascend/gsm8k-lite \
       --revision 622a6f3dba062a8e5fe057254c5f02f702d0f39e \
