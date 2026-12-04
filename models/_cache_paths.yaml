@@ -52,11 +52,6 @@ aliases:
   - model_id: zai-org/GLM-5
     cache_dir: GLM-5.1-w4a4c8-mxfp4
 
-  - model_id: Eco-Tech/GLM-5.2-w8a8c8
-    # A3 uses W8A8C8; other tutorial scenarios require different checkpoints.
-    # Enable CI aliases once per-scenario weight selection is available.
-    cache_dir: {}
-
   - model_id: PaddlePaddle/PaddleOCR-VL
     cache_dir: PaddlePaddle/PaddleOCR-VL
 

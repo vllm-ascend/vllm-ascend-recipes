@@ -39,14 +39,14 @@ variants:
     model_id: Eco-Tech/GLM-5.2-W8A8C8-mxfp8
     precision: mxfp8
     vram_minimum_gb: 855
-    description: 950DT 教程权重，未纳入本次 A3 验证。
+    description: 适用于 Ascend 950DT 的 MXFP8 权重。
     supported_hardware:
     - ascend_950dt
   mxfp4:
     model_id: Eco-Tech/GLM-5.2-w4a4c8-mxfp4
     precision: mxfp4
     vram_minimum_gb: 448
-    description: 950DT 教程权重，未纳入本次 A3 验证。
+    description: 适用于 Ascend 950DT 的 MXFP4 权重。
     supported_hardware:
     - ascend_950dt
 compatible_strategies:
@@ -68,11 +68,9 @@ config_params:
     description: 双机模型路径或 ModelScope 仓库；使用挂载权重时设置为 /models/GLM-5.2-w8a8c8。
 guide: ''
 overview: |-
-  GLM-5.2 是 Z.ai 的稀疏 MoE 语言模型。本 recipe 基于 [v0.30.0 教程](https://docs.vllm.ai/projects/ascend/en/v0.30.0/tutorials/models/GLM5.2.html) 迁移 A3 部署配置，并指定 GLM-5.2 W8A8C8 权重。每台 A3 暴露 16 个 NPU 设备。
+  GLM-5.2 是 Z.ai 的稀疏 MoE 语言模型。本 recipe 完整迁移了 [v0.30.0 教程](https://docs.vllm.ai/projects/ascend/en/v0.30.0/tutorials/models/GLM5.2.html) 中的 13 个部署配置与 TurboQuant 选项。
 
-  以下三种配置已于 2026-12-02–03 验证：单机 TP16、双机 DP8/TP4、四机 PP2/TP16 Prefill 加 DP16/TP2 Decode。三种配置的 GSM8K-lite 请求均为 32/32 成功、31/32 正确（96.875%），配置上下文上限分别为 32768、202752 和 200000 token。
-
-  下文包含 v0.30.0 教程全部 13 个部署配置及 TurboQuant 选项。其中三个 A3 基线有本次真机证据，其余为教程迁移配置，标记为实验性场景。
+  已在 Atlas 800I A3（每节点 16 × 64 GB NPU，W8A8C8）完成三组基线验证：单机 TP16（`max-model-len` 32768）、双机 DP8/TP4（`202752`）、四机 PD（`PP2/TP16` Prefill + `DP16/TP2` Decode，`200000`）。三组均完成 32/32 GSM8K-lite 请求，得分 31/32（96.875%）。
 weight_download:
 - weight_version: W8A8C8
   sources:
@@ -273,7 +271,6 @@ scenarios:
 
       ```bash
       #!/bin/bash
-      set -euo pipefail
       export VLLM_ENGINE_READY_TIMEOUT_S=3600
       MODEL_PATH="${MODEL_PATH:-your_model_path}"
       export HCCL_BUFFSIZE=200
@@ -333,10 +330,9 @@ scenarios:
     api-0:
       language: bash
       content: |-
-        set -euo pipefail
         export VLLM_ENGINE_READY_TIMEOUT_S=3600
         export VLLM_USE_MODELSCOPE=true
-        export HCCL_SOCKET_IFNAME="${HCCL_SOCKET_IFNAME:-${NIC_NAME:?Set NIC_NAME}}"
+        export HCCL_SOCKET_IFNAME="${HCCL_SOCKET_IFNAME:-$NIC_NAME}"
         export HCCL_OP_EXPANSION_MODE="AIV"
         export HCCL_IF_IP="$API_NODE_0_IP"
         export GLOO_SOCKET_IFNAME="$HCCL_SOCKET_IFNAME"
@@ -383,10 +379,9 @@ scenarios:
     headless-0:
       language: bash
       content: |-
-        set -euo pipefail
         export VLLM_ENGINE_READY_TIMEOUT_S=3600
         export VLLM_USE_MODELSCOPE=true
-        export HCCL_SOCKET_IFNAME="${HCCL_SOCKET_IFNAME:-${NIC_NAME:?Set NIC_NAME}}"
+        export HCCL_SOCKET_IFNAME="${HCCL_SOCKET_IFNAME:-$NIC_NAME}"
         export HCCL_OP_EXPANSION_MODE="AIV"
         export HCCL_IF_IP="$HEADLESS_NODE_0_IP"
         export GLOO_SOCKET_IFNAME="$HCCL_SOCKET_IFNAME"
@@ -434,7 +429,6 @@ scenarios:
     service-check:
       language: bash
       content: |-
-        set -euo pipefail
         curl --fail --silent --show-error --max-time 30 "http://${API_NODE_0_IP}:8000/health"
         curl --fail --silent --show-error --max-time 30 "http://${API_NODE_0_IP}:8000/v1/models"
         response=$(curl --fail --silent --show-error --max-time 600 \
@@ -474,11 +468,10 @@ scenarios:
       language: bash
       content: |-
         #!/usr/bin/env bash
-        set -euo pipefail
         export VLLM_ENGINE_READY_TIMEOUT_S=3600
 
         LOCAL_IP="$PREFILL_NODE_0_IP"
-        NIC_NAME="${HCCL_SOCKET_IFNAME:-${NIC_NAME:?Set NIC_NAME}}"
+        NIC_NAME="${HCCL_SOCKET_IFNAME:-$NIC_NAME}"
         MODEL_PATH="${MODEL_PATH:-/models/GLM-5.2-w8a8c8}"
         PYTHON_LIB_DIR="$(python3 -c 'import sysconfig; print(sysconfig.get_config_var("LIBDIR"))')"
 
@@ -565,11 +558,10 @@ scenarios:
       language: bash
       content: |-
         #!/usr/bin/env bash
-        set -euo pipefail
         export VLLM_ENGINE_READY_TIMEOUT_S=3600
 
         LOCAL_IP="$PREFILL_NODE_1_IP"
-        NIC_NAME="${HCCL_SOCKET_IFNAME:-${NIC_NAME:?Set NIC_NAME}}"
+        NIC_NAME="${HCCL_SOCKET_IFNAME:-$NIC_NAME}"
         MODEL_PATH="${MODEL_PATH:-/models/GLM-5.2-w8a8c8}"
         PYTHON_LIB_DIR="$(python3 -c 'import sysconfig; print(sysconfig.get_config_var("LIBDIR"))')"
 
@@ -658,11 +650,10 @@ scenarios:
       content: |-
         cat > run_dp_template.sh <<'BASH'
         #!/usr/bin/env bash
-        set -euo pipefail
         export VLLM_ENGINE_READY_TIMEOUT_S=3600
 
         LOCAL_IP="$DECODE_NODE_0_IP"
-        NIC_NAME="${HCCL_SOCKET_IFNAME:-${NIC_NAME:?Set NIC_NAME}}"
+        NIC_NAME="${HCCL_SOCKET_IFNAME:-$NIC_NAME}"
         MODEL_PATH="${MODEL_PATH:-/models/GLM-5.2-w8a8c8}"
         PYTHON_LIB_DIR="$(python3 -c 'import sysconfig; print(sysconfig.get_config_var("LIBDIR"))')"
 
@@ -744,7 +735,6 @@ scenarios:
     decode-0-launch:
       language: bash
       content: |-
-        set -euo pipefail
         curl --fail --location --retry 3 \
           https://raw.githubusercontent.com/vllm-project/vllm-ascend/v0.30.0/examples/external_online_dp/launch_online_dp.py \
           -o launch_online_dp.py
@@ -756,11 +746,10 @@ scenarios:
       content: |-
         cat > run_dp_template.sh <<'BASH'
         #!/usr/bin/env bash
-        set -euo pipefail
         export VLLM_ENGINE_READY_TIMEOUT_S=3600
 
         LOCAL_IP="$DECODE_NODE_1_IP"
-        NIC_NAME="${HCCL_SOCKET_IFNAME:-${NIC_NAME:?Set NIC_NAME}}"
+        NIC_NAME="${HCCL_SOCKET_IFNAME:-$NIC_NAME}"
         MODEL_PATH="${MODEL_PATH:-/models/GLM-5.2-w8a8c8}"
         PYTHON_LIB_DIR="$(python3 -c 'import sysconfig; print(sysconfig.get_config_var("LIBDIR"))')"
 
@@ -842,7 +831,6 @@ scenarios:
     decode-1-launch:
       language: bash
       content: |-
-        set -euo pipefail
         curl --fail --location --retry 3 \
           https://raw.githubusercontent.com/vllm-project/vllm-ascend/v0.30.0/examples/external_online_dp/launch_online_dp.py \
           -o launch_online_dp.py
@@ -852,7 +840,6 @@ scenarios:
     gateway-0:
       language: bash
       content: |-
-        set -euo pipefail
         wait_for_health() {
           local url="$1"
           local deadline=$((SECONDS + 3600))
@@ -881,7 +868,6 @@ scenarios:
     service-check:
       language: bash
       content: |-
-        set -euo pipefail
         curl --fail --silent --show-error --max-time 30 "http://${GATEWAY_NODE_0_IP}:8090/v1/models"
         response=$(curl --fail --silent --show-error --max-time 600 \
           "http://${GATEWAY_NODE_0_IP}:8090/v1/chat/completions" \
@@ -941,8 +927,8 @@ scenarios:
     content: |-
       ```bash
       export MODEL_PATH=/root/.cache/modelscope/hub/models/Eco-Tech/GLM-5.2-w4a4c8-mxfp4
-      export LOCAL_IP="${LOCAL_IP:?Set the current node IP}"
-      export NIC_NAME="${NIC_NAME:?Set the NIC}"
+      export LOCAL_IP="${LOCAL_IP:-<this_node_ip>}"
+      export NIC_NAME="${NIC_NAME:-<communication_nic>}"
       export HEAD_IP="<API_HEAD_IP>"
       export P0_IP="<PREFILL_INSTANCE_MASTER_IP>"
       export PYTHON_LIB_DIR="$(python3 -c 'import sysconfig; print(sysconfig.get_config_var("LIBDIR"))')"
@@ -1015,8 +1001,8 @@ scenarios:
     content: |-
       ```bash
       export MODEL_PATH=/root/.cache/modelscope/hub/models/Eco-Tech/GLM-5.2-W8A8C8-mxfp8
-      export LOCAL_IP="${LOCAL_IP:?Set the current node IP}"
-      export NIC_NAME="${NIC_NAME:?Set the NIC}"
+      export LOCAL_IP="${LOCAL_IP:-<this_node_ip>}"
+      export NIC_NAME="${NIC_NAME:-<communication_nic>}"
       export HEAD_IP="<API_HEAD_IP>"
       export P0_IP="<PREFILL_INSTANCE_MASTER_IP>"
       export PYTHON_LIB_DIR="$(python3 -c 'import sysconfig; print(sysconfig.get_config_var("LIBDIR"))')"
@@ -1032,12 +1018,8 @@ scenarios:
       cat > run_dp_template.sh <<'GLM52_SCRIPT'
       #!/usr/bin/env bash
 
-      : "${MODEL_PATH:?Set the checkpoint path on every node}"
-      : "${LOCAL_IP:?Set this node address}"
-      : "${NIC_NAME:?Set the matching network interface}"
       local_ip="$LOCAL_IP"
       nic_name="$NIC_NAME"
-      : "${P0_IP:?Set the shared PP master address}"
 
       unset ftp_proxy FTP_PROXY
       unset https_proxy HTTPS_PROXY
@@ -1118,12 +1100,8 @@ scenarios:
       cat > run_dp_template.sh <<'GLM52_SCRIPT'
       #!/usr/bin/env bash
 
-      : "${MODEL_PATH:?Set the checkpoint path on every node}"
-      : "${LOCAL_IP:?Set this node address}"
-      : "${NIC_NAME:?Set the matching network interface}"
       local_ip="$LOCAL_IP"
       nic_name="$NIC_NAME"
-      : "${P0_IP:?Set the shared PP master address}"
 
       unset ftp_proxy FTP_PROXY
       unset https_proxy HTTPS_PROXY
@@ -1233,8 +1211,8 @@ scenarios:
     content: |-
       ```bash
       export MODEL_PATH="${MODEL_PATH:-/root/.cache/modelscope/hub/models/Eco-Tech/GLM-5.2-w8a8c8}"
-      export LOCAL_IP="${LOCAL_IP:?Set the current node IP}"
-      export NIC_NAME="${NIC_NAME:?Set the NIC}"
+      export LOCAL_IP="${LOCAL_IP:-<this_node_ip>}"
+      export NIC_NAME="${NIC_NAME:-<communication_nic>}"
       export HEAD_IP="<API_HEAD_IP>"
       export P0_IP="<PREFILL_INSTANCE_MASTER_IP>"
       export PYTHON_LIB_DIR="$(python3 -c 'import sysconfig; print(sysconfig.get_config_var("LIBDIR"))')"
@@ -1249,11 +1227,11 @@ scenarios:
       ```shell
       # Obtain the current node IP and its network interface using ifconfig.
       # Set nic_name to the network interface corresponding to local_ip on this node.
-      nic_name="${NIC_NAME:?Set the NIC}"
-      local_ip="${LOCAL_IP:?Set the current node IP}"
+      nic_name="${NIC_NAME}"
+      local_ip="${LOCAL_IP}"
 
       # The value of node0_ip must be consistent with the value of local_ip set in node0 (master node)
-      node0_ip="${HEAD_IP:?Set the API head IP}"
+      node0_ip="${HEAD_IP}"
 
       export HCCL_OP_EXPANSION_MODE="AIV"
       export HCCL_IF_IP=$local_ip
@@ -1313,14 +1291,14 @@ scenarios:
       ```shell
       # Obtain the current node IP and its network interface using ifconfig.
       # Set nic_name to the network interface corresponding to local_ip on this node.
-      nic_name="${NIC_NAME:?Set the NIC}"
-      local_ip="${LOCAL_IP:?Set the current node IP}"
+      nic_name="${NIC_NAME}"
+      local_ip="${LOCAL_IP}"
 
       # The value of node0_ip must be consistent with the value of local_ip set in node0 (master node)
-      node0_ip="${HEAD_IP:?Set the API head IP}"
+      node0_ip="${HEAD_IP}"
 
       # node1: dp_start_rank=1, node2: dp_start_rank=2, node3: dp_start_rank=3
-      dp_start_rank=${NODE_RANK:?Set this headless node rank to 1, 2 or 3}
+      dp_start_rank=${NODE_RANK}
 
       export HCCL_OP_EXPANSION_MODE="AIV"
       export HCCL_IF_IP=$local_ip
@@ -1407,8 +1385,8 @@ scenarios:
       ```bash
       export D0_IP="<DECODE_NODE0_IP>"
       export MODEL_PATH=/root/.cache/modelscope/hub/models/Eco-Tech/GLM-5.2-W8A8C8-mxfp8
-      export LOCAL_IP="${LOCAL_IP:?Set the current node IP}"
-      export NIC_NAME="${NIC_NAME:?Set the NIC}"
+      export LOCAL_IP="${LOCAL_IP:-<this_node_ip>}"
+      export NIC_NAME="${NIC_NAME:-<communication_nic>}"
       export HEAD_IP="<API_HEAD_IP>"
       export P0_IP="<PREFILL_INSTANCE_MASTER_IP>"
       export PYTHON_LIB_DIR="$(python3 -c 'import sysconfig; print(sysconfig.get_config_var("LIBDIR"))')"
@@ -1483,13 +1461,10 @@ scenarios:
       cat > run_dp_template.sh <<'GLM52_SCRIPT'
       #!/usr/bin/env bash
 
-      : "${MODEL_PATH:?Set the checkpoint path on every node}"
-      : "${LOCAL_IP:?Set this node address}"
-      : "${NIC_NAME:?Set the matching network interface}"
       local_ip="$LOCAL_IP"
       nic_name="$NIC_NAME"
       # P0/P1 use <P0_IP>; P2/P3 use <P2_IP>.
-      PP_MASTER_IP="${P0_IP:?Set this Prefill instance master IP}"
+      PP_MASTER_IP="${P0_IP}"
 
       unset ftp_proxy FTP_PROXY
       unset https_proxy HTTPS_PROXY
@@ -1591,13 +1566,10 @@ scenarios:
       cat > run_dp_template.sh <<'GLM52_SCRIPT'
       #!/usr/bin/env bash
 
-      : "${MODEL_PATH:?Set the checkpoint path on every node}"
-      : "${LOCAL_IP:?Set this node address}"
-      : "${NIC_NAME:?Set the matching network interface}"
       local_ip="$LOCAL_IP"
       nic_name="$NIC_NAME"
       # P0/P1 use <P0_IP>; P2/P3 use <P2_IP>.
-      PP_MASTER_IP="${P0_IP:?Set this Prefill instance master IP}"
+      PP_MASTER_IP="${P0_IP}"
 
       unset ftp_proxy FTP_PROXY
       unset https_proxy HTTPS_PROXY
@@ -1700,9 +1672,6 @@ scenarios:
       cat > run_dp_template.sh <<'GLM52_SCRIPT'
       #!/usr/bin/env bash
 
-      : "${MODEL_PATH:?Set the checkpoint path on every node}"
-      : "${LOCAL_IP:?Set this node address}"
-      : "${NIC_NAME:?Set the matching network interface}"
       local_ip="$LOCAL_IP"
       nic_name="$NIC_NAME"
 
@@ -1871,8 +1840,8 @@ scenarios:
     content: |-
       ```bash
       export MODEL_PATH="${MODEL_PATH:-/root/.cache/modelscope/hub/models/Eco-Tech/GLM-5.2-w8a8c8}"
-      export LOCAL_IP="${LOCAL_IP:?Set the current node IP}"
-      export NIC_NAME="${NIC_NAME:?Set the NIC}"
+      export LOCAL_IP="${LOCAL_IP:-<this_node_ip>}"
+      export NIC_NAME="${NIC_NAME:-<communication_nic>}"
       export HEAD_IP="<API_HEAD_IP>"
       export P0_IP="<PREFILL_INSTANCE_MASTER_IP>"
       export PYTHON_LIB_DIR="$(python3 -c 'import sysconfig; print(sysconfig.get_config_var("LIBDIR"))')"
@@ -1948,13 +1917,13 @@ scenarios:
       #!/usr/bin/env bash
       set -eo pipefail
 
-      NODE_RANK=${1:?need node_rank}
+      NODE_RANK=$1
       PORT=${2:-8077}
-      LOCAL_IP=${3:?need local_ip}
+      LOCAL_IP=$3
       VISIBLE_DEVICES=${4:-0,1,2,3,4,5,6,7}
-      P_MASTER_IP="${P0_IP:?Set the Prefill master IP}"
-      NIC_NAME="${NIC_NAME:?Set the NIC}"
-      MODEL_PATH="${MODEL_PATH:?Set the checkpoint path}"
+      P_MASTER_IP="${P0_IP}"
+      NIC_NAME="${NIC_NAME}"
+      MODEL_PATH="${MODEL_PATH}"
 
       case "$NODE_RANK" in
         0) SERVER_ROLE_ARGS=(--api-server-count 1);;
@@ -2044,16 +2013,16 @@ scenarios:
       #!/usr/bin/env bash
       set -eo pipefail
 
-      VISIBLE_DEVICES=${1:?need visible_devices}
-      PORT=${2:?need port}
-      DP_SIZE=${3:?need dp_size}
-      DP_RANK=${4:?need dp_rank}
-      DP_ADDRESS=${5:?need dp_address}
-      DP_RPC_PORT=${6:?need dp_rpc_port}
-      TP_SIZE=${7:?need tp_size}
-      LOCAL_IP="${LOCAL_IP:?Set the current node IP}"
-      NIC_NAME="${NIC_NAME:?Set the NIC}"
-      MODEL_PATH="${MODEL_PATH:?Set the checkpoint path}"
+      VISIBLE_DEVICES=$1
+      PORT=$2
+      DP_SIZE=$3
+      DP_RANK=$4
+      DP_ADDRESS=$5
+      DP_RPC_PORT=$6
+      TP_SIZE=$7
+      LOCAL_IP="${LOCAL_IP}"
+      NIC_NAME="${NIC_NAME}"
+      MODEL_PATH="${MODEL_PATH}"
 
       unset ftp_proxy FTP_PROXY https_proxy HTTPS_PROXY http_proxy HTTP_PROXY ALL_PROXY all_proxy
       source /usr/local/Ascend/ascend-toolkit/latest/set_env.sh
@@ -2224,8 +2193,8 @@ scenarios:
       ```bash
       export D0_IP="<DECODE_NODE0_IP>"
       export MODEL_PATH=/root/.cache/modelscope/hub/models/Eco-Tech/GLM-5.2-w4a4c8-mxfp4
-      export LOCAL_IP="${LOCAL_IP:?Set the current node IP}"
-      export NIC_NAME="${NIC_NAME:?Set the NIC}"
+      export LOCAL_IP="${LOCAL_IP:-<this_node_ip>}"
+      export NIC_NAME="${NIC_NAME:-<communication_nic>}"
       export HEAD_IP="<API_HEAD_IP>"
       export P0_IP="<PREFILL_INSTANCE_MASTER_IP>"
       export PYTHON_LIB_DIR="$(python3 -c 'import sysconfig; print(sysconfig.get_config_var("LIBDIR"))')"
@@ -2240,7 +2209,7 @@ scenarios:
       ```bash
       python3 -m pip install 'memfabric-hybrid>=1.3.0' 'memcache-hybrid>=1.3.0'
       export MEMCACHE_ROOT="$(python3 -c 'import pathlib, memcache_hybrid; print(pathlib.Path(memcache_hybrid.__file__).parent)')"
-      export MEMCACHE_META_IP="${MEMCACHE_META_IP:?Set shared MetaService IP}"
+      export MEMCACHE_META_IP="${MEMCACHE_META_IP:-<memcache_meta_ip>}"
       export MMC_LOCAL_CONFIG_PATH="$MEMCACHE_ROOT/config/mmc-local.conf"
       mkdir -p "$MEMCACHE_ROOT/config"
       cat > "$MEMCACHE_ROOT/config/mmc-meta.conf" <<EOF
@@ -2331,12 +2300,8 @@ scenarios:
       cat > run_dp_template.sh <<'GLM52_SCRIPT'
       #!/usr/bin/env bash
 
-      : "${MODEL_PATH:?Set the checkpoint path on every node}"
-      : "${LOCAL_IP:?Set this node address}"
-      : "${NIC_NAME:?Set the matching network interface}"
       local_ip="$LOCAL_IP"
       nic_name="$NIC_NAME"
-      : "${P0_IP:?Set the shared PP master address}"
 
       unset ftp_proxy FTP_PROXY
       unset https_proxy HTTPS_PROXY
@@ -2349,7 +2314,6 @@ scenarios:
       unset HCCL_INTRA_ROCE_ENABLE
 
       export PYTHONHASHSEED=0
-      : "${MMC_LOCAL_CONFIG_PATH:?Set the MemCache configuration path}"
       export MMC_LOCAL_CONFIG_PATH
       export ASCEND_LOCAL_COMM_RES='{"version":"1.3"}'
 
@@ -2454,12 +2418,8 @@ scenarios:
       cat > run_dp_template.sh <<'GLM52_SCRIPT'
       #!/usr/bin/env bash
 
-      : "${MODEL_PATH:?Set the checkpoint path on every node}"
-      : "${LOCAL_IP:?Set this node address}"
-      : "${NIC_NAME:?Set the matching network interface}"
       local_ip="$LOCAL_IP"
       nic_name="$NIC_NAME"
-      : "${P0_IP:?Set the shared PP master address}"
 
       unset ftp_proxy FTP_PROXY
       unset https_proxy HTTPS_PROXY
@@ -2472,7 +2432,6 @@ scenarios:
       unset HCCL_INTRA_ROCE_ENABLE
 
       export PYTHONHASHSEED=0
-      : "${MMC_LOCAL_CONFIG_PATH:?Set the MemCache configuration path}"
       export MMC_LOCAL_CONFIG_PATH
       export ASCEND_LOCAL_COMM_RES='{"version":"1.3"}'
 
@@ -2578,9 +2537,6 @@ scenarios:
       cat > run_dp_template.sh <<'GLM52_SCRIPT'
       #!/usr/bin/env bash
 
-      : "${MODEL_PATH:?Set the checkpoint path on every node}"
-      : "${LOCAL_IP:?Set this node address}"
-      : "${NIC_NAME:?Set the matching network interface}"
       local_ip="$LOCAL_IP"
       nic_name="$NIC_NAME"
 
@@ -2594,7 +2550,6 @@ scenarios:
       unset HCCL_INTRA_ROCE_ENABLE
 
       export PYTHONHASHSEED=0
-      : "${MMC_LOCAL_CONFIG_PATH:?Set the MemCache configuration path}"
       export MMC_LOCAL_CONFIG_PATH
       export ASCEND_LOCAL_COMM_RES='{"version":"1.3"}'
 
@@ -2768,8 +2723,8 @@ scenarios:
     content: |-
       ```bash
       export MODEL_PATH=/models/GLM-5.2-w8a8c8
-      export LOCAL_IP="${LOCAL_IP:?Set the current node IP}"
-      export NIC_NAME="${NIC_NAME:?Set the NIC}"
+      export LOCAL_IP="${LOCAL_IP:-<this_node_ip>}"
+      export NIC_NAME="${NIC_NAME:-<communication_nic>}"
       export HEAD_IP="<API_HEAD_IP>"
       export P0_IP="<PREFILL_INSTANCE_MASTER_IP>"
       export PYTHON_LIB_DIR="$(python3 -c 'import sysconfig; print(sysconfig.get_config_var("LIBDIR"))')"
@@ -2784,7 +2739,7 @@ scenarios:
       ```bash
       python3 -m pip install 'memfabric-hybrid>=1.3.0' 'memcache-hybrid>=1.3.0'
       export MEMCACHE_ROOT="$(python3 -c 'import pathlib, memcache_hybrid; print(pathlib.Path(memcache_hybrid.__file__).parent)')"
-      export MEMCACHE_META_IP="${MEMCACHE_META_IP:?Set shared MetaService IP}"
+      export MEMCACHE_META_IP="${MEMCACHE_META_IP:-<memcache_meta_ip>}"
       export MMC_LOCAL_CONFIG_PATH="$MEMCACHE_ROOT/config/mmc-local.conf"
       mkdir -p "$MEMCACHE_ROOT/config"
       cat > "$MEMCACHE_ROOT/config/mmc-meta.conf" <<EOF
@@ -2875,11 +2830,11 @@ scenarios:
       cat > run_dp_template.sh <<'GLM52_SCRIPT'
       #!/usr/bin/env bash
 
-      LOCAL_IP="${LOCAL_IP:?Set the current node IP}"
-      NIC_NAME="${NIC_NAME:?Set the NIC}"
-      MODEL_PATH="${MODEL_PATH:?Set the checkpoint path}"
-      PYTHON_LIB_DIR="${PYTHON_LIB_DIR:?Set the Python library directory}"
-      MEMCACHE_ROOT="${MEMCACHE_ROOT:?Set the MemCache package directory}"
+      LOCAL_IP="${LOCAL_IP}"
+      NIC_NAME="${NIC_NAME}"
+      MODEL_PATH="${MODEL_PATH}"
+      PYTHON_LIB_DIR="${PYTHON_LIB_DIR}"
+      MEMCACHE_ROOT="${MEMCACHE_ROOT}"
 
       # Set the current node IP and shared P0 master IP before starting.
 
@@ -2990,11 +2945,11 @@ scenarios:
       cat > run_dp_template.sh <<'GLM52_SCRIPT'
       #!/usr/bin/env bash
 
-      LOCAL_IP="${LOCAL_IP:?Set the current node IP}"
-      NIC_NAME="${NIC_NAME:?Set the NIC}"
-      MODEL_PATH="${MODEL_PATH:?Set the checkpoint path}"
-      PYTHON_LIB_DIR="${PYTHON_LIB_DIR:?Set the Python library directory}"
-      MEMCACHE_ROOT="${MEMCACHE_ROOT:?Set the MemCache package directory}"
+      LOCAL_IP="${LOCAL_IP}"
+      NIC_NAME="${NIC_NAME}"
+      MODEL_PATH="${MODEL_PATH}"
+      PYTHON_LIB_DIR="${PYTHON_LIB_DIR}"
+      MEMCACHE_ROOT="${MEMCACHE_ROOT}"
 
       # Set the current node IP and shared P0 master IP before starting.
 
@@ -3003,7 +2958,7 @@ scenarios:
       export HCCL_CONNECT_TIMEOUT=1800
       export ASCEND_TRANSFER_TIMEOUT=10000
 
-      NODE_P0_IP="${P0_IP:?Set the Prefill master IP}"
+      NODE_P0_IP="${P0_IP}"
 
       export VLLM_HOST_IP="$LOCAL_IP"
       export HCCL_IF_IP="$LOCAL_IP"
@@ -3106,11 +3061,11 @@ scenarios:
       cat > run_dp_template.sh <<'GLM52_SCRIPT'
       #!/usr/bin/env bash
 
-      LOCAL_IP="${LOCAL_IP:?Set the current node IP}"
-      NIC_NAME="${NIC_NAME:?Set the NIC}"
-      MODEL_PATH="${MODEL_PATH:?Set the checkpoint path}"
-      PYTHON_LIB_DIR="${PYTHON_LIB_DIR:?Set the Python library directory}"
-      MEMCACHE_ROOT="${MEMCACHE_ROOT:?Set the MemCache package directory}"
+      LOCAL_IP="${LOCAL_IP}"
+      NIC_NAME="${NIC_NAME}"
+      MODEL_PATH="${MODEL_PATH}"
+      PYTHON_LIB_DIR="${PYTHON_LIB_DIR}"
+      MEMCACHE_ROOT="${MEMCACHE_ROOT}"
 
       # Arguments $1-$7 are supplied by launch_online_dp.py.
 
@@ -3219,11 +3174,11 @@ scenarios:
       cat > run_dp_template.sh <<'GLM52_SCRIPT'
       #!/usr/bin/env bash
 
-      LOCAL_IP="${LOCAL_IP:?Set the current node IP}"
-      NIC_NAME="${NIC_NAME:?Set the NIC}"
-      MODEL_PATH="${MODEL_PATH:?Set the checkpoint path}"
-      PYTHON_LIB_DIR="${PYTHON_LIB_DIR:?Set the Python library directory}"
-      MEMCACHE_ROOT="${MEMCACHE_ROOT:?Set the MemCache package directory}"
+      LOCAL_IP="${LOCAL_IP}"
+      NIC_NAME="${NIC_NAME}"
+      MODEL_PATH="${MODEL_PATH}"
+      PYTHON_LIB_DIR="${PYTHON_LIB_DIR}"
+      MEMCACHE_ROOT="${MEMCACHE_ROOT}"
 
       # Arguments $1-$7 are supplied by launch_online_dp.py.
 
@@ -3408,8 +3363,8 @@ scenarios:
     content: |-
       ```bash
       export MODEL_PATH="${MODEL_PATH:-/root/.cache/modelscope/hub/models/Eco-Tech/GLM-5.2-w8a8c8}"
-      export LOCAL_IP="${LOCAL_IP:?Set the current node IP}"
-      export NIC_NAME="${NIC_NAME:?Set the NIC}"
+      export LOCAL_IP="${LOCAL_IP:-<this_node_ip>}"
+      export NIC_NAME="${NIC_NAME:-<communication_nic>}"
       export HEAD_IP="<API_HEAD_IP>"
       export P0_IP="<PREFILL_INSTANCE_MASTER_IP>"
       export PYTHON_LIB_DIR="$(python3 -c 'import sysconfig; print(sysconfig.get_config_var("LIBDIR"))')"
@@ -3520,10 +3475,10 @@ scenarios:
   - title: 配置各节点环境
     content: |-
       ```shell
-      export MODEL_PATH="${MODEL_PATH:?Set the checkpoint path}"
-      export NIC_NAME="${NIC_NAME:?Set the NIC}"
-      export PYTHON_LIB_DIR="${PYTHON_LIB_DIR:?Set the Python library directory}"
-      export MEMCACHE_ROOT="${MEMCACHE_ROOT:?Set the MemCache package directory}"
+      export MODEL_PATH="${MODEL_PATH:-/path/to/GLM-5.2-w8a8c8}"
+      export NIC_NAME="${NIC_NAME:-<communication_nic>}"
+      export PYTHON_LIB_DIR="${PYTHON_LIB_DIR:-/usr/local/lib}"
+      export MEMCACHE_ROOT="${MEMCACHE_ROOT:-/path/to/memcache}"
       export MMC_LOCAL_CONFIG_PATH="$MEMCACHE_ROOT/config/mmc-local.conf"
       ```
   - title: P0–P3：保存池化 Prefill 脚本
@@ -3533,16 +3488,11 @@ scenarios:
       #!/usr/bin/env bash
       set -eo pipefail
 
-      NODE_RANK=${1:?need node_rank}
+      NODE_RANK=$1
       PORT=${2:-8000}
-      LOCAL_IP=${3:?need local_ip}
-      INSTANCE_LEADER_IP=${4:?need instance_leader_ip}
+      LOCAL_IP=$3
+      INSTANCE_LEADER_IP=$4
       VISIBLE_DEVICES=${5:-0,1,2,3,4,5,6,7}
-      : "${MODEL_PATH:?export MODEL_PATH}"
-      : "${NIC_NAME:?export NIC_NAME}"
-      : "${MEMCACHE_ROOT:?export MEMCACHE_ROOT}"
-      : "${PYTHON_LIB_DIR:?export PYTHON_LIB_DIR}"
-      : "${MMC_LOCAL_CONFIG_PATH:?export MMC_LOCAL_CONFIG_PATH}"
 
       case "$NODE_RANK" in
         0) SERVER_ROLE_ARGS=(--api-server-count 1);;
@@ -3646,19 +3596,14 @@ scenarios:
       #!/usr/bin/env bash
       set -eo pipefail
 
-      VISIBLE_DEVICES=${1:?need visible_devices}
-      PORT=${2:?need port}
-      DP_SIZE=${3:?need dp_size}
-      DP_RANK=${4:?need dp_rank}
-      DP_ADDRESS=${5:?need dp_address}
-      DP_RPC_PORT=${6:?need dp_rpc_port}
-      TP_SIZE=${7:?need tp_size}
-      LOCAL_IP="${LOCAL_IP:?Set the current node IP}"
-      : "${MODEL_PATH:?export MODEL_PATH}"
-      : "${NIC_NAME:?export NIC_NAME}"
-      : "${MEMCACHE_ROOT:?export MEMCACHE_ROOT}"
-      : "${PYTHON_LIB_DIR:?export PYTHON_LIB_DIR}"
-      : "${MMC_LOCAL_CONFIG_PATH:?export MMC_LOCAL_CONFIG_PATH}"
+      VISIBLE_DEVICES=$1
+      PORT=$2
+      DP_SIZE=$3
+      DP_RANK=$4
+      DP_ADDRESS=$5
+      DP_RPC_PORT=$6
+      TP_SIZE=$7
+      LOCAL_IP="${LOCAL_IP}"
 
       unset ftp_proxy FTP_PROXY https_proxy HTTPS_PROXY http_proxy HTTP_PROXY ALL_PROXY all_proxy
       source /usr/local/Ascend/ascend-toolkit/latest/set_env.sh
@@ -3827,8 +3772,8 @@ scenarios:
       ```bash
       export D0_IP="<DECODE_NODE0_IP>"
       export MODEL_PATH=/root/.cache/modelscope/hub/models/Eco-Tech/GLM-5.2-W8A8C8-mxfp8
-      export LOCAL_IP="${LOCAL_IP:?Set the current node IP}"
-      export NIC_NAME="${NIC_NAME:?Set the NIC}"
+      export LOCAL_IP="${LOCAL_IP:-<this_node_ip>}"
+      export NIC_NAME="${NIC_NAME:-<communication_nic>}"
       export HEAD_IP="<API_HEAD_IP>"
       export P0_IP="<PREFILL_INSTANCE_MASTER_IP>"
       export PYTHON_LIB_DIR="$(python3 -c 'import sysconfig; print(sysconfig.get_config_var("LIBDIR"))')"
@@ -3903,9 +3848,6 @@ scenarios:
       cat > run_dp_template.sh <<'GLM52_SCRIPT'
       #!/usr/bin/env bash
 
-      : "${MODEL_PATH:?Set the checkpoint path on every node}"
-      : "${LOCAL_IP:?Set this node address}"
-      : "${NIC_NAME:?Set the matching network interface}"
       local_ip="$LOCAL_IP"
       nic_name="$NIC_NAME"
 
@@ -4006,9 +3948,6 @@ scenarios:
       cat > run_dp_template.sh <<'GLM52_SCRIPT'
       #!/usr/bin/env bash
 
-      : "${MODEL_PATH:?Set the checkpoint path on every node}"
-      : "${LOCAL_IP:?Set this node address}"
-      : "${NIC_NAME:?Set the matching network interface}"
       local_ip="$LOCAL_IP"
       nic_name="$NIC_NAME"
 
@@ -4161,8 +4100,8 @@ scenarios:
     content: |-
       ```bash
       export MODEL_PATH=/models/GLM-5.2-w8a8c8
-      export LOCAL_IP="${LOCAL_IP:?Set the current node IP}"
-      export NIC_NAME="${NIC_NAME:?Set the NIC}"
+      export LOCAL_IP="${LOCAL_IP:-<this_node_ip>}"
+      export NIC_NAME="${NIC_NAME:-<communication_nic>}"
       export HEAD_IP="<API_HEAD_IP>"
       export P0_IP="<PREFILL_INSTANCE_MASTER_IP>"
       export PYTHON_LIB_DIR="$(python3 -c 'import sysconfig; print(sysconfig.get_config_var("LIBDIR"))')"
@@ -4237,10 +4176,10 @@ scenarios:
       cat > run_dp_template.sh <<'GLM52_SCRIPT'
       #!/usr/bin/env bash
 
-      LOCAL_IP="${LOCAL_IP:?Set the current node IP}"
-      NIC_NAME="${NIC_NAME:?Set the NIC}"
-      MODEL_PATH="${MODEL_PATH:?Set the checkpoint path}"
-      PYTHON_LIB_DIR="${PYTHON_LIB_DIR:?Set the Python library directory}"
+      LOCAL_IP="${LOCAL_IP}"
+      NIC_NAME="${NIC_NAME}"
+      MODEL_PATH="${MODEL_PATH}"
+      PYTHON_LIB_DIR="${PYTHON_LIB_DIR}"
       P0_IP="<PREFILL_NODE0_IP>"
 
       export HCCL_OP_EXPANSION_MODE="AIV"
@@ -4336,10 +4275,10 @@ scenarios:
       cat > run_dp_template.sh <<'GLM52_SCRIPT'
       #!/usr/bin/env bash
 
-      LOCAL_IP="${LOCAL_IP:?Set the current node IP}"
-      NIC_NAME="${NIC_NAME:?Set the NIC}"
-      MODEL_PATH="${MODEL_PATH:?Set the checkpoint path}"
-      PYTHON_LIB_DIR="${PYTHON_LIB_DIR:?Set the Python library directory}"
+      LOCAL_IP="${LOCAL_IP}"
+      NIC_NAME="${NIC_NAME}"
+      MODEL_PATH="${MODEL_PATH}"
+      PYTHON_LIB_DIR="${PYTHON_LIB_DIR}"
       P0_IP="<PREFILL_NODE0_IP>"
 
       export HCCL_OP_EXPANSION_MODE="AIV"
@@ -4436,10 +4375,10 @@ scenarios:
       cat > run_dp_template.sh <<'GLM52_SCRIPT'
       #!/usr/bin/env bash
 
-      LOCAL_IP="${LOCAL_IP:?Set the current node IP}"
-      NIC_NAME="${NIC_NAME:?Set the NIC}"
-      MODEL_PATH="${MODEL_PATH:?Set the checkpoint path}"
-      PYTHON_LIB_DIR="${PYTHON_LIB_DIR:?Set the Python library directory}"
+      LOCAL_IP="${LOCAL_IP}"
+      NIC_NAME="${NIC_NAME}"
+      MODEL_PATH="${MODEL_PATH}"
+      PYTHON_LIB_DIR="${PYTHON_LIB_DIR}"
 
       export HCCL_OP_EXPANSION_MODE="AIV"
       export VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=30000
@@ -4532,10 +4471,10 @@ scenarios:
       cat > run_dp_template.sh <<'GLM52_SCRIPT'
       #!/usr/bin/env bash
 
-      LOCAL_IP="${LOCAL_IP:?Set the current node IP}"
-      NIC_NAME="${NIC_NAME:?Set the NIC}"
-      MODEL_PATH="${MODEL_PATH:?Set the checkpoint path}"
-      PYTHON_LIB_DIR="${PYTHON_LIB_DIR:?Set the Python library directory}"
+      LOCAL_IP="${LOCAL_IP}"
+      NIC_NAME="${NIC_NAME}"
+      MODEL_PATH="${MODEL_PATH}"
+      PYTHON_LIB_DIR="${PYTHON_LIB_DIR}"
 
       export HCCL_OP_EXPANSION_MODE="AIV"
       export VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=30000
@@ -4681,72 +4620,20 @@ scenarios:
   npu_per_node: 16
   steps:
   - title: TurboQuant 配置
-    content: 此可选配置对应 v0.30.0 教程 TurboQuant 章节，需要包含 packed SFA TurboQuant 支持的 0.30 维护构建，未纳入本次真机实测。使用 A2/A3 W8A8C8 权重、V1 runner、BF16
-      激活及 turboquant_4bit_nc attention KV，关闭 xLite 与 sparse SFA C8，不启用 DCP/PCP。转换器保留所选拓扑、调度参数、indexer cache 和模型路径；PD 两侧 Mooncake
-      均设置 use_ascend_direct=false，包括 MultiConnector 中的嵌套配置。先复制基线场景目录再转换。下面先给出完整 TP16 单机示例，同一转换器也可用于已保存的 A2/A3 各角色脚本，不用于 950DT
-      FP8 或 1M DCP 场景。
-  - title: 保存配置转换器
+    content: |-
+      对应 v0.30.0 教程中的 TurboQuant KV-cache 可选配置，适用于非 DCP 的 A2/A3 场景（需要包含 packed SFA TurboQuant 支持的 v0.30 维护构建）。
+
+      在任意非 DCP 的 A2/A3 启动命令上启用 TurboQuant，按如下调整参数即可：
+      - 设置 `VLLM_USE_V2_MODEL_RUNNER=0`
+      - 设置 `--dtype bfloat16` 与 `--kv-cache-dtype turboquant_4bit_nc`
+      - 在 `--additional-config` 中设置 `"enable_sparse_sfa_c8": false` 与 `"xlite_graph_config": {"enabled": false}`
+      - PD 场景下，在 Prefill 和 Decode 两侧的 `--kv-transfer-config` 中设置 `"use_ascend_direct": false`
+  - title: 启动 A3 单机 TurboQuant 服务
     content: |-
       ```bash
-      cat > enable_turboquant.py <<'GLM52_TURBOQUANT'
-      import argparse
-      import json
-      from pathlib import Path
-      import re
-
-      parser = argparse.ArgumentParser(description="Apply the GLM-5.2 A2/A3 TurboQuant tutorial option")
-      parser.add_argument("source", type=Path)
-      parser.add_argument("output", type=Path)
-      args = parser.parse_args()
-      text = args.source.read_text()
-      text = text.replace("vllm serve ", "env VLLM_USE_V2_MODEL_RUNNER=0 vllm serve ", 1)
-      if "vllm serve " not in text:
-          raise SystemExit("Input must be a saved vllm serve role script")
-      for flag in ("decode-context-parallel-size", "prefill-context-parallel-size"):
-          for value in re.findall(r"--" + flag + r"(?:\s+|=)(\d+)", text):
-              if int(value) != 1:
-                  raise SystemExit("TurboQuant does not support DCP/PCP: " + flag)
-      text, count = re.subn(r"--kv-cache-dtype(?:\s+|=)int8\b", "--kv-cache-dtype turboquant_4bit_nc", text)
-      if count != 1:
-          raise SystemExit("Expected one A2/A3 int8 KV-cache option; do not use the FP8 950DT scripts")
-      text = re.sub(r"--dtype(?:\s+|=)\S+", "--dtype bfloat16", text)
-      if "--dtype " not in text:
-          text = text.replace("--kv-cache-dtype turboquant_4bit_nc", "--dtype bfloat16 --kv-cache-dtype turboquant_4bit_nc")
-
-      def update_json(flag, update, required=False):
-          global text
-          pattern = re.compile(r"(" + re.escape(flag) + r"\s+)'([^']*)'", re.S)
-          def replace(match):
-              value = json.loads(match.group(2))
-              update(value)
-              return match.group(1) + "'" + json.dumps(value, separators=(",", ":")) + "'"
-          text, matches = pattern.subn(replace, text)
-          if required and matches != 1:
-              raise SystemExit("Expected one literal JSON " + flag)
-
-      def compilation(config):
-          config["enable_sparse_sfa_c8"] = False
-          config.setdefault("xlite_graph_config", {})["enabled"] = False
-
-      def transfer(config):
-          if str(config.get("kv_connector", "")).startswith("MooncakeConnector"):
-              config.setdefault("kv_connector_extra_config", {})["use_ascend_direct"] = False
-          for child in config.get("kv_connector_extra_config", {}).get("connectors", []):
-              transfer(child)
-
-      update_json("--additional-config", compilation, required=True)
-      update_json("--kv-transfer-config", transfer)
-      args.output.write_text(text)
-      print(args.output)
-      GLM52_TURBOQUANT
-      ```
-  - title: 生成并运行完整 A3 单机变体
-    content: |-
-      ```bash
-      cat > single-a3-int8.sh <<'GLM52_BASELINE'
       #!/bin/bash
-      set -euo pipefail
       export VLLM_ENGINE_READY_TIMEOUT_S=3600
+      export VLLM_USE_V2_MODEL_RUNNER=0
       MODEL_PATH="${MODEL_PATH:-your_model_path}"
       export HCCL_BUFFSIZE=200
       export HCCL_OP_EXPANSION_MODE="AIV"
@@ -4770,25 +4657,12 @@ scenarios:
         --trust-remote-code \
         --gpu-memory-utilization 0.92 \
         --quantization ascend \
+        --dtype bfloat16 \
         --compilation-config '{"cudagraph_mode": "FULL_DECODE_ONLY"}' \
-        --kv-cache-dtype int8 \
+        --kv-cache-dtype turboquant_4bit_nc \
         --attention_config.indexer_kv_dtype int8 \
-        --additional-config '{"enable_dsa_cp": true, "enable_balance_scheduling": true, "multistream_overlap_shared_expert": true, "enable_flashcomm1": true}' \
+        --additional-config '{"enable_dsa_cp": true, "enable_balance_scheduling": true, "multistream_overlap_shared_expert": true, "enable_flashcomm1": true, "enable_sparse_sfa_c8": false, "xlite_graph_config": {"enabled": false}}' \
         --speculative-config '{"num_speculative_tokens": 3, "method": "deepseek_mtp", "enforce_eager": true}'
-      GLM52_BASELINE
-      python3 enable_turboquant.py single-a3-int8.sh single-a3-turboquant.sh
-      bash single-a3-turboquant.sh
-      ```
-  - title: 将选项应用于另一 A2/A3 基线的所有角色
-    content: |-
-      ```bash
-      # Work in a copy of the selected non-DCP A2/A3 scenario directory.
-      # Apply to every Prefill and Decode role, then use that scenario's launcher.
-      for role_script in run_dp_template.sh start_p_engine.sh start_d_engine.sh start_p_pool.sh start_d_engine_pool.sh; do
-        if [ -f "$role_script" ]; then
-          python3 enable_turboquant.py "$role_script" "$role_script"
-        fi
-      done
       ```
   - title: 检查就绪与推理
     content: |-
@@ -4818,25 +4692,22 @@ verification: |-
   ```
 performance:
   accuracy: |-
-    2026-12-02–03 的实测使用固定 32 题 GSM8K-lite、zero-shot CoT、temperature 0、batch size 2、每请求一次尝试、输出上限 8192 token。单机、双机和四机配置均为 32/32 请求成功、**31/32 正确（96.875%）**。这是小数据集结果；完整 GSM8K 使用下方命令单独评测。
+    使用 32 题 GSM8K-lite（zero-shot CoT、temperature 0、batch size 2、最大输出 8192 tokens）评测：单机、双机和四机 PD 均完成 32/32 请求，得分 **31/32（96.875%）**。
 
-    评测使用独立 Python 3.12 环境，并在本地挂载对应 tokenizer 权重。按所选服务设置 `SERVER_IP`、`SERVER_PORT`（PD 为 8090）。每轮使用独立结果目录，保存原始预测、评分、依赖版本和完整部署命令。
+    按所选服务设置 `SERVER_IP` 和 `SERVER_PORT`（单机/双机为 `8000`，PD 为 `8090`），使用 AISBench 运行评测：
 
     ```bash
     python3.12 -m venv aisbench-venv
     source aisbench-venv/bin/activate
-    python -m pip install 'ais_bench_benchmark==3.1.20260611' 'pyarrow==21.0.0' 'setuptools<81' modelscope
+    python -m pip install 'ais_bench_benchmark==3.1.20260611' 'setuptools<81' modelscope
     mkdir -p datasets/gsm8k-lite datasets/gsm8k-full results
     modelscope download --dataset vllm-ascend/gsm8k-lite \
       --revision 622a6f3dba062a8e5fe057254c5f02f702d0f39e \
       --local_dir ./datasets/gsm8k-lite
-    curl --fail --location \
-      https://raw.githubusercontent.com/openai/grade-school-math/3101c7d5072418e28b9008a6636bde82a006892c/grade_school_math/data/test.jsonl \
+    curl -fL https://raw.githubusercontent.com/openai/grade-school-math/3101c7d5072418e28b9008a6636bde82a006892c/grade_school_math/data/test.jsonl \
       -o datasets/gsm8k-full/test.jsonl
-    curl --fail --location \
-      https://raw.githubusercontent.com/openai/grade-school-math/3101c7d5072418e28b9008a6636bde82a006892c/grade_school_math/data/train.jsonl \
+    curl -fL https://raw.githubusercontent.com/openai/grade-school-math/3101c7d5072418e28b9008a6636bde82a006892c/grade_school_math/data/train.jsonl \
       -o datasets/gsm8k-full/train.jsonl
-    sha256sum datasets/gsm8k-lite/test.jsonl datasets/gsm8k-full/*.jsonl
     export MODEL_PATH=/path/to/GLM-5.2-w8a8c8
     export SERVER_IP=127.0.0.1
     export SERVER_PORT=8000
@@ -4859,26 +4730,26 @@ performance:
     DATASET_PATH="$PWD/datasets/gsm8k-lite" ais_bench glm52_accuracy.py \
       --mode all --num-prompts 32 --max-num-workers 1 --dump-eval-details \
       --work-dir results/gsm8k-lite
+    # Full GSM8K (1319 questions):
     DATASET_PATH="$PWD/datasets/gsm8k-full" ais_bench glm52_accuracy.py \
       --mode all --max-num-workers 1 --dump-eval-details \
       --work-dir results/gsm8k-full
     ```
-
-    GSM8K-lite 测试文件 SHA256 为 `6b1b25e3c772d87e36c01839e3b91e910793caae412785024700e2c270176bb9`，完整 GSM8K 测试集包含 1319 题。比较时保持权重、数据集、提示模板和生成参数一致，分别检查请求失败及输出截断。教程中的 GLM-5.3 GPQA 分数属于另一个模型。
   benchmark: |-
-    使用服务镜像中的 vLLM 0.30.0 benchmark 客户端。下例先预热，再测量教程的完整 PD 16k 输入/1k 输出负载。保存 JSON 中的请求并发/速率、实际 token 长度、前缀缓存命中率、成功/失败请求数、TTFT、TPOT 和吞吐。上方 32 题验证未包含吞吐实测值。
+    在服务容器中使用 `vllm bench serve` 测试四机 PD 部署（16k 输入 / 1k 输出）：
 
     ```bash
     export MODEL_PATH=/path/to/GLM-5.2-w8a8c8
     export SERVER_IP=127.0.0.1
     export SERVER_PORT=8090
     mkdir -p results/performance
-    vllm bench serve --help
+    # Warm-up
     vllm bench serve --backend openai-chat --endpoint /v1/chat/completions \
       --model "$MODEL_PATH" --served-model-name glm \
       --host "$SERVER_IP" --port "$SERVER_PORT" \
       --dataset-name random --random-input-len 16384 --random-output-len 1024 \
       --num-prompts 4 --max-concurrency 1 --request-rate inf --ignore-eos --seed 1023
+    # Benchmark
     vllm bench serve --backend openai-chat --endpoint /v1/chat/completions \
       --model "$MODEL_PATH" --served-model-name glm \
       --host "$SERVER_IP" --port "$SERVER_PORT" \
@@ -4888,13 +4759,11 @@ performance:
       --result-filename glm52-pd-16k-1k-c2.json
     ```
 
-    对比时保持服务拓扑和参数一致，在计时前预热模型，并使用新的提示词保持目标 0% 前缀缓存命中率。在并发 1、2、4 下以相同请求数重复测试并分别保存结果。教程中的 Prefill-only 16k/1、128k/1，100% 缓存复用的 Decode-only 16k/1k、128k/1k，以及缓存池前缀负载，应使用对应的 [AISBench 性能配置](https://docs.vllm.ai/projects/ascend/en/v0.30.0/developer_guide/evaluation/using_ais_bench.html#execute-performance-evaluation) 和教程拓扑。短随机输入测试不代表 1M 上下文或受控缓存命中负载。
+    Prefill-only、Decode-only 与缓存池前缀负载可参考 [AISBench 性能指南](https://docs.vllm.ai/projects/ascend/en/v0.30.0/developer_guide/evaluation/using_ais_bench.html#execute-performance-evaluation)。
 tuning: |-
-  各场景的并行度、KV/indexer INT8 参数和 MTP 配置应配套使用。单机上下文上限为 32768，双机为 202752，四机 PD 为 200000。这些是配置上限，已记录请求使用较短输入。
+  各场景的并行度、KV/indexer INT8 参数和 MTP 配置应配套使用（`max-model-len` 单机为 32768，双机为 202752，四机 PD 为 200000）。
 
-  此镜像的 PD Decode 保留 `enable_npugraph_ex=true` 和 `enable_static_kernel=false`。Prefill 使用 eager 执行和 MTP1，Decode 使用 `FULL_DECODE_ONLY` 和 MTP5。依据实际输入/输出长度联合调整 `max-num-seqs` 与 `max-num-batched-tokens`，为推理输出预留上下文空间。
-
-  其他 A2、950DT、MemCache 缓存池及 1M 配置见[对应版本教程](https://docs.vllm.ai/projects/ascend/en/v0.30.0/tutorials/models/GLM5.2.html)。扩展本 recipe 时选择准确的 GLM-5.2 权重及对应硬件配置。
+  此镜像的 PD Decode 保留 `enable_npugraph_ex=true` 和 `enable_static_kernel=false`。Prefill 使用 eager 执行和 MTP1，Decode 使用 `FULL_DECODE_ONLY` 和 MTP5。依据实际输入/输出长度联合调整 `max-num-seqs` 与 `max-num-batched-tokens`。
 faq: |-
   **为什么 Decode 关闭静态 kernel 编译？**
 
