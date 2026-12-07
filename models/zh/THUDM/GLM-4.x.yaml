@@ -871,6 +871,12 @@ performance:
     97.04（97.0432），零失败。教程未发布本模型的 gsm8k 参考值，该数字为标准 recipe 评测口径下的
     自洽结果，非官方参考复现。
 
+    第一方 PD 分离部署实测（2026-12-06，四台 Atlas 800T A3：prefill 2 节点+decode 2 节点，共 12 引擎，镜像
+    `quay.io/ascend/vllm-ascend:v0.23.0-a3`，AISBench gsm8k 1319 题、4-shot CoT 对话模板经负载均衡代理、
+    输出限长 8192）：96.59%（1274/1319），零空输出；3 条达到输出上限且均未完成推理，故该值为下限。
+    更严限长（输出限长 4096，2026-12-07）复测得 96.51%。部署使用的 `Eco-Tech/GLM-4.7-W8A8-floatmtp`
+    量化副本已按前文模型权重小节的 config 准备步骤处理。
+
     ### 使用 Language Model Evaluation Harness
 
     尚未测试。
