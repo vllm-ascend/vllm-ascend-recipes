@@ -880,6 +880,16 @@ performance:
     reference for this model, so this is a self-consistency result under the standard recipe
     evaluation, not an official-reference reproduction.
 
+    First-party PD disaggregation check (2026-12-06, four Atlas 800T A3 nodes:
+    2 prefill + 2 decode nodes, 12 engines total, image
+    `quay.io/ascend/vllm-ascend:v0.23.0-a3`, AISBench gsm8k 1319 items, 4-shot CoT
+    chat via the load-balance proxy, max_out_len 8192): 96.59% (1274/1319), zero
+    empty responses; 3 items hit the output cap and none of them completed their
+    reasoning, so this figure is a lower bound. A stricter-limit re-run
+    (2026-12-07, max_out_len 4096) scored 96.51%. The deployment uses the quantized
+    `Eco-Tech/GLM-4.7-W8A8-floatmtp` local copy prepared with the config procedure
+    described in the prerequisites section above.
+
     ### Using Language Model Evaluation Harness
 
     Not tested yet.
