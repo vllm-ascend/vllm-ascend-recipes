@@ -427,6 +427,12 @@ evaluation:
 
       详见[使用 AISBench](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/evaluation/using_ais_bench.html);自行运行并记录结果(教程 §7 未发布参考数字)。
 
+      在自有 Atlas 800T A3 部署上实测(2026-12-07,AISBench gsm8k 1319 题、4-shot CoT 对话模板、对话接口,batch size 16、temperature 0.6):
+      单机 96.66%(1275/1319)、2 机 95.83%(1264/1319)、4 机 PD 分离(prefill 2 节点+decode 2 节点经负载均衡代理)95.91%(1265/1319);
+      三场均零空输出。PD 场使用 PD 教程指定量化权重(镜像 quay.io/ascend/vllm-ascend:v0.23.0-a3),
+      单机/2 机使用官方仓权重(镜像 quay.io/ascend/vllm-ascend:nightly-main-a3),
+      因此跨拓扑的分数差异不能单独归因于部署形态。
+
       ### 使用 lm-eval
 
       按[使用 lm_eval](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/evaluation/using_lm_eval.html) 安装后执行(教程 §7):
