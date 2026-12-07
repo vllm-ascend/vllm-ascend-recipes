@@ -19,7 +19,7 @@ meta:
 
 model:
   model_id: "vllm-ascend/DeepSeek-V3.2-W8A8"
-  min_vllm_version: "v0.23.0rc1"   # 对齐 DeepSeek 同族 recipe(V2-Lite/V4-Flash);函数调用自 v0.13.0rc1 起支持(教程 §9)
+  min_vllm_version: "0.23.0"   # 对齐 DeepSeek 同族 recipe(V2-Lite/V4-Flash);函数调用自 v0.13.0rc1 起支持(教程 §9)
   architecture: moe
   parameter_count: "671B"           # 来源:HF model card(V3.2 保持 V3.1 级参数量;教程未载)
   active_parameters: "37B"          # 来源:HF model card
@@ -40,13 +40,13 @@ model:
     PYTORCH_NPU_ALLOC_CONF: "expandable_segments:True" # §5.1
     VLLM_ASCEND_ENABLE_FLASHCOMM1: "1"                 # §5.1:FlashComm 通信优化
   docker_image:
-    atlas_800_a3: "quay.io/ascend/vllm-ascend:v0.23.0rc1-a3"   # §4.1:-a3 后缀选择 Atlas A3 镜像
-    atlas_800_a2: "quay.io/ascend/vllm-ascend:v0.23.0rc1"      # §4.1:A2 镜像无后缀
+    atlas_800_a3: "quay.io/ascend/vllm-ascend:v0.23.0.post1-a3"   # §4.1:-a3 后缀选择 Atlas A3 镜像
+    atlas_800_a2: "quay.io/ascend/vllm-ascend:v0.23.0.post1"      # §4.1:A2 镜像无后缀
   nightly_required: false
   install:
     pip: false
     docker:
-      command: "docker run --rm --name vllm-ascend --shm-size=1g --net=host -it quay.io/ascend/vllm-ascend:v0.23.0rc1-a3 bash"
+      command: "docker run --rm --name vllm-ascend --shm-size=1g --net=host -it quay.io/ascend/vllm-ascend:v0.23.0.post1-a3 bash"
       note: "精简示意;实际部署请使用 env_setup.container 中的完整设备挂载命令(教程 §4.1)。"
 
 features:
@@ -160,7 +160,7 @@ env_setup:
         直接使用官方 docker 镜像运行 DeepSeek-V3.2(教程 §4.1):
 
         ```shell
-        export IMAGE=quay.io/ascend/vllm-ascend:v0.23.0rc1-a3
+        export IMAGE=quay.io/ascend/vllm-ascend:v0.23.0.post1-a3
 
         docker run --rm \
             --name vllm-ascend \
@@ -200,7 +200,7 @@ env_setup:
         A2 镜像无 `-a3` 后缀,暴露 8 个设备(教程 §4.1):
 
         ```shell
-        export IMAGE=quay.io/ascend/vllm-ascend:v0.23.0rc1
+        export IMAGE=quay.io/ascend/vllm-ascend:v0.23.0.post1
 
         docker run --rm \
             --name vllm-ascend \
