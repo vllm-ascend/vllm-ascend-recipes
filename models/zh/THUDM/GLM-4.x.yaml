@@ -155,7 +155,7 @@ prerequisites:
 
     > **已知权重仓格式问题(需一行人工准备步骤):**公开仓 `Eco-Tech/GLM-4.7-W8A8-floatmtp`
     > 的 `config.json` 中 `quantization_config` 采用新版 msModelSlim 导出格式(逐层字典,
-    > 无 `quant_method` 键),当前 vllm-ascend 镜像(v0.23.0rc1-a3 与 nightly 均实测)启动时
+    > 无 `quant_method` 键),当前 vllm-ascend 镜像(v0.23.0-a3 与 nightly 均实测)启动时
     > 拒绝加载("Quantization method specified in the model config (None) does not match ...")。
     > 可用做法(两代镜像均验证):从 `config.json` 删除 `quantization_config` 键(保留 `.bak`
     > 备份),并显式传入 `--quantization ascend` 由命令行接管量化加载——与本教程验证时所用的
@@ -186,14 +186,14 @@ env_setup:
         **Docker 拉取：**
 
         ```bash
-        docker pull quay.io/ascend/vllm-ascend:v0.23.0rc1-a3
+        docker pull quay.io/ascend/vllm-ascend:v0.23.0.post1-a3
         ```
 
         **Docker 运行：**
 
         ```bash
 
-        export IMAGE=quay.io/ascend/vllm-ascend:v0.23.0rc1-a3
+        export IMAGE=quay.io/ascend/vllm-ascend:v0.23.0.post1-a3
 
         docker run \
             --name vllm-ascend-env \
@@ -241,14 +241,14 @@ env_setup:
         **Docker 拉取：**
 
         ```bash
-        docker pull quay.io/ascend/vllm-ascend:v0.23.0rc1
+        docker pull quay.io/ascend/vllm-ascend:v0.23.0.post1
         ```
 
         **Docker 运行：**
 
         ```bash
 
-        export IMAGE=quay.io/ascend/vllm-ascend:v0.23.0rc1
+        export IMAGE=quay.io/ascend/vllm-ascend:v0.23.0.post1
 
         docker run \
             --name vllm-ascend-env \
@@ -950,7 +950,7 @@ faq: |-
   ```
 references:
 - title: vllm-ascend 文档
-  url: https://docs.vllm.ai/projects/ascend/zh-cn/latest/tutorials/models/GLM4.x.html
+  url: https://docs.vllm.ai/projects/ascend/en/v0.23.0/tutorials/models/GLM4.x.html
 - title: 附加配置
   url: https://docs.vllm.ai/projects/ascend/en/latest/user_guide/configuration/additional_config.html
 - title: ModelScope 模型下载（GLM-4.5 BF16）
