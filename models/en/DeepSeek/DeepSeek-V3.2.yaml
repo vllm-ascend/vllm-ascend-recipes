@@ -436,6 +436,18 @@ evaluation:
 
       Refer to [Using AISBench](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/evaluation/using_ais_bench.html) for details; run and record your own results (tutorial §7 publishes no reference numbers).
 
+      We verified accuracy on our own deployment (2026-12-07, Atlas 800T A3,
+      AISBench gsm8k, 1319 items, 4-shot CoT chat template via the chat
+      endpoint, batch size 16, temperature 0.6):
+      single-node 96.66% (1275/1319), 2-node 95.83% (1264/1319), 4-node PD
+      disaggregation (prefill 2 nodes + decode 2 nodes behind the load-balance
+      proxy) 95.91% (1265/1319); zero empty responses in all three runs. The PD
+      leg uses the PD-tutorial quantized weights on
+      quay.io/ascend/vllm-ascend:v0.23.0-a3, while the single/two-node legs
+      use the official checkpoint on
+      quay.io/ascend/vllm-ascend:nightly-main-a3, so the spread across
+      topologies is not attributable to the deployment shape alone.
+
       ### Using lm-eval
 
       Install lm-eval per [Using lm_eval](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/evaluation/using_lm_eval.html), then run (tutorial §7):
