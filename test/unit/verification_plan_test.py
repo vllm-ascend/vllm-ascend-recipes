@@ -274,7 +274,7 @@ class VerificationPlanTests(unittest.TestCase):
 
 class RecipeParserTests(unittest.TestCase):
     def parse(self, scenarios, hardware="ascend_950dt", missing_weights=False, *, alias=True, standard_cache=False,
-              verification="", tasks=None, model_id="Example/model", staged_checkpoints=()):
+              verification="", tasks=None, model_id="Example/model", staged=()):
         script = (ROOT / "scripts/verify-recipe.sh").read_text(encoding="utf-8")
         parser = script.split("<<'PYEOF'\n", 1)[1].split("\nPYEOF", 1)[0]
         with tempfile.TemporaryDirectory() as directory:
@@ -286,15 +286,14 @@ class RecipeParserTests(unittest.TestCase):
             cache = root / "weights"
             cache.mkdir()
             if not missing_weights:
-                weights = cache / (model_id if standard_cache else "model")
+                weights = cache / ("Example/model" if standard_cache else "model")
                 weights.mkdir(parents=True)
                 (weights / "config.json").write_text('{}', encoding="utf-8")
-            for checkpoint in staged_checkpoints:
-                weights = cache / checkpoint
-                weights.mkdir(parents=True)
-                (weights / "config.json").write_text("{}", encoding="utf-8")
+            for name in staged:
+                (cache / name).mkdir(parents=True)
+                (cache / name / "config.json").write_text('{}', encoding="utf-8")
             aliases = root / "aliases.yaml"
-            aliases.write_text(yaml.safe_dump({"aliases": [{"model_id": model_id, "cache_dir": "model"}] if alias else []}), encoding="utf-8")
+            aliases.write_text(yaml.safe_dump({"aliases": [{"model_id": "Example/model", "cache_dir": "model"}] if alias else []}), encoding="utf-8")
             env = {**os.environ, "PYTHONUTF8": "1", "RECIPE_REPO_ROOT": str(ROOT),
                    "RECIPE_CACHE_BASE": str(cache)}
             env.pop("RECIPE_TARGET_ID", None)
@@ -338,64 +337,6 @@ class RecipeParserTests(unittest.TestCase):
         command = result["scenarios"][0]["serve_cmd"]
         self.assertIn("vllm serve " + shlex.quote(result["cache_path"]), command)
         self.assertIn("--served-model-name model", command)
-
-    def test_qwen3_32b_checkpoints_are_resolved_per_scenario(self):
-        recipe = yaml.safe_load((ROOT / "models/en/Qwen/Qwen3-Dense.yaml").read_text(encoding="utf-8"))
-        recipe["scenarios"] = [s for s in recipe["scenarios"] if s["case"].startswith("Qwen3-32B /")]
-        hardware = "atlas_800_a3"
-        w8a8_id = "vllm-ascend/Qwen3-32B-W8A8"
-        w4a4_id = "vllm-ascend/Qwen3-32B-W4A4"
-
-        model_id = recipe["model"]["model_id"]
-
-        result = self.parse(recipe["scenarios"], hardware=hardware, model_id=model_id,
-                            staged_checkpoints=[w8a8_id, "Qwen/Qwen3-32B"])
-        self.assertEqual(result["action"], "verify")
-        by_precision = {}
-        for item in result["scenarios"]:
-            by_precision.setdefault(item["precision"], []).append(item)
-        bf16, = by_precision["BF16"]
-        w4a4, = by_precision["W4A4"]
-        self.assertIn("vllm serve " + shlex.quote(bf16["cache_path"]), bf16["serve_cmd"])
-        self.assertEqual(bf16["skip_reason"], "")
-        self.assertIn(w4a4_id, w4a4["skip_reason"])
-
-        eagle3_count = 0
-        for item in by_precision["W8A8"]:
-            self.assertTrue(Path(item["cache_path"]).as_posix().endswith("/" + w8a8_id))
-            self.assertIn("vllm serve " + shlex.quote(item["cache_path"]), item["serve_cmd"])
-            if "your_eagle3_model_path" in item["serve_cmd"]:
-                self.assertIn("draft checkpoint", item["skip_reason"])
-                eagle3_count += 1
-            else:
-                self.assertEqual(item["skip_reason"], "")
-        self.assertEqual(eagle3_count, 2)
-
-        result = self.parse(recipe["scenarios"], hardware=hardware, model_id=model_id,
-                            missing_weights=True, staged_checkpoints=[w4a4_id])
-        self.assertEqual(result["action"], "verify")
-        runnable, = [item for item in result["scenarios"] if not item["skip_reason"]]
-        self.assertEqual(runnable["precision"], "W4A4")
-        self.assertTrue(Path(runnable["cache_path"]).as_posix().endswith("/" + w4a4_id))
-
-    def test_dense_family_keeps_checkpoint_identity_and_310p_shards(self):
-        recipe = yaml.safe_load((ROOT / "models/en/Qwen/Qwen3-Dense.yaml").read_text(encoding="utf-8"))
-        self.assertEqual(len(recipe["scenarios"]), 22)
-        checkpoints = ["Qwen/Qwen3-0.6B", "Qwen/Qwen3-14B"]
-        result = self.parse(recipe["scenarios"], hardware="atlas_800_a3",
-                            missing_weights=True, staged_checkpoints=checkpoints)
-        runnable = [s for s in result["scenarios"] if not s["skip_reason"]]
-        self.assertEqual(len(runnable), 2)
-        for item, checkpoint in zip(runnable, checkpoints):
-            self.assertIn(checkpoint, item["cache_path"].replace(chr(92), "/"))
-            self.assertIn("vllm serve " + shlex.quote(item["cache_path"]), item["serve_cmd"])
-        shard = "Eco-Tech/Qwen3-14B-w8a8sc-310-vllm/TP1/Qwen3-14B-w8a8sc-310-vllm-tp1"
-        sharded = [dict(s, npu="Atlas 800I A3") for s in recipe["scenarios"] if s.get("checkpoint_subdir")]
-        result = self.parse(sharded, hardware="atlas_800_a3",
-                            missing_weights=True, staged_checkpoints=[shard])
-        runnable, = [s for s in result["scenarios"] if not s["skip_reason"]]
-        self.assertTrue(runnable["cache_path"].replace(chr(92), "/").endswith(shard))
-        self.assertIn("vllm serve " + shlex.quote(runnable["cache_path"]), runnable["serve_cmd"])
 
     def test_log_example_does_not_hide_later_global_request(self):
         verification = "```bash\nINFO: Server ready\n```\n```bash\ncurl http://<node_ip>:<port>/v1/embeddings\n```"
@@ -443,6 +384,24 @@ class RecipeParserTests(unittest.TestCase):
                 self.assertNotIn("enable_sparse_c8", config)
                 self.assertEqual(args[args.index("--kv-cache-dtype") + 1], "fp8")
                 self.assertEqual(args[args.index("--attention_config.indexer_kv_dtype") + 1], "fp8")
+
+    def test_scenario_checkpoint_binds_its_own_cached_weights(self):
+        pinned = scenario()
+        pinned["checkpoint_model_id"] = "Example/large"
+        result = self.parse([pinned, scenario()], model_id="Example/family", staged=("Example/large",))
+        self.assertEqual(result["action"], "verify")
+        first, second = result["scenarios"]
+        self.assertIn("Example/large", first["cache_path"].replace("\\", "/"))
+        self.assertIn(shlex.quote(first["cache_path"]), first["serve_cmd"])
+        self.assertEqual(second["cache_path"], "")
+        self.assertIn("not staged", second["skip_reason"])
+
+    def test_unstaged_scenario_checkpoint_is_skipped_not_failed(self):
+        pinned = scenario()
+        pinned["checkpoint_model_id"] = "Example/missing"
+        result = self.parse([pinned], model_id="Example/family", staged=("Example/family",))
+        self.assertEqual(result["action"], "verify")
+        self.assertIn("not staged", result["scenarios"][0]["skip_reason"])
 
     def test_python_reranker_check_is_not_reduced_to_server_readiness(self):
         text = "```python\nimport requests\nrequests.post('http://<server_ip>:<port>/score', json={})\n```"

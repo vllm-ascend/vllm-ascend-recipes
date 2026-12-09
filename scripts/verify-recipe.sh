@@ -134,10 +134,14 @@ def resolve_placeholders(content, data):
 # weights under `Eco-Tech/` and one that ships them under `models/` (or
 # any future layout) both work without changing the alias file.
 #
-# Explicit scenario checkpoints use their own identity and can also reuse
-# the alias table. Keep legacy recipe-level resolution for other scenarios.
+# Without an alias, use the standard org/name cache only if config.json is
+# present. Missing weights are skipped, never downloaded or substituted with
+# another model. Earlier fallback behavior made the
+# runner boot a Qwen tokenizer with GLM flags and produced confusing
+# failures (`max_model_len > derived`, `cudagraph_capture_sizes not
+# multiples of tp_size`, etc.).
 CACHE_BASE = os.environ.get('RECIPE_CACHE_BASE', '/root/.cache/modelscope/hub/models')
-CACHE_PREFIXES = ('', 'Eco-Tech', 'vllm-ascend', 'models', '/root/.cache/')
+CACHE_PREFIXES = ('', 'Eco-Tech', 'vllm-ascend', 'models', '/root/.cache/')   # tried in this order; first hit wins
 model_id_for_path = data.get('model', {}).get('model_id', '')
 if not model_id_for_path:
     raise ValueError('Recipe must declare model.model_id')
@@ -147,27 +151,65 @@ try:
 except Exception as e:
     print(json.dumps({'action': 'skip', 'reason': f'cache_paths 文件解析失败: {e}'}))
     sys.exit(0)
-CACHE_DIR_BY_MODEL = {a['model_id']: a['cache_dir'] for a in aliases}
+CACHE_DIR_BY_MODEL = {}
+for a in aliases:
+    CACHE_DIR_BY_MODEL[a['model_id']] = a['cache_dir']
 
 
-def resolve_cache(model_id, *, require_config=False, subdir=""):
-    cache_dir = CACHE_DIR_BY_MODEL.get(model_id, model_id)
-    if isinstance(cache_dir, dict):
-        cache_dir = cache_dir.get(hw_key, cache_dir.get('default'))
-    if cache_dir is not None:
-        for prefix in CACHE_PREFIXES:
-            candidate = os.path.join(CACHE_BASE, prefix, cache_dir, subdir) if subdir else os.path.join(CACHE_BASE, prefix, cache_dir)
-            if not os.path.isdir(candidate):
-                continue
-            if (require_config or model_id not in CACHE_DIR_BY_MODEL) and not os.path.isfile(
-                os.path.join(candidate, 'config.json')
-            ):
-                continue
-            return candidate, cache_dir
-    return None, cache_dir
+def resolve_scenario_cache(model_id, subdir=''):
+    # Scenario-level counterpart of the recipe-level resolution below: family
+    # recipes may pin a different checkpoint per scenario, including a sharded
+    # subdirectory for pre-split quantized weights. Same alias and config.json
+    # rules apply, so nothing is substituted without evidence on the runner.
+    cache_dir_raw = CACHE_DIR_BY_MODEL.get(model_id, model_id)
+    if isinstance(cache_dir_raw, dict):
+        cache_dir_raw = cache_dir_raw.get(hw_key, cache_dir_raw.get('default'))
+    if cache_dir_raw is None:
+        return None, None
+    for prefix in CACHE_PREFIXES:
+        candidate = os.path.join(CACHE_BASE, prefix, cache_dir_raw)
+        if subdir:
+            candidate = os.path.join(candidate, subdir)
+        if os.path.isdir(candidate) and (
+            model_id in CACHE_DIR_BY_MODEL or os.path.isfile(os.path.join(candidate, 'config.json'))
+        ):
+            return candidate, cache_dir_raw
+    return None, cache_dir_raw
 
 
-default_cache, default_cache_dir = resolve_cache(model_id_for_path)
+# Aliases remain authoritative for custom/quantized layouts. New models
+# in the standard org/name directory need no separate configuration PR.
+aliased = model_id_for_path in CACHE_DIR_BY_MODEL
+cache_dir_raw = CACHE_DIR_BY_MODEL.get(model_id_for_path, model_id_for_path)
+if isinstance(cache_dir_raw, dict):
+    cache_dir = cache_dir_raw.get(hw_key, cache_dir_raw.get('default'))
+    if cache_dir is None:
+        print(json.dumps({
+            'action': 'skip',
+            'reason': f'cache_paths 未配置 {hw_key} 的权重目录 (model_id={model_id_for_path})',
+        }))
+        sys.exit(0)
+else:
+    cache_dir = cache_dir_raw
+CACHE_PATH = None
+for prefix in CACHE_PREFIXES:
+    candidate = os.path.join(CACHE_BASE, prefix, cache_dir)
+    if os.path.isdir(candidate) and (aliased or os.path.isfile(os.path.join(candidate, 'config.json'))):
+        CACHE_PATH = candidate
+        if prefix != CACHE_PREFIXES[0]:
+            print(f"DEBUG: cache resolved under non-default prefix '{prefix}/' for {model_id_for_path}", file=sys.stderr)
+        break
+if CACHE_PATH is None:
+    # A family recipe may stage only the checkpoints its scenarios pin, so keep
+    # going when any scenario can resolve its own weights; those that cannot
+    # are reported as skipped instead of failing the whole recipe.
+    pinned = [s for s in (data.get('scenarios') or []) if s.get('checkpoint_model_id')]
+    if not pinned:
+        print(json.dumps({
+            'action': 'skip',
+            'reason': f'镜像未预装该权重 (model_id={model_id_for_path}, 目录={cache_dir}, 已尝试 {list(CACHE_PREFIXES)})',
+        }))
+        sys.exit(0)
 
 # Plan and execute the same single-node scenarios; multi-node/PD is handled
 # exclusively by verify_multi_node.yaml, even when it shares this recipe.
@@ -175,13 +217,6 @@ from verification_plan import single_node_scenarios
 scenarios = single_node_scenarios(data, hw_key)
 if not scenarios:
     print(json.dumps({'action': 'skip', 'reason': f'No executable single-node scenarios for {hw_key}'}))
-    sys.exit(0)
-if not default_cache and not any(s.get('checkpoint_model_id') for s in scenarios):
-    if default_cache_dir is None:
-        reason = f'cache_paths 未配置 {hw_key} 的权重目录 (model_id={model_id_for_path})'
-    else:
-        reason = f'镜像未预装该权重 (model_id={model_id_for_path}, 目录={default_cache_dir}, 已尝试 {list(CACHE_PREFIXES)})'
-    print(json.dumps({'action': 'skip', 'reason': reason}))
     sys.exit(0)
 commands = []
 for s in scenarios:
@@ -198,39 +233,41 @@ for s in scenarios:
         # Remove %%CONFIG:...%% markers (key may contain hyphens)
         bash_content = re.sub(r'%%CONFIG:[^%]+%%', '', bash_content)
         bash_content = re.sub(r'%%/CONFIG:[^%]+%%', '', bash_content)
-        # Explicit scenario IDs override the default cache. Their published
-        # commands use a /weights mount; CI substitutes only the model operand.
+        # A family scenario may pin its own checkpoint; the recipe-level cache
+        # above stays the fallback for scenarios that only select hardware.
         scenario_model_id = s.get('checkpoint_model_id')
+        cache_path = CACHE_PATH
         skip_reason = ''
         if scenario_model_id:
-            cache_path, _ = resolve_cache(scenario_model_id, require_config=True, subdir=s.get('checkpoint_subdir', ''))
+            cache_path, _ = resolve_scenario_cache(scenario_model_id, s.get('checkpoint_subdir', ''))
             if cache_path:
-                bash_content, replacements = re.subn(
-                    r'(\bvllm\s+serve\s+)\S+',
-                    lambda m: m.group(1) + shlex.quote(cache_path),
-                    bash_content,
-                    count=1,
-                )
-                if not replacements:
+                bash_content, bound = re.subn(r'(\bvllm\s+serve\s+)\S+',
+                                              lambda m: m.group(1) + shlex.quote(cache_path),
+                                              bash_content, count=1)
+                if not bound:
                     raise ValueError(f'Cannot bind cached checkpoint for {scenario_model_id}')
             if 'your_eagle3_model_path' in bash_content:
                 skip_reason = 'Eagle3 preset needs a separately staged draft checkpoint'
-        else:
-            cache_path, cache_dir = default_cache, default_cache_dir
-            if cache_path:
-                bash_content = bash_content.replace('your_model_path', cache_path)
-                identities = {model_id_for_path, cache_dir, os.path.relpath(cache_path, CACHE_BASE)}
-                for identity in sorted(identities, key=len, reverse=True):
-                    bash_content = re.sub(r'(\bvllm\s+serve\s+)([\'\"]?)' + re.escape(identity) + r'\2(?=\s|$)',
-                                          lambda m: m.group(1) + shlex.quote(cache_path), bash_content)
-                    bash_content = re.sub(r'(?m)^(\s*(?:export\s+)?MODEL_PATH=)([\'\"]?)' + re.escape(identity) + r'\2(?=\s|$)',
-                                          lambda m: m.group(1) + shlex.quote(cache_path), bash_content)
-            # Preserve the legacy smoke behavior for older recipes.
-            bash_content = re.sub(r'.*--speculative-config.*\n?', '', bash_content)
         if not cache_path:
-            checkpoint = scenario_model_id or model_id_for_path
-            skip_reason = f'Checkpoint not staged on the runner: {checkpoint}'
+            skip_reason = f"Checkpoint not staged on the runner: {scenario_model_id or model_id_for_path}"
+        # Replace placeholder model paths with actual weights on the runner
+        if cache_path:
+            bash_content = bash_content.replace('your_model_path', cache_path)
+            # The cache is offline. Resolve the recipe's literal hub ID too,
+            # without accidentally replacing --served-model-name or curl payloads.
+            # Quantized scenarios can name the configured cache alias rather than
+            # model.model_id (e.g. Eco-Tech/Qwen3.6-27B-w8a8-mxfp8).
+            # Only rewrite known identities; never replace served names or payloads.
+            identities = {model_id_for_path, cache_dir, os.path.relpath(cache_path, CACHE_BASE)}
+            for identity in sorted(identities, key=len, reverse=True):
+                bash_content = re.sub(r'(\bvllm\s+serve\s+)([\'\"]?)' + re.escape(identity) + r'\2(?=\s|$)',
+                                      lambda m: m.group(1) + shlex.quote(cache_path), bash_content)
+                bash_content = re.sub(r'(?m)^(\s*(?:export\s+)?MODEL_PATH=)([\'\"]?)' + re.escape(identity) + r'\2(?=\s|$)',
+                                      lambda m: m.group(1) + shlex.quote(cache_path), bash_content)
+        # Resolve {{name}} config/feature placeholders (mirrors the page)
         bash_content = resolve_placeholders(bash_content, data)
+        # Remove speculative-config lines (contain placeholder paths)
+        bash_content = re.sub(r'.*--speculative-config.*\n?', '', bash_content)
         if 'vllm serve' in bash_content:
             serve_cmd = bash_content.strip()
     
@@ -278,7 +315,7 @@ result = {
     'hw_key': hw_key,
     'pip_setup': pip_content,
     'container_setup': container_content,
-    'cache_path': default_cache or '',
+    'cache_path': CACHE_PATH or '',
     'aisbench_trust_remote_code': '--trust-remote-code' in (model.get('base_args') or []),
     'scenarios': commands,
 }
@@ -335,7 +372,10 @@ PYEOF
 fi
 
 MODEL_ID=$(echo "$RECIPE_INFO" | $PYTHON -c "import sys,json; print(json.loads(sys.stdin.read()).get('model_id',''))")
+CACHE_PATH=$(echo "$RECIPE_INFO" | $PYTHON -c "import sys,json; print(json.loads(sys.stdin.read()).get('cache_path',''))")
+export CACHE_PATH
 log_info "Model: $MODEL_ID"
+log_info "Cached weights: $CACHE_PATH"
 log_info "Hardware: $(echo "$RECIPE_INFO" | $PYTHON -c "import sys,json; print(json.loads(sys.stdin.read()).get('hw_key',''))")"
 
 # Install vllm-ascend
@@ -508,9 +548,6 @@ SCRIPT_HEREDOC
       log_info "  Server ready after ${i}s"
       break
     fi
-    if ! kill -0 "$SERVE_PID" 2>/dev/null; then
-      break
-    fi
     if [[ $((i % 30)) -eq 0 ]]; then
       log_info "  Still waiting... (${i}s elapsed)"
       npu-smi info || true
@@ -519,13 +556,8 @@ SCRIPT_HEREDOC
   done
 
   if [[ "$READY" -eq 0 ]]; then
-    if kill -0 "$SERVE_PID" 2>/dev/null; then
-      log_error "  Server failed to become ready within 900s"
-      kill "$SERVE_PID" 2>/dev/null || true
-    else
-      log_error "  Server exited before readiness"
-      wait "$SERVE_PID" 2>/dev/null || true
-    fi
+    log_error "  Server failed to become ready within 900s"
+    kill $SERVE_PID 2>/dev/null || true
     STATUS=1
     record_scenario_result fail "Model server did not become ready"
     continue
