@@ -1,0 +1,23 @@
+{
+  "verification_scope": "single-node API smoke; not accuracy or full feature coverage",
+  "recipe_path": "models/en/DeepSeek/DeepSeek-R1.yaml",
+  "model_id": "vllm-ascend/DeepSeek-R1-W8A8",
+  "hw_key": "atlas_800_a3",
+  "head_sha": "31eff8d76b64870948fcafe129735d3c33483de7",
+  "workflow_run_id": "47783544032",
+  "trigger_type": "pr",
+  "image": "quay.nju.edu.cn/ascend/vllm-ascend:v0.23.0rc1-a3",
+  "started_at": "2026-12-07T08:46:49Z",
+  "scenarios": [
+    {
+      "index": 0,
+      "npu": "Atlas 800I A3",
+      "precision": "W8A8",
+      "deployment": "Single-Node",
+      "case": "Baseline serving",
+      "serve_cmd": "# Auto-detected so the block runs in non-interactive environments (e.g. CI);\n# pre-set the two variables to override. The tutorial obtains them via ifconfig.\nnic_name=\"${nic_name:-$(ifconfig 2>/dev/null | sed -n 's/^\\([a-zA-Z0-9_]*\\):.*/\\1/p' | grep -v '^lo$' | head -n 1)}\" || true\nlocal_ip=\"${local_ip:-$(hostname -I 2>/dev/null | cut -d' ' -f1)}\" || true\n\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"   # §5.1 (single-node env set)\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\nexport VLLM_ASCEND_BALANCE_SCHEDULING=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\n\nvllm serve /root/.cache/modelscope/hub/models/vllm-ascend/DeepSeek-R1-W8A8 \\\n  --host 0.0.0.0 \\\n  --port 8000 \\\n  --data-parallel-size 4 \\\n  --tensor-parallel-size 4 \\\n  --quantization ascend \\\n  --seed 1024 \\\n  --served-model-name deepseek_r1 \\\n  --enable-expert-parallel \\\n  --max-num-seqs 16 \\\n  --max-model-len 16384 \\\n  --max-num-batched-tokens 4096 \\\n  --trust-remote-code \\\n  --gpu-memory-utilization 0.92 \\\n  --compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\"}'",
+      "verification_status": "pass",
+      "verification_reason": "Task API response validated"
+    }
+  ]
+}

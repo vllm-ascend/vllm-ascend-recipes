@@ -1,0 +1,114 @@
+{
+  "meta.title": {
+    "en": "Mixtral-8x7B-Instruct-v0.1",
+    "zh": "Mixtral-8x7B-Instruct-v0.1"
+  },
+  "meta.description": {
+    "en": "Mixtral 8x7B Instruct MoE on Ascend Atlas 800I A3 — TP4 + expert parallel BF16.",
+    "zh": "Mixtral 8x7B Instruct MoE 在昇腾 Atlas A3 上的部署 — TP4 + expert parallel BF16。"
+  },
+  "meta.performance_headline": {
+    "en": "Atlas 800I A3 TP4 EP BF16; GSM8K 69.37; PERF 1319/1319 ~383.9 tok/s",
+    "zh": "Atlas 800I A3 TP4 EP BF16; GSM8K 69.37; PERF 1319/1319 ~383.9 tok/s"
+  },
+  "model.install.docker.note": {
+    "en": "Needs four Ascend dies; full mounts follow env_setup.container.",
+    "zh": "需要四卡；完整挂载见 env_setup.container。"
+  },
+  "variants.default.description": {
+    "en": "BF16 checkpoint. TP=4 + expert parallel on Atlas 800I A3.",
+    "zh": "BF16 权重。Atlas A3 上 TP=4 + expert parallel。"
+  },
+  "config_params.max_model_len.description": {
+    "en": "Verified lab default 4096; raise if HBM headroom allows.",
+    "zh": "实验室验证默认 4096；HBM 充足时可提高。"
+  },
+  "config_params.gpu_memory_utilization.description": {
+    "en": "Verified lab default 0.7 on 4x64 GiB HBM.",
+    "zh": "实验室验证默认 0.7（4x64 GiB HBM）。"
+  },
+  "config_params.port.description": {
+    "en": "HTTP listen port.",
+    "zh": "HTTP 监听端口。"
+  },
+  "overview": {
+    "en": "Mixtral-8x7B-Instruct-v0.1 Ascend recipe from LightFight1 A3 acceptance.\nVerified image `v0.23.0-a3`, TP4 + `--enable-expert-parallel`, GSM8K 69.37,\nPERF 1319/1319 wall output ~383.9 tok/s.",
+    "zh": "Mixtral-8x7B-Instruct-v0.1 昇腾 Atlas A3 菜谱（LightFight1 验收）。\nVerified image `v0.23.0-a3`, TP4 + `--enable-expert-parallel`, GSM8K 69.37,\nPERF 1319/1319 wall output ~383.9 tok/s."
+  },
+  "weight_download[0].weight_version": {
+    "en": "BF16",
+    "zh": "BF16"
+  },
+  "prerequisites[0].title": {
+    "en": "Model Weight",
+    "zh": "模型权重"
+  },
+  "prerequisites[0].content": {
+    "en": "| Weight Version | Hardware Requirements | Download Links |\n|----------------|------------------------|----------------|\n| BF16 | Atlas 800 A3 with >=4 Ascend dies (TP=4 + EP) | [ModelScope](https://www.modelscope.cn/models/LLM-Research/Mixtral-8x7B-Instruct-v0.1) |",
+    "zh": "| Weight Version | Hardware Requirements | Download Links |\n|----------------|------------------------|----------------|\n| BF16 | Atlas 800 A3，至少 4 卡（TP=4 + EP） | [ModelScope](https://www.modelscope.cn/models/LLM-Research/Mixtral-8x7B-Instruct-v0.1) |"
+  },
+  "env_setup.container.A3.content": {
+    "en": "```bash\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.23.0-a3\nexport NAME=vllm-ascend\n\ndocker run --rm \\\n    --name $NAME \\\n    --net=host \\\n    --shm-size=1g \\\n    --device /dev/davinci0 \\\n    --device /dev/davinci1 \\\n    --device /dev/davinci2 \\\n    --device /dev/davinci3 \\\n    --device /dev/davinci_manager \\\n    --device /dev/devmm_svm \\\n    --device /dev/hisi_hdc \\\n    -v /usr/local/dcmi:/usr/local/dcmi \\\n    -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n    -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \\\n    -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info \\\n    -v /etc/ascend_install.info:/etc/ascend_install.info \\\n    -v /root/.cache:/root/.cache \\\n    -it $IMAGE bash\n```",
+    "zh": "```bash\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.23.0-a3\nexport NAME=vllm-ascend\n\ndocker run --rm \\\n    --name $NAME \\\n    --net=host \\\n    --shm-size=1g \\\n    --device /dev/davinci0 \\\n    --device /dev/davinci1 \\\n    --device /dev/davinci2 \\\n    --device /dev/davinci3 \\\n    --device /dev/davinci_manager \\\n    --device /dev/devmm_svm \\\n    --device /dev/hisi_hdc \\\n    -v /usr/local/dcmi:/usr/local/dcmi \\\n    -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n    -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \\\n    -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info \\\n    -v /etc/ascend_install.info:/etc/ascend_install.info \\\n    -v /root/.cache:/root/.cache \\\n    -it $IMAGE bash\n```"
+  },
+  "env_setup.pip.content": {
+    "en": "Prefer the prebuilt Ascend A3 image `quay.io/ascend/vllm-ascend:v0.23.0-a3`.",
+    "zh": "优先使用预编译 Ascend A3 镜像 `quay.io/ascend/vllm-ascend:v0.23.0-a3`。"
+  },
+  "scenarios[0].deployment": {
+    "en": "Single-Node",
+    "zh": "Single-Node"
+  },
+  "scenarios[0].case": {
+    "en": "Single Node TP4 EP (A3)",
+    "zh": "单机 TP4 EP (A3)"
+  },
+  "scenarios[0].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[0].steps[0].content": {
+    "en": "```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_USE_MODELSCOPE=True\n\nexport MODEL_PATH=mistralai/Mixtral-8x7B-Instruct-v0.1\nvllm serve $MODEL_PATH \\\n  --trust-remote-code \\\n  --host 0.0.0.0 \\\n  --port {{port}} \\\n  --served-model-name Mixtral \\\n  --tensor-parallel-size 4 \\\n  --enable-expert-parallel \\\n  --max-model-len {{max_model_len}} \\\n  --dtype bfloat16 \\\n  --enforce-eager \\\n  --block-size 32 \\\n  --gpu-memory-utilization {{gpu_memory_utilization}}\n```",
+    "zh": "```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_USE_MODELSCOPE=True\n\nexport MODEL_PATH=mistralai/Mixtral-8x7B-Instruct-v0.1\nvllm serve $MODEL_PATH \\\n  --trust-remote-code \\\n  --host 0.0.0.0 \\\n  --port {{port}} \\\n  --served-model-name Mixtral \\\n  --tensor-parallel-size 4 \\\n  --enable-expert-parallel \\\n  --max-model-len {{max_model_len}} \\\n  --dtype bfloat16 \\\n  --enforce-eager \\\n  --block-size 32 \\\n  --gpu-memory-utilization {{gpu_memory_utilization}}\n```"
+  },
+  "scenarios[0].steps[1].title": {
+    "en": "Verify the service",
+    "zh": "验证服务"
+  },
+  "scenarios[0].steps[1].content": {
+    "en": "```bash\ncurl http://localhost:<port>/v1/chat/completions \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"model\":\"Mixtral\",\"messages\":[{\"role\":\"user\",\"content\":\"Who are you?\"}],\"max_tokens\":64,\"temperature\":0}'\n```\n\nExpected result: HTTP 200 with a non-empty `choices` array.",
+    "zh": "```bash\ncurl http://localhost:<port>/v1/chat/completions \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"model\":\"Mixtral\",\"messages\":[{\"role\":\"user\",\"content\":\"Who are you?\"}],\"max_tokens\":64,\"temperature\":0}'\n```\n\n预期结果：HTTP 200，且 `choices` 非空。"
+  },
+  "verification": {
+    "en": "Expect HTTP 200 from the chat curl above.",
+    "zh": "期望上述 chat curl 返回 HTTP 200。"
+  },
+  "evaluation.accuracy.content": {
+    "en": "Atlas 800I A3 / `v0.23.0-a3`: AISBench GSM8K **69.37** (LightFight1 lab).",
+    "zh": "Atlas 800I A3 / `v0.23.0-a3`：AISBench GSM8K **69.37**（LightFight1 实验室）。"
+  },
+  "performance.benchmark": {
+    "en": "Atlas 800I A3 / `v0.23.0-a3`: PERF gsm8k str_perf **1319/1319**, wall output throughput ~**383.9 tok/s**.",
+    "zh": "Atlas 800I A3 / `v0.23.0-a3`：PERF gsm8k str_perf **1319/1319**，墙钟输出吞吐约 **383.9 tok/s**。"
+  },
+  "tuning": {
+    "en": "Keep TP=4 with `--enable-expert-parallel` for the verified A3 path.",
+    "zh": "验证路径保持 TP=4 并开启 `--enable-expert-parallel`。"
+  },
+  "faq": {
+    "en": "For common environment and installation issues, see the [Public FAQs](https://docs.vllm.ai/projects/ascend/en/latest/faqs.html).",
+    "zh": "环境与安装问题见 [Public FAQs](https://docs.vllm.ai/projects/ascend/en/latest/faqs.html)。"
+  },
+  "references[0].title": {
+    "en": "Mixtral-8x7B-Instruct-v0.1 on ModelScope",
+    "zh": "Mixtral-8x7B-Instruct-v0.1（ModelScope）"
+  },
+  "references[1].title": {
+    "en": "Mixtral-8x7B-Instruct-v0.1 on HuggingFace",
+    "zh": "Mixtral-8x7B-Instruct-v0.1（HuggingFace）"
+  },
+  "references[2].title": {
+    "en": "vLLM Ascend GitHub",
+    "zh": "vLLM Ascend GitHub"
+  }
+}
