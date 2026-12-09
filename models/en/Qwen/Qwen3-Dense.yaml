@@ -710,43 +710,6 @@ scenarios:
       ```
   checkpoint_subdir: TP1/Qwen3-14B-w8a8sc-310-vllm-tp1
   checkpoint_model_id: Eco-Tech/Qwen3-14B-w8a8sc-310-vllm
-- npu: Atlas 800I A2
-  precision: BF16
-  deployment: Single-Node
-  case: Qwen3-32B / TP2
-  strategy: single_node_A2
-  npu_per_node: 2
-  steps:
-  - title: Start the server
-    content: |-
-      Use the original BF16 weights. This adapts the official Qwen3 quick start with tensor parallelism sized for this checkpoint.
-
-      The default service port is `8000`.
-
-      ```bash
-      export ASCEND_RT_VISIBLE_DEVICES=0,1
-      MODEL_PATH=Qwen/Qwen3-32B
-      if [[ -r /weights/Qwen3-32B/config.json ]]; then MODEL_PATH=/weights/Qwen3-32B; fi
-      vllm serve "$MODEL_PATH" --served-model-name qwen3 --dtype bfloat16 --host 127.0.0.1 --port 8000 --tensor-parallel-size 2 --distributed-executor-backend mp
-      ```
-  - title: Check readiness
-    content: |-
-      After startup, use `127.0.0.1` for `<server_ip>` and the selected port. The model list should include `qwen3`.
-
-      ```bash
-      curl -sS --fail-with-body http://<server_ip>:<port>/health
-      curl -sS --fail-with-body http://<server_ip>:<port>/v1/models
-      ```
-  - title: Send an inference request
-    content: |-
-      Expect HTTP 200 and nonempty `choices[0].message.content`.
-
-      ```bash
-      curl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \
-        -H 'Content-Type: application/json' \
-        -d '{"model":"qwen3","messages":[{"role":"user","content":"What is the capital of France?"}],"temperature":0.6,"top_p":0.95,"top_k":20,"max_tokens":64,"chat_template_kwargs":{"enable_thinking":false}}'
-      ```
-  checkpoint_model_id: Qwen/Qwen3-32B
 - npu: Atlas 800I A3
   precision: BF16
   deployment: Single-Node

@@ -707,43 +707,6 @@ scenarios:
       ```
   checkpoint_subdir: TP1/Qwen3-14B-w8a8sc-310-vllm-tp1
   checkpoint_model_id: Eco-Tech/Qwen3-14B-w8a8sc-310-vllm
-- npu: Atlas 800I A2
-  precision: BF16
-  deployment: Single-Node
-  case: Qwen3-32B / TP2
-  strategy: single_node_A2
-  npu_per_node: 2
-  steps:
-  - title: 启动服务
-    content: |-
-      使用原始 BF16 权重。启动方式沿用官方 Qwen3 快速入门，并按模型大小分配张量并行芯片。
-
-      默认端口为 `8000`。
-
-      ```bash
-      export ASCEND_RT_VISIBLE_DEVICES=0,1
-      MODEL_PATH=Qwen/Qwen3-32B
-      if [[ -r /weights/Qwen3-32B/config.json ]]; then MODEL_PATH=/weights/Qwen3-32B; fi
-      vllm serve "$MODEL_PATH" --served-model-name qwen3 --dtype bfloat16 --host 127.0.0.1 --port 8000 --tensor-parallel-size 2 --distributed-executor-backend mp
-      ```
-  - title: 检查服务
-    content: |-
-      启动后，将 `<server_ip>` 替换为 `127.0.0.1`，并使用启动时的端口。模型列表应包含 `qwen3`。
-
-      ```bash
-      curl -sS --fail-with-body http://<server_ip>:<port>/health
-      curl -sS --fail-with-body http://<server_ip>:<port>/v1/models
-      ```
-  - title: 发送推理请求
-    content: |-
-      确认请求返回 HTTP 200，且 `choices[0].message.content` 非空。
-
-      ```bash
-      curl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \
-        -H 'Content-Type: application/json' \
-        -d '{"model":"qwen3","messages":[{"role":"user","content":"What is the capital of France?"}],"temperature":0.6,"top_p":0.95,"top_k":20,"max_tokens":64,"chat_template_kwargs":{"enable_thinking":false}}'
-      ```
-  checkpoint_model_id: Qwen/Qwen3-32B
 - npu: Atlas 800I A3
   precision: BF16
   deployment: Single-Node
