@@ -207,7 +207,7 @@ scenarios:
             }'
           ```
 
-          Multimodal OCR smoke (replace `IMAGE_URL`):
+          Multimodal OCR smoke:
 
           ```bash
           curl http://127.0.0.1:8088/v1/chat/completions \
@@ -216,7 +216,7 @@ scenarios:
               "model": "qwen3.8-flash-next",
               "messages": [{"role":"user","content":[
                 {"type":"text","text":"Read the text in the image."},
-                {"type":"image_url","image_url":{"url":"IMAGE_URL"}}
+                {"type":"image_url","image_url":{"url":"https://modelscope.oss-cn-beijing.aliyuncs.com/resource/qwen.png"}}
               ]}],
               "max_tokens": 128,
               "temperature": 0
@@ -242,7 +242,7 @@ tuning: |-
   Add `--enforce-eager` (and adjust MTP) as a workaround, or upgrade to `v0.32.0rc1-a3`.
 
 faq: |-
-  For common environment and installation issues, see the [Public FAQs](https://docs.vllm.ai/projects/ascend/en/latest/faqs.html).
+  For common environment and installation issues, see the [Public FAQs](https://github.com/vllm-project/vllm-ascend/blob/main/docs/source/faqs.md).
 
   ### Why v0.32.0rc1-a3 instead of qwen3.8-next-a3?
 
@@ -260,7 +260,7 @@ faq: |-
 
 references:
   - title: vLLM Ascend documentation
-    url: https://docs.vllm.ai/projects/ascend/en/latest/
+    url: https://github.com/vllm-project/vllm-ascend/tree/main/docs/source
   - title: ModelScope Eco-Tech W8A8-MTP
     url: https://www.modelscope.cn/models/Eco-Tech/Qwen3.8-Flash-Next-w8a8-mtp
   - title: Upstream NVIDIA/AMD recipe
