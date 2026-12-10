@@ -1540,9 +1540,11 @@ performance:
       'pyarrow==21.0.0' 'setuptools<81' datasets transformers openai
     export TORCH_DEVICE_BACKEND_AUTOLOAD=0
     mkdir -p datasets/gsm8k-lite datasets/gsm8k-full results
+    curl -fL "https://raw.githubusercontent.com/openai/grade-school-math/3101c7d5072418e28b9008a6636bde82a006892c/grade_school_math/data/test.jsonl" \
+      -o datasets/gsm8k-full/test.jsonl
+    curl -fL "https://raw.githubusercontent.com/openai/grade-school-math/3101c7d5072418e28b9008a6636bde82a006892c/grade_school_math/data/train.jsonl" \
+      -o datasets/gsm8k-full/train.jsonl
     for split in test train; do
-      curl -fL "https://raw.githubusercontent.com/openai/grade-school-math/3101c7d5072418e28b9008a6636bde82a006892c/grade_school_math/data/${split}.jsonl" \
-        -o "datasets/gsm8k-full/${split}.jsonl"
       head -n 32 "datasets/gsm8k-full/${split}.jsonl" > "datasets/gsm8k-lite/${split}.jsonl"
     done
     export MODEL_PATH=/path/to/GLM-5-w8a8
