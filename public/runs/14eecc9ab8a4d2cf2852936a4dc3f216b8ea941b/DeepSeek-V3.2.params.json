@@ -4,10 +4,10 @@
   "model_id": "vllm-ascend/DeepSeek-V3.2-W8A8",
   "hw_key": "atlas_800_a3",
   "head_sha": "14eecc9ab8a4d2cf2852936a4dc3f216b8ea941b",
-  "workflow_run_id": "45623278384",
+  "workflow_run_id": "47742391312",
   "trigger_type": "pr",
   "image": "quay.nju.edu.cn/ascend/vllm-ascend:v0.23.0rc1-a3",
-  "started_at": "2026-11-25T13:24:30Z",
+  "started_at": "2026-12-07T03:26:20Z",
   "scenarios": [
     {
       "index": 0,

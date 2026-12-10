@@ -102,3 +102,6 @@ aliases:
   - model_id: Eco-Tech/GLM-5.2-w8a8c8
     cache_dir:
       atlas_800_a3: Eco-Tech/GLM-5.2-w8a8c8
+
+  - model_id: Tencent-Hunyuan/Hunyuan-A13B-Instruct
+    cache_dir: Tencent-Hunyuan/Hunyuan-A13B-Instruct
