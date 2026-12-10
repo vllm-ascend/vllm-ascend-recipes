@@ -59,10 +59,17 @@ aliases:
     cache_dir:
       atlas_800_a3: vllm-ascend/MiniMax-M2.7-w8a8-QuaRot
 
+  - model_id: Eco-Tech/Qwen3.8-27B-w8a8
+    cache_dir: Eco-Tech/Qwen3.8-27B-w8a8
+
   - model_id: Qwen/Qwen3-ASR-1.7B
     cache_dir: Qwen/Qwen3-ASR-1.7B
   - model_id: moonshotai/Kimi-K2.6
     cache_dir: Kimi-K2.6-W4A8
+
+  - model_id: Tencent-Hunyuan/Hy3-preview
+    cache_dir:
+      atlas_800_a3: Tencent-Hunyuan/Hy3-preview
 
   - model_id: Qwen/Qwen3-Omni-30B-A3B-Thinking
     cache_dir: Qwen/Qwen3-Omni-30B-A3B-Thinking
@@ -90,3 +97,6 @@ aliases:
 
   - model_id: mistralai/Mixtral-8x7B-Instruct-v0.1
     cache_dir: mistralai/Mixtral-8x7B-Instruct-v0.1
+
+  - model_id: Tencent-Hunyuan/Hunyuan-A13B-Instruct
+    cache_dir: Tencent-Hunyuan/Hunyuan-A13B-Instruct

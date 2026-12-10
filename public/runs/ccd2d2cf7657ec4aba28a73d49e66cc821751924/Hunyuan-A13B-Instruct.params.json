@@ -1,0 +1,11 @@
+{
+  "recipe_path": "models/en/Tencent/Hunyuan-A13B-Instruct.yaml",
+  "model_id": "",
+  "hw_key": "atlas_800_a3",
+  "head_sha": "ccd2d2cf7657ec4aba28a73d49e66cc821751924",
+  "trigger_type": "pr",
+  "image": "quay.nju.edu.cn/ascend/vllm-ascend:v0.23.0-a3",
+  "started_at": "2026-12-09T17:19:17Z",
+  "scenarios": [],
+  "skip_reason": "镜像未预装该权重 (model_id=Tencent-Hunyuan/Hunyuan-A13B-Instruct, 目录=Tencent-Hunyuan/Hunyuan-A13B-Instruct, 已尝试 ['', 'Eco-Tech', 'vllm-ascend', 'models', '/root/.cache/'])"
+}
