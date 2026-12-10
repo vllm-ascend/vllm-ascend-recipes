@@ -7,6 +7,7 @@ meta:
   provider: "DeepSeek"
   description: "Mixture-of-Experts model from DeepSeek that adopts DeepSeek Sparse Attention (DSA) on the DeepSeek-V3.1 architecture for long-context training and inference efficiency."
   date_added: "2026-11-25"
+  date_updated: "2026-12-10"
   difficulty: advanced
   tasks:
     - text
@@ -14,7 +15,7 @@ meta:
     - "deepseek-ai/DeepSeek-V4-Flash"
   performance_headline: "1P1D on 4x Atlas 800 A3 (prefill DP2+TP16, decode DP8+TP4): 533 tps at 64k/3k, TPOT 32ms (AISBench, tutorial §8)"
   hardware:
-    atlas_800_a3: verified   # tutorial §5.1/§8 publish official deployment & measured performance on A3 (repo convention per GLM-5/V4-Flash; first-party re-run recorded 2026-11-25 on the nightly image)
+    atlas_800_a3: verified   # tutorial §5.1/§8 publish official deployment & measured performance on A3 (repo convention per GLM-5/V4-Flash; first-party runs recorded 2026-12-07 (see Accuracy))
     atlas_800_a2: experimental
 
 model:
@@ -108,9 +109,9 @@ performance_model_names:
 overview: |-
   DeepSeek-V3.2 is a sparse-attention Mixture-of-Experts model from DeepSeek; its architecture
   follows DeepSeek-V3.1 with DeepSeek Sparse Attention (DSA) for long-context efficiency
-  (tutorial §1). This recipe covers the tutorial's three validated deployment tiers: single-node
-  on 1x Atlas 800 A3 (dp2 tp8, §5.1), two-node data-parallel on 2x Atlas 800 A3 (dp2 tp16, §5.2
-  — an A2 dual-node variant is also documented there), and 1P1D prefill-decode disaggregation on
+  (tutorial §1). This recipe covers the tutorial's four validated deployment lanes: single-node
+  on 1x Atlas 800 A3 (dp2 tp8, §5.1), two-node data-parallel on 2x Atlas 800 A3 (dp2 tp16, §5.2),
+  the tutorial's A2 dual-node lane (dp2 tp8, §5.2, also included below), and 1P1D prefill-decode disaggregation on
   4x Atlas 800 A3 (prefill DP2+TP16 on 2 nodes, decode DP8+TP4 on 2 nodes, MooncakeConnectorV1
   KV transfer, §5.3). Reference performance on the PD deployment: 533 tok/s at 64k/3k with
   TPOT 32 ms on A3-752T (§8). For DeepSeek-V3.2's Sparse Flash Attention (SFA) backend, Decode
@@ -284,42 +285,229 @@ scenarios:
     steps:
       - title: "Start the server (node 0)"
         content: |-
-          `DeepSeek-V3.2-w8a8` requires at least 2 Atlas 800 A2 (64G x 8) for multi-node; the A3
-          variant below uses dp2 tp16 across 2 nodes (tutorial §5.2). `node0_ip` must match the
-          master node's `local_ip`.
+          `DeepSeek-V3.2-w8a8` multi-node deploys across 2 A3 nodes with dp2 tp16 (tutorial §5.2 A3 lane). `node0_ip` must match the master node's `local_ip`.
 
-          Shared env set (both nodes, tutorial §5.2): `HCCL_OP_EXPANSION_MODE="AIV"`,
-          `HCCL_IF_IP=$local_ip`, `GLOO_SOCKET_IFNAME=$nic_name`, `TP_SOCKET_IFNAME=$nic_name`,
-          `HCCL_SOCKET_IFNAME=$nic_name`, `OMP_PROC_BIND=false`, `OMP_NUM_THREADS=10`,
-          `VLLM_USE_V1=1`, `HCCL_BUFFSIZE=200`, `VLLM_ASCEND_ENABLE_MLAPO=1`,
-          `PYTORCH_NPU_ALLOC_CONF=expandable_segments:True`, `VLLM_ASCEND_ENABLE_FLASHCOMM1=1`.
+          ```bash
+          # this obtained through ifconfig
+          # nic_name is the network interface name corresponding to local_ip of the current node
+          nic_name="xxx"
+          local_ip="xxx"
 
-          Node 0 serve arguments: `--host 0.0.0.0 --port 8077 --data-parallel-size 2
-          --data-parallel-size-local 1 --data-parallel-address $node0_ip
-          --data-parallel-rpc-port 12890 --tensor-parallel-size 16 --quantization ascend
-          --seed 1024 --served-model-name deepseek_v3_2 --enable-expert-parallel
-          --max-num-seqs 16 --max-model-len 8192 --max-num-batched-tokens 4096
-          --trust-remote-code --no-enable-prefix-caching --gpu-memory-utilization 0.92
-          --compilation-config '{"cudagraph_mode": "FULL_DECODE_ONLY"}' --speculative-config
-          '{"num_speculative_tokens": 3, "method": "deepseek_mtp"}'` over the weight path
-          `/root/.cache/modelscope/hub/models/vllm-ascend/DeepSeek-V3.2-W8A8`.
+          # The value of node0_ip must be consistent with the value of local_ip set in node0 (master node)
+          node0_ip="xxxx"
 
-          The complete node 0 / node 1 scripts are published verbatim in tutorial §5.2 — copy
-          them and set `local_ip`/`nic_name`/`node0_ip` per node. This recipe keeps the
-          multi-node serve commands out of band so cluster CI does not execute a two-node serve.
+          export HCCL_OP_EXPANSION_MODE="AIV"
+
+          export HCCL_IF_IP=$local_ip
+          export GLOO_SOCKET_IFNAME=$nic_name
+          export TP_SOCKET_IFNAME=$nic_name
+          export HCCL_SOCKET_IFNAME=$nic_name
+          export OMP_PROC_BIND=false
+          export OMP_NUM_THREADS=10
+          export VLLM_USE_V1=1
+          export HCCL_BUFFSIZE=200
+          export VLLM_ASCEND_ENABLE_MLAPO=1
+          export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+          export VLLM_ASCEND_ENABLE_FLASHCOMM1=1
+
+          vllm serve your_model_path \
+          --host 0.0.0.0 \
+          --port 8077 \
+          --data-parallel-size 2 \
+          --data-parallel-size-local 1 \
+          --data-parallel-address $node0_ip \
+          --data-parallel-rpc-port 12890 \
+          --tensor-parallel-size 16 \
+          --quantization ascend \
+          --seed 1024 \
+          --served-model-name deepseek_v3_2 \
+          --enable-expert-parallel \
+          --max-num-seqs 16 \
+          --max-model-len 8192 \
+          --max-num-batched-tokens 4096 \
+          --trust-remote-code \
+          --no-enable-prefix-caching \
+          --gpu-memory-utilization 0.92 \
+          --compilation-config '{"cudagraph_mode": "FULL_DECODE_ONLY"}' \
+          --speculative-config '{"num_speculative_tokens": 3, "method": "deepseek_mtp"}'
+          ```
       - title: "Start the server (node 1)"
         content: |-
-          Node 1 adds `--headless` and `--data-parallel-start-rank 1`, with `--data-parallel-address`
-          pointing at node 0 (tutorial §5.2):
+          Run on node 1 (tutorial §5.2 node 1 block). Node 1 adds `--headless` and `--data-parallel-start-rank 1`, keeping `--data-parallel-size-local 1` in place, and points `--data-parallel-address` at node 0:
 
-          Node 1 differences vs node 0: add `--headless` and `--data-parallel-start-rank 1`, keeping
-          `--data-parallel-size-local 1` in place (both flags appear together in the tutorial's
-          node 1 block, §5.2), and point `--data-parallel-address` at `$node0_ip`. All other
-          arguments and the env set are identical (tutorial §5.2 node 1 block — copy verbatim).
+          ```bash
+          # this obtained through ifconfig
+          # nic_name is the network interface name corresponding to local_ip of the current node
+          nic_name="xxx"
+          local_ip="xxx"
 
-          The A2 variant of this deployment (2 nodes, dp2 tp8, rpc port 13389, `OMP_NUM_THREADS=100`,
-          `HCCL_CONNECT_TIMEOUT=120`, `HCCL_INTRA_PCIE_ENABLE=1`, `HCCL_INTRA_ROCE_ENABLE=0`,
-          cudagraph sizes [8,16,24,32,40,48]) follows the same structure — see tutorial §5.2 A2 tab.
+          # The value of node0_ip must be consistent with the value of local_ip set in node0 (master node)
+          node0_ip="xxxx"
+
+          export HCCL_OP_EXPANSION_MODE="AIV"
+
+          export HCCL_IF_IP=$local_ip
+          export GLOO_SOCKET_IFNAME=$nic_name
+          export TP_SOCKET_IFNAME=$nic_name
+          export HCCL_SOCKET_IFNAME=$nic_name
+          export OMP_PROC_BIND=false
+          export OMP_NUM_THREADS=10
+          export VLLM_USE_V1=1
+          export HCCL_BUFFSIZE=200
+          export VLLM_ASCEND_ENABLE_MLAPO=1
+          export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+          export VLLM_ASCEND_ENABLE_FLASHCOMM1=1
+
+          vllm serve your_model_path \
+          --host 0.0.0.0 \
+          --port 8077 \
+          --headless \
+          --data-parallel-size 2 \
+          --data-parallel-size-local 1 \
+          --data-parallel-start-rank 1 \
+          --data-parallel-address $node0_ip \
+          --data-parallel-rpc-port 12890 \
+          --tensor-parallel-size 16 \
+          --quantization ascend \
+          --seed 1024 \
+          --served-model-name deepseek_v3_2 \
+          --enable-expert-parallel \
+          --max-num-seqs 16 \
+          --max-model-len 8192 \
+          --max-num-batched-tokens 4096 \
+          --trust-remote-code \
+          --no-enable-prefix-caching \
+          --gpu-memory-utilization 0.92 \
+          --compilation-config '{"cudagraph_mode": "FULL_DECODE_ONLY"}' \
+          --speculative-config '{"num_speculative_tokens": 3, "method": "deepseek_mtp"}'
+          ```
+  - npu: Atlas 800I A2
+    precision: W8A8
+    deployment: Multi-Node
+    case: A2 Dual Node (dp2 tp8)
+    tags: [a2-dp]
+    strategy: multi_node_dp
+    steps:
+      - title: "Start the server (node 0)"
+        content: |-
+          Dual-node deployment on 2 Atlas 800 A2 (64G × 8) nodes with dp2 tp8 (tutorial §5.2 A2 lane). `node0_ip` must match the master node's `local_ip`.
+
+          ```bash
+          # this obtained through ifconfig
+          # nic_name is the network interface name corresponding to local_ip of the current node
+          nic_name="xxx"
+          local_ip="xxx"
+
+          # The value of node0_ip must be consistent with the value of local_ip set in node0 (master node)
+          node0_ip="xxxx"
+
+          export HCCL_OP_EXPANSION_MODE="AIV"
+
+          export HCCL_IF_IP=$local_ip
+          export GLOO_SOCKET_IFNAME=$nic_name
+          export TP_SOCKET_IFNAME=$nic_name
+          export HCCL_SOCKET_IFNAME=$nic_name
+          export OMP_PROC_BIND=false
+          export OMP_NUM_THREADS=100
+          export VLLM_USE_V1=1
+          export HCCL_BUFFSIZE=200
+          export VLLM_ASCEND_ENABLE_MLAPO=1
+          export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+          export VLLM_ASCEND_ENABLE_FLASHCOMM1=1
+          export HCCL_CONNECT_TIMEOUT=120
+          export HCCL_INTRA_PCIE_ENABLE=1
+          export HCCL_INTRA_ROCE_ENABLE=0
+
+          vllm serve your_model_path \
+          --host 0.0.0.0 \
+          --port 8077 \
+          --data-parallel-size 2 \
+          --data-parallel-size-local 1 \
+          --data-parallel-address $node0_ip \
+          --data-parallel-rpc-port 13389 \
+          --tensor-parallel-size 8 \
+          --quantization ascend \
+          --seed 1024 \
+          --served-model-name deepseek_v3_2 \
+          --enable-expert-parallel \
+          --max-num-seqs 16 \
+          --max-model-len 8192 \
+          --max-num-batched-tokens 4096 \
+          --trust-remote-code \
+          --no-enable-prefix-caching \
+          --gpu-memory-utilization 0.92 \
+          --compilation-config '{"cudagraph_mode": "FULL_DECODE_ONLY", "cudagraph_capture_sizes":[8, 16, 24, 32, 40, 48]}' \
+          --speculative-config '{"num_speculative_tokens": 3, "method": "deepseek_mtp"}'
+          ```
+      - title: "Start the server (node 1)"
+        content: |-
+          Run on node 1 (tutorial §5.2 A2 node 1 block). Node 1 adds `--headless` and `--data-parallel-start-rank 1`, and points `--data-parallel-address` at node 0:
+
+          ```bash
+          # this obtained through ifconfig
+          # nic_name is the network interface name corresponding to local_ip of the current node
+          nic_name="xxx"
+          local_ip="xxx"
+
+          # The value of node0_ip must be consistent with the value of local_ip set in node0 (master node)
+          node0_ip="xxxx"
+
+          export HCCL_OP_EXPANSION_MODE="AIV"
+
+          export HCCL_IF_IP=$local_ip
+          export GLOO_SOCKET_IFNAME=$nic_name
+          export TP_SOCKET_IFNAME=$nic_name
+          export HCCL_SOCKET_IFNAME=$nic_name
+          export OMP_PROC_BIND=false
+          export OMP_NUM_THREADS=100
+          export VLLM_USE_V1=1
+          export HCCL_BUFFSIZE=200
+          export VLLM_ASCEND_ENABLE_MLAPO=1
+          export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+          export VLLM_ASCEND_ENABLE_FLASHCOMM1=1
+          export HCCL_CONNECT_TIMEOUT=120
+          export HCCL_INTRA_PCIE_ENABLE=1
+          export HCCL_INTRA_ROCE_ENABLE=0
+
+          vllm serve your_model_path \
+          --host 0.0.0.0 \
+          --port 8077 \
+          --headless \
+          --data-parallel-size 2 \
+          --data-parallel-size-local 1 \
+          --data-parallel-start-rank 1 \
+          --data-parallel-address $node0_ip \
+          --data-parallel-rpc-port 13389 \
+          --tensor-parallel-size 8 \
+          --quantization ascend \
+          --seed 1024 \
+          --served-model-name deepseek_v3_2 \
+          --enable-expert-parallel \
+          --max-num-seqs 16 \
+          --max-model-len 8192 \
+          --max-num-batched-tokens 4096 \
+          --trust-remote-code \
+          --no-enable-prefix-caching \
+          --gpu-memory-utilization 0.92 \
+          --compilation-config '{"cudagraph_mode": "FULL_DECODE_ONLY", "cudagraph_capture_sizes":[8, 16, 24, 32, 40, 48]}' \
+          --speculative-config '{"num_speculative_tokens": 3, "method": "deepseek_mtp"}'
+          ```
+      - title: "Service Verification"
+        content: |-
+          After both nodes are started, send requests to node 0 (port 8077) with `"model": "deepseek_v3_2"`. See the Verification section below for the request format.
+
+          Quick check:
+
+          ```shell
+          curl http://<node0_ip>:8077/v1/completions \
+              -H "Content-Type: application/json" \
+              -d '{
+                  "model": "deepseek_v3_2",
+                  "prompt": "The future of AI is",
+                  "max_completion_tokens": 50,
+                  "temperature": 0
+              }'
+          ```
   - npu: Atlas 800I A3
     precision: W8A8
     deployment: "Multi-Node PD Separation"
@@ -327,39 +515,175 @@ scenarios:
     tags: [pd-multinode]   # repo tag vocabulary (V4-Flash precedent)
     strategy: pd_cluster
     steps:
-      - title: "Prepare launcher scripts and weights"
+      - title: "Deploy launcher scripts and weights"
         content: |-
           1P1D PD disaggregation for DeepSeek-V3.2 on 4x Atlas 800 A3 nodes: 2 prefill nodes
           (dp2 tp16) and 2 decode nodes (dp8 tp4), with MooncakeConnectorV1 KV transfer
-          (tutorial §5.3). Weights: `Eco-Tech/DeepSeek-V3.2-w8a8-mtp-QuaRot` under
-          `/root/.cache/Eco-Tech/`. Deploy `launch_online_dp.py`
+          (tutorial §5.3). Weights: the PD tier uses the different quantized checkpoint
+          `Eco-Tech/DeepSeek-V3.2-w8a8-mtp-QuaRot` (tutorial §5.3), placed under
+          `/root/.cache/Eco-Tech/` in the tutorial commands below. Deploy `launch_online_dp.py`
           ([example](https://github.com/vllm-project/vllm-ascend/blob/main/examples/external_online_dp/launch_online_dp.py))
-          and `run_dp_template.sh` on each node, and the proxy on the prefill master node
-          (tutorial §5.3 lists all three scripts and full per-node env sets).
+          and `run_dp_template.sh` on each node, and the proxy on the prefill master node;
+          the per-node engine commands are shown verbatim in the steps below.
           **Warning (tutorial §5.3):** enable Decode Context Parallelism on both prefill and
           decode sides, or on neither — one-sided DCP causes known accuracy issues.
-      - title: "Per-role configuration summary"
+      - title: "Configure prefill nodes"
         content: |-
-          Key per-role facts from tutorial §5.3 (`run_dp_template.sh`):
+          Prefill node 0 (tutorial §5.3):
 
-          - Prefill nodes: `HCCL_BUFFSIZE=256`, `num_speculative_tokens: 1`, `--enforce-eager`,
-            `--max-model-len 68000 --max-num-batched-tokens 32560 --max-num-seqs 64`,
-            `--gpu-memory-utilization 0.82`, `--additional-config '{"layer_sharding": ["q_b_proj",
-            "o_proj"], "enable_dsa_cp": true}'`, Mooncake `kv_role: kv_producer` (`kv_port` 30000),
-            kv extra config prefill dp2/tp16.
-          - Decode nodes: `HCCL_BUFFSIZE=256` + `TASK_QUEUE_ENABLE=1`, `num_speculative_tokens: 2`,
-            `--max-num-batched-tokens 12 --max-num-seqs 4 --gpu-memory-utilization 0.95` (the
-            batched-tokens value is the tutorial's own),
-            `--compilation-config '{"cudagraph_mode":"FULL_DECODE_ONLY",
-            "cudagraph_capture_sizes":[3, 6, 9, 12]}'`, `recompute_scheduler_enable: true`,
-            Mooncake `kv_role: kv_consumer` (`kv_port` 30100), kv extra config decode dp8/tp4.
-          - Common: `ASCEND_AGGREGATE_ENABLE=1`, `ASCEND_TRANSPORT_PRINT=1`, `ACL_OP_INIT_MODE=1`,
-            `ASCEND_A3_ENABLE=1`, `VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480`. Other
-            validated values carried by the scripts: `--seed 1024`, `--quantization ascend`,
-            `--profiler-config` (torch profiler on both roles), `ASCEND_RT_VISIBLE_DEVICES=$1`
-            (rank-to-device mapping), decode-side `--max-model-len 68000`.
+          ```bash
+          nic_name="enp48s3u1u1" # change to your own nic name
+          local_ip=141.61.39.105 # change to your own ip
+
+          export HCCL_OP_EXPANSION_MODE="AIV"
+
+          export HCCL_IF_IP=$local_ip
+          export GLOO_SOCKET_IFNAME=$nic_name
+          export TP_SOCKET_IFNAME=$nic_name
+          export HCCL_SOCKET_IFNAME=$nic_name
+
+          export OMP_PROC_BIND=false
+          export OMP_NUM_THREADS=10
+          export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+          export VLLM_USE_V1=1
+          export HCCL_BUFFSIZE=256
+
+          export ASCEND_AGGREGATE_ENABLE=1
+          export ASCEND_TRANSPORT_PRINT=1
+          export ACL_OP_INIT_MODE=1
+          export ASCEND_A3_ENABLE=1
+          # Timeout (in seconds) for automatically releasing the prefiller's KV cache for a particular request.
+          export VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480
+
+          export ASCEND_RT_VISIBLE_DEVICES=$1
+
+          export VLLM_ASCEND_ENABLE_FLASHCOMM1=1
+
+          vllm serve /root/.cache/Eco-Tech/DeepSeek-V3.2-w8a8-mtp-QuaRot \
+              --host 0.0.0.0 \
+              --port $2 \
+              --data-parallel-size $3 \
+              --data-parallel-rank $4 \
+              --data-parallel-address $5 \
+              --data-parallel-rpc-port $6 \
+              --tensor-parallel-size $7 \
+              --enable-expert-parallel \
+              --speculative-config '{"num_speculative_tokens": 1, "method":"deepseek_mtp"}' \
+              --profiler-config \
+              '{"profiler": "torch",
+              "torch_profiler_dir": "./vllm_profile",
+              "torch_profiler_with_stack": false}' \
+              --seed 1024 \
+              --served-model-name deepseek_v3.2 \
+              --max-model-len 68000 \
+              --max-num-batched-tokens 32560 \
+              --trust-remote-code \
+              --max-num-seqs 64 \
+              --gpu-memory-utilization 0.82 \
+              --quantization ascend \
+              --enforce-eager \
+              --no-enable-prefix-caching \
+              --additional-config '{"layer_sharding": ["q_b_proj", "o_proj"], "enable_dsa_cp": true}' \
+              --kv-transfer-config \
+              '{"kv_connector": "MooncakeConnectorV1",
+              "kv_role": "kv_producer",
+              "kv_port": "30000",
+              "kv_connector_extra_config": {
+                          "prefill": {
+                                  "dp_size": 2,
+                                  "tp_size": 16
+                          },
+                          "decode": {
+                                  "dp_size": 8,
+                                  "tp_size": 4
+                          }
+                  }
+              }'
+          ```
+
+          Prefill node 1 uses the same command with its own `local_ip` (tutorial §5.3 node 1
+          block; the example IP there is 141.61.39.113). Both prefill nodes register engines
+          with `--served-model-name deepseek_v3.2`.
+      - title: "Configure decode nodes"
+        content: |-
+          Decode node 0 (tutorial §5.3):
+
+          ```bash
+          nic_name="enp48s3u1u1" # change to your own nic name
+          local_ip=141.61.39.117 # change to your own ip
+
+          export HCCL_IF_IP=$local_ip
+          export GLOO_SOCKET_IFNAME=$nic_name
+          export TP_SOCKET_IFNAME=$nic_name
+          export HCCL_SOCKET_IFNAME=$nic_name
+
+          #Mooncake
+          export OMP_PROC_BIND=false
+          export OMP_NUM_THREADS=10
+
+          export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+          export VLLM_USE_V1=1
+          export HCCL_BUFFSIZE=256
+
+          export ASCEND_AGGREGATE_ENABLE=1
+          export ASCEND_TRANSPORT_PRINT=1
+          export ACL_OP_INIT_MODE=1
+          export ASCEND_A3_ENABLE=1
+          # Timeout (in seconds) for automatically releasing the prefiller's KV cache for a particular request.
+          export VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480
+
+          export TASK_QUEUE_ENABLE=1
+
+          export ASCEND_RT_VISIBLE_DEVICES=$1
+
+          vllm serve /root/.cache/Eco-Tech/DeepSeek-V3.2-w8a8-mtp-QuaRot \
+              --host 0.0.0.0 \
+              --port $2 \
+              --data-parallel-size $3 \
+              --data-parallel-rank $4 \
+              --data-parallel-address $5 \
+              --data-parallel-rpc-port $6 \
+              --tensor-parallel-size $7 \
+              --enable-expert-parallel \
+              --speculative-config '{"num_speculative_tokens": 2, "method":"deepseek_mtp"}' \
+              --profiler-config \
+              '{"profiler": "torch",
+              "torch_profiler_dir": "./vllm_profile",
+              "torch_profiler_with_stack": false}' \
+              --seed 1024 \
+              --served-model-name deepseek_v3.2 \
+              --max-model-len 68000 \
+              --max-num-batched-tokens 12 \
+              --compilation-config '{"cudagraph_mode":"FULL_DECODE_ONLY", "cudagraph_capture_sizes":[3, 6, 9, 12]}' \
+              --trust-remote-code \
+              --max-num-seqs 4 \
+              --gpu-memory-utilization 0.95 \
+              --no-enable-prefix-caching \
+              --quantization ascend \
+              --kv-transfer-config \
+              '{"kv_connector": "MooncakeConnectorV1",
+              "kv_role": "kv_consumer",
+              "kv_port": "30100",
+              "kv_connector_extra_config": {
+                          "prefill": {
+                                  "dp_size": 2,
+                                  "tp_size": 16
+                          },
+                          "decode": {
+                                  "dp_size": 8,
+                                  "tp_size": 4
+                          }
+                  }
+              }' \
+              --additional-config '{"recompute_scheduler_enable" : true}'
+          ```
+
+          Decode node 1 uses the same command with its own `local_ip` (tutorial §5.3 node 1
+          block; the example IP there is 141.61.39.181).
       - title: "Launch each node"
         content: |-
+          Once the preparation is done, start the server with the following commands on each node (tutorial §5.3):
+
           ```bash
           # p0
           python launch_online_dp.py --dp-size 2 --tp-size 16 --dp-size-local 1 --dp-rank-start 0 --dp-address <prefill_node_0_ip> --dp-rpc-port 12890 --vllm-start-port 9100
@@ -405,7 +729,6 @@ scenarios:
               9100 9101 9102 9103 \
               9100 9101 9102 9103
           ```
-
 verification: |-
   Once your server is started, you can query the model with input prompts. `<node0_ip>` is the IP
   of the node running the server (e.g., localhost); for PD-separated deployment, use the host IP
@@ -438,7 +761,7 @@ evaluation:
 
       We verified accuracy on our own deployment (2026-12-07, Atlas 800T A3,
       AISBench gsm8k, 1319 items, 4-shot CoT chat template via the chat
-      endpoint, batch size 16, temperature 0.6):
+      endpoint, batch size 16, temperature 0.6, max_out_len 4096):
       single-node 96.66% (1275/1319), 2-node 95.83% (1264/1319), 4-node PD
       disaggregation (prefill 2 nodes + decode 2 nodes behind the load-balance
       proxy) 95.91% (1265/1319); zero empty responses in all three runs. The PD
@@ -469,10 +792,8 @@ performance:
     Tutorial §7 provides no published accuracy numbers for this model — run AISBench or lm-eval
     as described in the evaluation section above and record your results.
 
-    First-party run (2026-11-25, `quay.io/ascend/vllm-ascend:nightly-main-a3`, vllm 0.33.0,
-    single-node Atlas 800T A3 dp2 tp8, AISBench gsm8k 1319 items, 4-shot CoT chat, batch 16,
-    max_out_len 4096): 95.98 (95.9818), zero task failures — self-consistency result, no
-    official reference published.
+    First-party accuracy results (2026-12-07: single-node 96.66% / 2-node 95.83% / 4-node PD
+    95.91%, gsm8k 1319 items) are recorded in the Accuracy section above.
   benchmark: |-
     AISBench performance reference (tutorial §8):
 
