@@ -781,11 +781,11 @@ evaluation:
 
 performance:
   accuracy: |-
-    教程 §7 未发布本模型的精度参考数字——按上方 evaluation 一节运行 AISBench 或 lm-eval
+    教程 §7 未发布本模型的精度参考数字——按下方 evaluation 一节运行 AISBench 或 lm-eval
     并记录结果。
 
     第一方精度结果(2026-12-07:单机 96.66% / 两机 95.83% / 四机 PD 95.91%,gsm8k 1319 题)
-    已记录于上方精度(accuracy)小节。
+    已记录于下方精度(accuracy)小节。
   benchmark: |-
     AISBench 性能参考(教程 §8):
 
