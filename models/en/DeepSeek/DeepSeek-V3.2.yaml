@@ -790,10 +790,10 @@ evaluation:
 performance:
   accuracy: |-
     Tutorial §7 provides no published accuracy numbers for this model — run AISBench or lm-eval
-    as described in the evaluation section above and record your results.
+    as described in the evaluation section below and record your results.
 
     First-party accuracy results (2026-12-07: single-node 96.66% / 2-node 95.83% / 4-node PD
-    95.91%, gsm8k 1319 items) are recorded in the Accuracy section above.
+    95.91%, gsm8k 1319 items) are recorded in the Accuracy section below.
   benchmark: |-
     AISBench performance reference (tutorial §8):
 
