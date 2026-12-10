@@ -1,37 +1,28 @@
 meta:
-  title: "GLM-4.5/4.6/4.7"
-  slug: "glm-4.x"
-  provider: "THUDM"
-  description: "GLM-4.x series are Mixture-of-Experts (MoE) foundational models from Zhipu AI, specifically designed for agent applications. GLM-4.7 features the latest improvements with support for MTP speculative decoding, expert parallelism, and PD disaggregation on Ascend NPUs."
+  title: GLM-4.5/4.6/4.7
+  slug: glm-4.x
+  provider: THUDM
+  description: GLM-4.x series are Mixture-of-Experts (MoE) foundational models from Zhipu AI, specifically designed for agent applications. GLM-4.7 features the latest improvements with support for MTP speculative decoding, expert parallelism, and PD disaggregation on Ascend NPUs.
   date_added: 2026-07-13
-  date_updated: 2026-11-25   # refresh: v0.23.0 tutorial deltas (§5.2/§5.3/§5.4/§8) + real-machine verification + weight-schema note
+  date_updated: 2026-12-10
+  difficulty: advanced
+  tasks:
+    - text
   related_recipes:
-    - "zai-org/GLM-5"
-  performance_headline: "Single-node Atlas 800 A3 (64G × 16) W8A8 serving; AISBench GPQA 84.85 / MATH500 98.8 (measured on vllm-ascend:main after 0.14.0rc1, tutorial §7)"
+    - zai-org/GLM-5
+  performance_headline: GLM-4.7 W8A8-floatmtp on Atlas 800 A3 — single-node dp2 tp8 per the v0.23.0 tutorial; first-party gsm8k 97.04 single-node and 96.59 (lower bound) on 4-node PD disaggregation
   hardware:
-    atlas_800_a3: verified   # inherited from the upstream base recipe (tutorial §5.1/§7 official A3 deployment and accuracy)
-    atlas_800_a2: verified   # inherited; tutorial §5.2 covers the A2 dual-node variant
+    atlas_800_a3: verified   # first-party single-node (2026-11-24) and 4-node PD (2026-12-06) runs, see Accuracy; measured images are disclosed there (the pinned env_setup image follows tutorial §4)
+    atlas_800_a2: experimental   # tutorial §5.2 documents a dual-node A2 lane; not validated first-party
 
 model:
   model_id: "ZhipuAI/GLM-4.7"
-  min_vllm_version: "0.10.0rc1"
+  min_vllm_version: "0.23.0"
   architecture: moe
-  parameter_count: "31B"
+  parameter_count: "358.3B"
   active_parameters: null
   context_length: 133000
   modality: text
-
-# Upstream-aligned weight variants (vllm-project/recipes schema). VRAM = minimum to load.
-variants:
-  default:
-    precision: W8A8
-    vram_minimum_gb: 426
-    description: "W8A8 quantized weights (GLM-4.7-W8A8-floatmtp ships MTP heads) - 1x Atlas 800I A2 (64Gx8) or 1x Atlas 800I A3"
-  bf16:
-    model_id: "ZhipuAI/GLM-4.7"
-    precision: BF16
-    vram_minimum_gb: 852
-    description: "Full BF16 weights - 1x Atlas 800I A3 (64Gx16)"
 
 features:
   expert_parallel:
@@ -40,7 +31,7 @@ features:
   spec_decoding:
     label: "MTP Spec Decoding"
     description: "Configures MTP (Multi-Token Prediction) speculative decoding to accelerate inference"
-    args: ["--speculative-config", '{"num_speculative_tokens": 3, "method": "mtp", "enforce_eager": true}']   # enforce_eager per tutorial §5.1/§5.2 spec configs
+    args: ["--speculative-config", '{"num_speculative_tokens": 3, "method": "mtp", "enforce_eager": true}']   # enforce_eager per tutorial §5.1 spec config
   compilation_config:
     label: "Compilation Config"
     description: "Runs decode with full ACL graph execution to reduce scheduling latency"
@@ -64,37 +55,43 @@ features:
     env:
       VLLM_ASCEND_BALANCE_SCHEDULING: "1"
 
-extra_config:
-- key: fusion_ops_gmmswigluquant
-  label: "fusion_ops_gmmswigluquant=false"
+variants:
+  default:
+    model_id: "Eco-Tech/GLM-4.7-W8A8-floatmtp"
+    precision: W8A8
+    vram_minimum_gb: 454   # ceil(378.33 GB x 1.2) from the W8A8 checkpoint footprint (ModelScope repo file listing)
+    description: "W8A8 quantized weights with float MTP heads — 1x Atlas 800I A3 (64Gx16) per tutorial §5.1"
+  bf16:
+    model_id: "ZhipuAI/GLM-4.7"
+    precision: BF16
+    vram_minimum_gb: 860   # ceil(716.6 GB x 1.2): 358.3B parameters x 2 bytes (BF16)
+    description: "Full BF16 weights — 1x Atlas 800I A3 (64Gx16)"
 
-config_params:
-  max_model_len:
-    default: 133000
-    type: number
-    description: "Maximum context length (input + output tokens); set it according to your actual scenario"
-  max_num_seqs:
-    default: 16
-    type: number
-    description: "Maximum concurrent sequences; use <=4 for long-context low-concurrency scenarios"
-  max_num_batched_tokens:
-    default: 8192
-    type: number
-    description: "Maximum batched tokens per scheduler iteration"
-  gpu_memory_utilization:
-    default: 0.9
-    type: number
-    description: "NPU memory fraction available for KV cache"
+compatible_strategies:
+  - single_node
+  - multi_node_dp
+  - pd_cluster
+
+dependencies:
+  - name: mooncake-transfer-engine
+    reason: KV transfer for the PD disaggregation scenario
+    scenarios: ["pd"]
 
 guide: ""
 performance_model_names:
   - "GLM-4.5"
   - "GLM-4.6"
   - "GLM-4.7"
+
 overview: |-
-  GLM-4.x (GLM-4.5/4.6/4.7) are Mixture-of-Experts (MoE) foundational models from Zhipu AI (THUDM), specifically designed for agent applications.
+  GLM-4.x (GLM-4.5/4.6/4.7) are Mixture-of-Experts (MoE) foundational models from Zhipu AI (THUDM), specifically designed for agent applications. The `GLM-4.5` model is first supported in `vllm-ascend:v0.10.0rc1`.
+
+  This recipe follows the official [v0.23.0 tutorial](https://docs.vllm.ai/projects/ascend/en/v0.23.0/tutorials/models/GLM4.x.html): single-node deployment on one Atlas 800 A3 with the `GLM-4.7-w8a8-with-float-mtp` quantized weights (dp2 tp8), a dual-node A2 lane (tutorial §5.2), and 2P2D PD disaggregation across four A3 nodes (tutorial §5.3).
+
+  > **Status note**: the single-node and PD disaggregation configurations below were validated first-party on Atlas 800T A3 hardware (see Accuracy). The dual-node A2 lane reproduces tutorial §5.2 verbatim but is not validated first-party.
+
 weight_download:
-- weight_version: GLM-4.5 BF16
+- weight_version: GLM-4.5 (BF16)
   sources:
   - source: ModelScope
     url: https://www.modelscope.cn/models/ZhipuAI/GLM-4.5
@@ -103,7 +100,7 @@ weight_download:
       pip install modelscope
       modelscope download --model ZhipuAI/GLM-4.5
       ```
-- weight_version: GLM-4.5 W8A8 (with MTP)
+- weight_version: GLM-4.5-w8a8
   sources:
   - source: Modelers
     url: https://modelers.cn/models/Modelers_Park/GLM-4.5-w8a8
@@ -112,7 +109,7 @@ weight_download:
       pip install modelers
       modelers download --model Modelers_Park/GLM-4.5-w8a8
       ```
-- weight_version: GLM-4.6 BF16
+- weight_version: GLM-4.6 (BF16)
   sources:
   - source: ModelScope
     url: https://www.modelscope.cn/models/ZhipuAI/GLM-4.6
@@ -121,7 +118,7 @@ weight_download:
       pip install modelscope
       modelscope download --model ZhipuAI/GLM-4.6
       ```
-- weight_version: GLM-4.6 W8A8
+- weight_version: GLM-4.6-w8a8
   sources:
   - source: Modelers
     url: https://modelers.cn/models/Modelers_Park/GLM-4.6-w8a8
@@ -130,7 +127,7 @@ weight_download:
       pip install modelers
       modelers download --model Modelers_Park/GLM-4.6-w8a8
       ```
-- weight_version: GLM-4.7 BF16
+- weight_version: GLM-4.7 (BF16)
   sources:
   - source: ModelScope
     url: https://www.modelscope.cn/models/ZhipuAI/GLM-4.7
@@ -139,44 +136,31 @@ weight_download:
       pip install modelscope
       modelscope download --model ZhipuAI/GLM-4.7
       ```
-- weight_version: GLM-4.7 W8A8 (with MTP)
+- weight_version: GLM-4.7-W8A8-floatmtp
   sources:
   - source: ModelScope
-    url: https://modelscope.cn/models/Eco-Tech/GLM-4.7-W8A8-floatmtp
+    url: https://www.modelscope.cn/models/Eco-Tech/GLM-4.7-W8A8-floatmtp
     command: |-
       ```bash
       pip install modelscope
       modelscope download --model Eco-Tech/GLM-4.7-W8A8-floatmtp
       ```
+
 prerequisites:
 - title: Model Weight
   content: |-
-    The following model variants are available. It is recommended to download the model weight to a shared directory accessible to all nodes.
+    It is recommended to download the model weight to the shared directory of multiple nodes, such as `/root/.cache/`. The quantized variant used by the deployment commands below is `GLM-4.7-w8a8-with-float-mtp` (tutorial §3.1/§5.1).
 
     > **Known weight-repo schema issue (one-line manual step required):** the published
     > `Eco-Tech/GLM-4.7-W8A8-floatmtp` repo ships a `config.json` whose `quantization_config`
     > uses the new msModelSlim export schema (per-layer dict, no `quant_method` key). Current
     > vllm-ascend images reject it at startup ("Quantization method specified in the model
-    > config (None) does not match ..."). Working procedure (verified on both v0.23.0-a3
-    > and nightly): remove the `quantization_config` key from `config.json` (keep a `.bak`
-    > backup) and pass `--quantization ascend` so quantization loading is taken over by the
-    > CLI — matching the older-format weight repos this tutorial was verified with. An
-    > upstream issue against the weights repo will be filed to restore the legacy schema
-    > or document the removal; until then, this one-line preparation step
-    > is required for reproducibility.
-
-    | Model | Hardware Requirement | Download |
-    |-------|---------------------|----------|
-    | GLM-4.5 (BF16) | Atlas 800I A3 (64G×16) × 1 | [Download](https://www.modelscope.cn/models/ZhipuAI/GLM-4.5) |
-    | GLM-4.5-w8a8 | Atlas 800I A3 (64G×16) × 1<br>Atlas 800I A2 (64G×8) × 1 | [Download](https://modelers.cn/models/Modelers_Park/GLM-4.5-w8a8) |
-    | GLM-4.6 (BF16) | Atlas 800I A3 (64G×16) × 1 | [Download](https://www.modelscope.cn/models/ZhipuAI/GLM-4.6) |
-    | GLM-4.6-w8a8 | Atlas 800I A3 (64G×16) × 1<br>Atlas 800I A2 (64G×8) × 1 | [Download](https://modelers.cn/models/Modelers_Park/GLM-4.6-w8a8) |
-    | GLM-4.7 (BF16) | Atlas 800I A3 (64G×16) × 1 | [Download](https://www.modelscope.cn/models/ZhipuAI/GLM-4.7) |
-    | GLM-4.7-w8a8 | Atlas 800I A3 (64G×16) × 1<br>Atlas 800I A2 (64G×8) × 1 | [Download](https://modelscope.cn/models/Eco-Tech/GLM-4.7-W8A8-floatmtp) |
-
-    These are the recommended numbers of cards, which can be adjusted according to the actual situation.
-
-    > **Note**: GLM-4.6 has no pre-quantized MTP weights: none were published while vLLM lacked GLM-4.6 MTP support. Support has since landed, so MTP weights can now be added to GLM-4.6 quantized weights with the published [quantization scheme](https://ai.gitcode.com/Ascend-SACT/GLM-4.5-w8a8) (tutorial §3.1).
+    > config (None) does not match ..."). Working procedure (verified on v0.23.0-a3, v0.30.0
+    > and nightly images): remove the `quantization_config` key from `config.json` (keep a
+    > `.bak` backup) and pass `--quantization ascend` so quantization loading is taken over
+    > by the CLI — the quantization info is carried by the checkpoint's
+    > `quant_model_description.json`. This one-line preparation step is required for
+    > reproducibility until the weights repo is fixed.
 - title: Verify Multi-node Communication
   content: |-
     If you want to deploy a multi-node environment, you need to verify multi-node communication according to [verify multi-node communication environment](https://docs.vllm.ai/projects/ascend/en/latest/installation.html#verify-multi-node-communication).
@@ -184,23 +168,13 @@ env_setup:
   container:
     A3:
       content: |-
-        You can use the official all-in-one Docker image for GLM-4.x models.
+        Start the docker image on each node (tutorial §4).
 
-        **Docker Pull:**
-
-        ```bash
-        docker pull quay.io/ascend/vllm-ascend:v0.23.0.post1-a3
-        ```
-
-        **Docker Run:**
-
-        ```bash
-
+        ```shell
         export IMAGE=quay.io/ascend/vllm-ascend:v0.23.0.post1-a3
-
-        docker run \
-            --name vllm-ascend-env \
-            --shm-size=128g \
+        docker run --rm \
+            --name vllm-ascend \
+            --shm-size=1g \
             --net=host \
             --privileged=true \
             --device /dev/davinci0 \
@@ -222,40 +196,24 @@ env_setup:
             --device /dev/davinci_manager \
             --device /dev/devmm_svm \
             --device /dev/hisi_hdc \
-            -v /usr/local/Ascend/driver:/usr/local/Ascend/driver \
             -v /usr/local/dcmi:/usr/local/dcmi \
+            -v /usr/local/Ascend/driver/tools/hccn_tool:/usr/local/Ascend/driver/tools/hccn_tool \
             -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \
+            -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \
+            -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info \
             -v /etc/ascend_install.info:/etc/ascend_install.info \
-            -v /usr/local/sbin:/usr/local/sbin \
-            -v /home:/home \
-            -v /data:/data \
-            -v /tmp:/tmp \
-            -v /mnt:/mnt \
-            -v /usr/share/zoneinfo/Asia/Shanghai:/etc/localtime \
-            -v /root:/host_root \
-            -it -d $IMAGE bash
+            -v /root/.cache:/root/.cache \
+            -it $IMAGE bash
         ```
-
-        > **Note**: A3 has 8 NPUs with a dual-die design (16 chips total: `/dev/davinci[0-15]`).
     A2:
       content: |-
-        You can use the official all-in-one Docker image for GLM-4.x models.
+        Start the docker image on each node (tutorial §4).
 
-        **Docker Pull:**
-
-        ```bash
-        docker pull quay.io/ascend/vllm-ascend:v0.23.0.post1
-        ```
-
-        **Docker Run:**
-
-        ```bash
-
+        ```shell
         export IMAGE=quay.io/ascend/vllm-ascend:v0.23.0.post1
-
-        docker run \
-            --name vllm-ascend-env \
-            --shm-size=128g \
+        docker run --rm \
+            --name vllm-ascend \
+            --shm-size=1g \
             --net=host \
             --privileged=true \
             --device /dev/davinci0 \
@@ -269,34 +227,18 @@ env_setup:
             --device /dev/davinci_manager \
             --device /dev/devmm_svm \
             --device /dev/hisi_hdc \
-            -v /usr/local/Ascend/driver:/usr/local/Ascend/driver \
             -v /usr/local/dcmi:/usr/local/dcmi \
+            -v /usr/local/Ascend/driver/tools/hccn_tool:/usr/local/Ascend/driver/tools/hccn_tool \
             -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \
+            -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \
+            -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info \
             -v /etc/ascend_install.info:/etc/ascend_install.info \
-            -v /usr/local/sbin:/usr/local/sbin \
-            -v /home:/home \
-            -v /data:/data \
-            -v /tmp:/tmp \
-            -v /mnt:/mnt \
-            -v /usr/share/zoneinfo/Asia/Shanghai:/etc/localtime \
-            -v /root:/host_root \
-            -it -d $IMAGE bash
+            -v /root/.cache:/root/.cache \
+            -it $IMAGE bash
         ```
-
-        The default workdir is `/workspace`. vLLM and vLLM-Ascend are installed as Python packages in site-packages.
-
-        **Installation Verification:**
-
-        After starting the container, run the following command to verify the installation:
-
-        ```bash
-        docker ps | grep vllm-ascend-env
-        ```
-
-        Expected result: The container is listed with status `Up`.
   pip:
     content: |-
-      If you prefer not to use the Docker image, you can build from source. Install vLLM from source first:
+      If you don't want to use the docker image as above, you can also build all from source. Install vLLM from source first:
 
       1. Clone and install vLLM:
 
@@ -325,420 +267,129 @@ env_setup:
       > **Note**: If deploying a multi-node environment, set up the environment on each node.
 
       For more details, please refer to the [Installation Guide](https://docs.vllm.ai/projects/ascend/en/latest/installation.html).
+
+config_params:
+  max_model_len:
+    default: 133000
+    type: number
+    description: "Maximum context length (input + output tokens); set it according to your actual scenario"
+  max_num_seqs:
+    default: 16
+    type: number
+    description: "Maximum concurrent sequences"
+  max_num_batched_tokens:
+    default: 8192
+    type: number
+    description: "Maximum batched tokens per scheduler iteration"
+  gpu_memory_utilization:
+    default: 0.9
+    type: number
+    description: "NPU memory fraction available for KV cache"
+
+extra_config:
+- key: fusion_ops_gmmswigluquant
+  label: "fusion_ops_gmmswigluquant=false"
+
 scenarios:
 - npu: Atlas 800I A3
   precision: W8A8
   deployment: Single-Node
-  case: Long Context High Concurrency (>4)
+  case: Tutorial Baseline (dp2 tp8)
+  tags: [a3-single]
+  strategy: single_node
   default_configs:
   - fusion_ops_gmmswigluquant
   config_params:
-    data_parallel_size:
-      default: 2
+    max_model_len:
+      default: 133000
       type: number
-      description: "Data parallel size; dp2 is recommended for long-context high concurrency, low latency, and high-throughput short sequences"
-    tensor_parallel_size:
-      default: 8
-      type: number
-      description: "Tensor parallel size; tp8 is recommended for long-context high concurrency, low latency, and high-throughput short sequences"
-  steps:
-  - title: Start the server
-    content: |-
-      Single-node deployment for GLM-4.7 W8A8 quantized model on Atlas 800I A3. This option targets long-context high-concurrency (>4) scenarios; the recommended layout is `dp2 tp8`.
-
-      ```bash
-      export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
-      export HCCL_OP_EXPANSION_MODE="AIV"
-      export HCCL_BUFFSIZE=512
-      export OMP_PROC_BIND=false
-      export OMP_NUM_THREADS=1
-      export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
-      export VLLM_ASCEND_BALANCE_SCHEDULING=1
-      export VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1
-
-      vllm serve your_model_path \
-          --served-model-name glm \
-          --trust-remote-code \
-          --max-num-seqs {{max_num_seqs}} \
-          --max-model-len {{max_model_len}} \
-          --max-num-batched-tokens {{max_num_batched_tokens}} \
-          --data-parallel-size {{data_parallel_size}} \
-          --tensor-parallel-size {{tensor_parallel_size}} \
-          --enable-expert-parallel \
-          --quantization ascend \
-          --gpu-memory-utilization {{gpu_memory_utilization}} \
-          {{spec_decoding}} \
-          {{compilation_config}} \
-          --additional-config '{"enable_shared_expert_dp": true, "ascend_fusion_config": {%%CONFIG:fusion_ops_gmmswigluquant%%"fusion_ops_gmmswigluquant": false%%/CONFIG:fusion_ops_gmmswigluquant%%}}' \
-          --seed 1024 \
-          --port 8000
-      ```
-
-      > - `--quantization ascend`: required for W8A8 quantized models. Remove this parameter when using BF16 weights.
-      > - `--speculative-config`: configures MTP speculative decoding to accelerate inference.
-      > - `fusion_ops_gmmswigluquant`: should be `false` when the total number of NPUs is <= 16 due to performance degradation.
-      > - For long-context low-concurrency (<=4) scenarios, recommend `dp1 tp16`; for long-context high-concurrency (>4), low-latency short sequences, and high-throughput short sequences, recommend `dp2 tp8`.
-      > - `max-model-len` and `max-num-seqs` should be set according to the actual scenario.
-
-      For parameter details, refer to:
-
-      - [vLLM CLI documentation](https://docs.vllm.ai/en/stable/cli/) — standard serve parameters
-      - [Environment Variables](https://docs.vllm.ai/projects/ascend/en/latest/user_guide/configuration/env_vars.html) — Ascend-specific environment variables
-      - [Additional Configuration](https://docs.vllm.ai/projects/ascend/en/latest/user_guide/configuration/additional_config.html) — `--additional-config` format and options
-  - title: Service Verification
-    content: |-
-      After the service is started, verify it is running by sending a prompt. Refer to the verification section below for a usage example.
-- npu: Atlas 800I A3
-  precision: W8A8
-  deployment: Single-Node
-  case: Long Context Low Concurrency (<=4)
-  default_configs:
-  - fusion_ops_gmmswigluquant
-  config_params:
+      description: "Maximum context length; the tutorial single-node example uses 133000"
     max_num_seqs:
-      default: 4
-      type: number
-      description: "Use <=4 concurrent sequences for long-context low-concurrency serving to prioritize KV cache capacity"
-    data_parallel_size:
-      default: 1
-      type: number
-      description: "dp1 is recommended for long-context low concurrency"
-    tensor_parallel_size:
       default: 16
       type: number
-      description: "tp16 is recommended for long-context low concurrency"
+      description: "Maximum concurrent sequences"
+    max_num_batched_tokens:
+      default: 8192
+      type: number
+      description: "Maximum batched tokens per scheduler iteration"
+    gpu_memory_utilization:
+      default: 0.9
+      type: number
+      description: "NPU memory fraction available for KV cache"
   steps:
   - title: Start the server
     content: |-
-      Long-context low-concurrency deployment for GLM-4.7 W8A8 quantized model on Atlas 800I A3, using the recommended `dp1 tp16` layout.
+      Single-node deployment of the `GLM-4.7-w8a8-with-float-mtp` quantized model on one Atlas 800I A3 (64G × 16) or one Atlas 800I A2 (64G × 8), per tutorial §5.1. In low-latency scenarios, the tutorial recommends this single-machine deployment.
 
       ```bash
-      export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
-      export HCCL_OP_EXPANSION_MODE="AIV"
       export HCCL_BUFFSIZE=512
       export OMP_PROC_BIND=false
       export OMP_NUM_THREADS=1
       export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+      export HCCL_OP_EXPANSION_MODE=AIV
       export VLLM_ASCEND_BALANCE_SCHEDULING=1
       export VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1
 
-      vllm serve your_model_path \
-          --served-model-name glm \
-          --trust-remote-code \
-          --max-num-seqs {{max_num_seqs}} \
-          --max-model-len {{max_model_len}} \
-          --max-num-batched-tokens {{max_num_batched_tokens}} \
-          --data-parallel-size {{data_parallel_size}} \
-          --tensor-parallel-size {{tensor_parallel_size}} \
-          --enable-expert-parallel \
-          --quantization ascend \
-          --gpu-memory-utilization {{gpu_memory_utilization}} \
-          {{spec_decoding}} \
-          {{compilation_config}} \
-          --additional-config '{"enable_shared_expert_dp": true, "ascend_fusion_config": {%%CONFIG:fusion_ops_gmmswigluquant%%"fusion_ops_gmmswigluquant": false%%/CONFIG:fusion_ops_gmmswigluquant%%}}' \
-          --seed 1024 \
-          --port 8000
+      vllm serve Eco-Tech/GLM-4.7-W8A8-floatmtp \
+        --data-parallel-size 2 \
+        --tensor-parallel-size 8 \
+        --enable-expert-parallel \
+        --seed 1024 \
+        --served-model-name glm \
+        --max-model-len {{max_model_len}} \
+        --max-num-batched-tokens {{max_num_batched_tokens}} \
+        --max-num-seqs {{max_num_seqs}} \
+        --quantization ascend \
+        --trust-remote-code \
+        --gpu-memory-utilization {{gpu_memory_utilization}} \
+        {{spec_decoding}} \
+        {{compilation_config}} \
+        --additional-config '{"enable_shared_expert_dp": true, "ascend_fusion_config": {%%CONFIG:fusion_ops_gmmswigluquant%%"fusion_ops_gmmswigluquant": false%%/CONFIG:fusion_ops_gmmswigluquant%%}}' \
+        --port 8000
       ```
 
-      > - `--quantization ascend`: required for W8A8 quantized models. Remove this parameter when using BF16 weights.
-      > - `--speculative-config`: configures MTP speculative decoding to accelerate inference.
-      > - `fusion_ops_gmmswigluquant`: should be `false` when the total number of NPUs is <= 16 due to performance degradation.
-      > - `max-model-len` and `max-num-seqs` should be set according to the actual scenario.
+      > - `fusion_ops_gmmswigluquant`: the performance of the GmmSwigluQuant fusion operator tends to degrade when the total number of NPUs is ≤ 16, so it is disabled (`false`) in the default config.
+      > - `VLLM_ASCEND_ENABLE_FLASHCOMM1`: due to the FD feature of the FIA operator being invalidated by padding data, the tutorial recommends disabling `flashcomm1` for long-sequence (≥16k) and low-concurrency (≤8 batch size) scenarios. It is therefore not set in the command above.
+      > - `max-model-len` and `max-num-seqs` should be set according to the actual usage scenario.
   - title: Service Verification
     content: |-
-      After the service is started, verify it is running by sending a prompt. Refer to the verification section below for a usage example.
-- npu: Atlas 800I A3
-  precision: W8A8
-  deployment: Single-Node
-  case: Low-Latency Short Sequences
-  default_configs:
-  - fusion_ops_gmmswigluquant
-  config_params:
-    data_parallel_size:
-      default: 2
-      type: number
-      description: "dp2 is recommended for low-latency short sequences"
-    tensor_parallel_size:
-      default: 8
-      type: number
-      description: "tp8 is recommended for low-latency short sequences"
-  steps:
-  - title: Start the server
-    content: |-
-      Low-latency short-sequence deployment for GLM-4.7 W8A8 quantized model on Atlas 800I A3, using the recommended `dp2 tp8` layout.
+      After the service is started, verify it is running by sending a prompt. Refer to the Verification section below for a usage example.
 
-      ```bash
-      export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
-      export HCCL_OP_EXPANSION_MODE="AIV"
-      export HCCL_BUFFSIZE=512
-      export OMP_PROC_BIND=false
-      export OMP_NUM_THREADS=1
-      export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
-      export VLLM_ASCEND_BALANCE_SCHEDULING=1
-      export VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1
+      Quick check with the lane's served name `glm`:
 
-      vllm serve your_model_path \
-          --served-model-name glm \
-          --trust-remote-code \
-          --max-num-seqs {{max_num_seqs}} \
-          --max-model-len {{max_model_len}} \
-          --max-num-batched-tokens {{max_num_batched_tokens}} \
-          --data-parallel-size {{data_parallel_size}} \
-          --tensor-parallel-size {{tensor_parallel_size}} \
-          --enable-expert-parallel \
-          --quantization ascend \
-          --gpu-memory-utilization {{gpu_memory_utilization}} \
-          {{spec_decoding}} \
-          {{compilation_config}} \
-          --additional-config '{"enable_shared_expert_dp": true, "ascend_fusion_config": {%%CONFIG:fusion_ops_gmmswigluquant%%"fusion_ops_gmmswigluquant": false%%/CONFIG:fusion_ops_gmmswigluquant%%}}' \
-          --seed 1024 \
-          --port 8000
+      ```shell
+      curl -H "Accept: application/json" \
+          -H "Content-type: application/json" \
+          -X POST \
+          -d '{"model": "glm", "messages": [{"role": "user", "content": "The future of AI is"}], "stream": false, "temperature": 0, "max_tokens": 200}' \
+          http://<node0_ip>:8000/v1/chat/completions
       ```
-
-      > - Low-latency short sequences recommend `dp2 tp8`.
-      > - `max-model-len` and `max-num-seqs` should be set according to the actual scenario.
-  - title: Service Verification
-    content: |-
-      After the service is started, verify it is running by sending a prompt. Refer to the verification section below for a usage example.
-- npu: Atlas 800I A3
-  precision: W8A8
-  deployment: Single-Node
-  case: High-Throughput Short Sequences
-  default_configs:
-  - fusion_ops_gmmswigluquant
-  config_params:
-    data_parallel_size:
-      default: 2
-      type: number
-      description: "dp2 is recommended for high-throughput short sequences"
-    tensor_parallel_size:
-      default: 8
-      type: number
-      description: "tp8 is recommended for high-throughput short sequences"
-  steps:
-  - title: Start the server
-    content: |-
-      High-throughput short-sequence deployment for GLM-4.7 W8A8 quantized model on Atlas 800I A3, using the recommended `dp2 tp8` layout.
-
-      ```bash
-      export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
-      export HCCL_OP_EXPANSION_MODE="AIV"
-      export HCCL_BUFFSIZE=512
-      export OMP_PROC_BIND=false
-      export OMP_NUM_THREADS=1
-      export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
-      export VLLM_ASCEND_BALANCE_SCHEDULING=1
-      export VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1
-
-      vllm serve your_model_path \
-          --served-model-name glm \
-          --trust-remote-code \
-          --max-num-seqs {{max_num_seqs}} \
-          --max-model-len {{max_model_len}} \
-          --max-num-batched-tokens {{max_num_batched_tokens}} \
-          --data-parallel-size {{data_parallel_size}} \
-          --tensor-parallel-size {{tensor_parallel_size}} \
-          --enable-expert-parallel \
-          --quantization ascend \
-          --gpu-memory-utilization {{gpu_memory_utilization}} \
-          {{spec_decoding}} \
-          {{compilation_config}} \
-          --additional-config '{"enable_shared_expert_dp": true, "ascend_fusion_config": {%%CONFIG:fusion_ops_gmmswigluquant%%"fusion_ops_gmmswigluquant": false%%/CONFIG:fusion_ops_gmmswigluquant%%}}' \
-          --seed 1024 \
-          --port 8000
-      ```
-
-      > - High-throughput short sequences recommend `dp2 tp8`.
-      > - `max-model-len` and `max-num-seqs` should be set according to the actual scenario.
-  - title: Service Verification
-    content: |-
-      After the service is started, verify it is running by sending a prompt. Refer to the verification section below for a usage example.
-- npu: Atlas 800I A2
-  precision: W8A8
-  deployment: Single-Node
-  case: Multi Card
-  default_configs:
-  - fusion_ops_gmmswigluquant
-  config_params:
-    tensor_parallel_size:
-      default: 8
-      type: number
-      description: "A2 single-node serving uses tp8 by default to cover all 8 NPUs"
-  steps:
-  - title: Start the server
-    content: |-
-      Single-node deployment for GLM-4.7 W8A8 quantized model on Atlas 800I A2.
-
-      ```bash
-      export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7
-      export HCCL_OP_EXPANSION_MODE="AIV"
-      export HCCL_BUFFSIZE=512
-      export OMP_PROC_BIND=false
-      export OMP_NUM_THREADS=1
-      export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
-      export VLLM_ASCEND_BALANCE_SCHEDULING=1
-      export VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1
-
-      vllm serve your_model_path \
-          --served-model-name glm \
-          --trust-remote-code \
-          --max-num-seqs {{max_num_seqs}} \
-          --max-model-len {{max_model_len}} \
-          --max-num-batched-tokens {{max_num_batched_tokens}} \
-          --tensor-parallel-size {{tensor_parallel_size}} \
-          --enable-expert-parallel \
-          --quantization ascend \
-          --gpu-memory-utilization {{gpu_memory_utilization}} \
-          {{spec_decoding}} \
-          {{compilation_config}} \
-          --additional-config '{"enable_shared_expert_dp": true, "ascend_fusion_config": {%%CONFIG:fusion_ops_gmmswigluquant%%"fusion_ops_gmmswigluquant": false%%/CONFIG:fusion_ops_gmmswigluquant%%}}' \
-          --seed 1024 \
-          --port 8000
-      ```
-
-      > - A2 has 8 NPUs, so `--tensor-parallel-size 8` uses all available NPUs.
-      > - `--quantization ascend`: required for W8A8 quantized models. Remove this parameter when using BF16 weights.
-      > - `--speculative-config`: configures MTP speculative decoding to accelerate inference.
-      > - `fusion_ops_gmmswigluquant`: should be `false` when the total number of NPUs is <= 16 due to performance degradation.
-      > - `max-model-len` and `max-num-seqs` should be set according to the actual scenario.
-  - title: Service Verification
-    content: |-
-      After the service is started, verify it is running by sending a prompt. Refer to the verification section below for a usage example.
-- npu: Atlas 800I A3
-  precision: BF16
-  deployment: Multi-Node
-  case: Multi Node
-  default_configs:
-  - fusion_ops_gmmswigluquant
-  config_params:
-    max_model_len:
-      default: 140000
-      type: number
-      description: "Default context length for the BF16 multi-node example; adjust it for your input/output length"
-    tensor_parallel_size:
-      default: 16
-      type: number
-      description: "The BF16 multi-node example uses tp16 by default"
-  steps:
-  - title: Start the server
-    content: |-
-      Multi-node deployment for GLM-4.7 BF16 model on Atlas 800I A3 (2 nodes).
-
-      **Node 0:**
-
-      ```bash
-      export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
-      export HCCL_OP_EXPANSION_MODE="AIV"
-      export HCCL_BUFFSIZE=512
-      export OMP_PROC_BIND=false
-      export OMP_NUM_THREADS=1
-      export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
-      export VLLM_ASCEND_BALANCE_SCHEDULING=1
-      export VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1
-      export HCCL_IF_IP=<node0_ip>
-      export GLOO_SOCKET_IFNAME=<nic_name>
-      export TP_SOCKET_IFNAME=<nic_name>
-      export HCCL_SOCKET_IFNAME=<nic_name>
-
-      vllm serve your_model_path \
-          --served-model-name glm \
-          --trust-remote-code \
-          --max-num-seqs {{max_num_seqs}} \
-          --max-model-len {{max_model_len}} \
-          --max-num-batched-tokens {{max_num_batched_tokens}} \
-          --data-parallel-size 2 \
-          --data-parallel-size-local 1 \
-          --data-parallel-start-rank 0 \
-          --data-parallel-address <node0_ip> \
-          --data-parallel-rpc-port 13389 \
-          --tensor-parallel-size {{tensor_parallel_size}} \
-          --enable-expert-parallel \
-          --gpu-memory-utilization {{gpu_memory_utilization}} \
-          {{spec_decoding}} \
-          {{compilation_config}} \
-          --additional-config '{"enable_shared_expert_dp": true, "ascend_fusion_config": {%%CONFIG:fusion_ops_gmmswigluquant%%"fusion_ops_gmmswigluquant": false%%/CONFIG:fusion_ops_gmmswigluquant%%}}' \
-          --seed 1024 \
-          --port 8000
-      ```
-
-      **Node 1:**
-
-      ```bash
-      export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
-      export HCCL_OP_EXPANSION_MODE="AIV"
-      export HCCL_BUFFSIZE=512
-      export OMP_PROC_BIND=false
-      export OMP_NUM_THREADS=1
-      export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
-      export VLLM_ASCEND_BALANCE_SCHEDULING=1
-      export VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1
-      export HCCL_IF_IP=<node1_ip>
-      export GLOO_SOCKET_IFNAME=<nic_name>
-      export TP_SOCKET_IFNAME=<nic_name>
-      export HCCL_SOCKET_IFNAME=<nic_name>
-
-      vllm serve your_model_path \
-          --served-model-name glm \
-          --trust-remote-code \
-          --max-num-seqs {{max_num_seqs}} \
-          --max-model-len {{max_model_len}} \
-          --max-num-batched-tokens {{max_num_batched_tokens}} \
-          --data-parallel-size 2 \
-          --data-parallel-size-local 1 \
-          --data-parallel-start-rank 1 \
-          --data-parallel-address <node0_ip> \
-          --data-parallel-rpc-port 13389 \
-          --tensor-parallel-size {{tensor_parallel_size}} \
-          --enable-expert-parallel \
-          --headless \
-          --gpu-memory-utilization {{gpu_memory_utilization}} \
-          {{spec_decoding}} \
-          {{compilation_config}} \
-          --additional-config '{"enable_shared_expert_dp": true, "ascend_fusion_config": {%%CONFIG:fusion_ops_gmmswigluquant%%"fusion_ops_gmmswigluquant": false%%/CONFIG:fusion_ops_gmmswigluquant%%}}' \
-          --seed 1024 \
-          --port 8000
-      ```
-
-      > - Replace `<node0_ip>` and `<node1_ip>` with actual node IP addresses.
-      > - Replace `<nic_name>` with the actual network interface name.
-      > - Node 1 requires `--headless` and `--data-parallel-start-rank 1`.
-      > - BF16 weights do not need `--quantization ascend`.
-      > - `max-model-len` and `max-num-seqs` should be set according to the actual scenario.
-  - title: Service Verification
-    content: |-
-      After the service is started, verify it is running by sending a prompt. Refer to the verification section below for a usage example.
 - npu: Atlas 800I A2
   precision: W8A8
   deployment: Multi-Node
-  case: Dual Node W8A8   # tutorial §5.2
-  default_configs:
-  - fusion_ops_gmmswigluquant
-  config_params:
-    max_model_len:
-      default: 140000
-      type: number
-      description: "Context length used by the tutorial A2 dual-node example"
+  case: Dual Node W8A8 (dp2 tp8)
+  tags: [a2-dp]
+  strategy: multi_node_dp
   steps:
-  - title: Start the server (node 0; Node 1 differences below)
+  - title: Start the server (node 0)
     content: |-
-      Dual-node W8A8 deployment on Atlas 800I A2 for GLM-4.7 (tutorial §5.2). While prior
-      documentation advises against multi-node on A2, this configuration is supported for
-      GLM-4.x when required. Execute on each node; Node 1 adds `--headless` and
-      `--data-parallel-start-rank 1`.
+      Dual-node deployment for GLM-4.7 W8A8 on Atlas 800I A2 (64G × 8), per tutorial §5.2 (the §5.2 example uses `--max-model-len 140000`; the model context length is 133000). While the previous documentation advises against multi-node deployment on the Atlas 800I A2 platform, this configuration can still be implemented for GLM-4.x if required. Run on node 0:
 
       ```bash
-      local_ip="xxxx"      # this node's IP, obtained via ifconfig
-      nic_name="xxxx"      # NIC matching local_ip
-      node0_ip="xxxx"      # node 0 IP (needed on node 1 only)
+      # this obtained through ifconfig
+      # nic_name is the network interface name corresponding to local_ip of the current node
+      nic_name="xxxx"
+      local_ip="xxxx"
+
       export HCCL_IF_IP=$local_ip
-      export GLOO_SOCKET_IFNAME=$nic_name    # nic matching $local_ip
+      export GLOO_SOCKET_IFNAME=$nic_name
       export TP_SOCKET_IFNAME=$nic_name
       export HCCL_SOCKET_IFNAME=$nic_name
       export HCCL_BUFFSIZE=512
       export OMP_PROC_BIND=false
       export OMP_NUM_THREADS=1
       export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
-      export HCCL_OP_EXPANSION_MODE="AIV"
+      export HCCL_OP_EXPANSION_MODE=AIV
       export VLLM_ASCEND_BALANCE_SCHEDULING=1
       export VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1
 
@@ -753,7 +404,7 @@ scenarios:
         --tensor-parallel-size 8 \
         --enable-expert-parallel \
         --seed 1024 \
-        --max-model-len {{max_model_len}} \
+        --max-model-len 140000 \
         --max-num-batched-tokens 8192 \
         --max-num-seqs 16 \
         --quantization ascend \
@@ -765,217 +416,398 @@ scenarios:
         --served-model-name glm47 \
         --speculative-config '{"num_speculative_tokens": 3, "method":"mtp", "enforce_eager": true}' \
         --compilation-config '{"cudagraph_capture_sizes": [1,2,4,8,16,32,64,128,256,512], "cudagraph_mode": "FULL_DECODE_ONLY"}' \
-        --additional-config '{"enable_shared_expert_dp": true, "ascend_fusion_config": {%%CONFIG:fusion_ops_gmmswigluquant%%"fusion_ops_gmmswigluquant": false%%/CONFIG:fusion_ops_gmmswigluquant%%}}'
+        --additional-config '{"enable_shared_expert_dp": true, "ascend_fusion_config": {"fusion_ops_gmmswigluquant": false}}'
       ```
+  - title: Start the server (node 1)
+    content: |-
+      Run on node 1. Node 1 adds `--headless` and `--data-parallel-start-rank 1`, and points `--data-parallel-address` at node 0:
 
-      > - Node 1 differences vs the block above: use `--data-parallel-start-rank 1`, add
-      >   `--headless`, and set `--data-parallel-address $node0_ip` (tutorial §5.2).
-      > - Replace `local_ip`/`nic_name`/`node0_ip` with the actual per-node values.
-      > - Service verification: the server registers `glm47` on port 8004 — query
-      >   `http://<node_ip>:8004/v1/chat/completions` with `"model": "glm47"`.
+      ```bash
+      # this obtained through ifconfig
+      # nic_name is the network interface name corresponding to local_ip of the current node
+      nic_name="xxxx"
+      local_ip="xxxx"
+      node0_ip="xxxx" # same as the local_ip address in node 0
+
+      export HCCL_IF_IP=$local_ip
+      export GLOO_SOCKET_IFNAME=$nic_name
+      export TP_SOCKET_IFNAME=$nic_name
+      export HCCL_SOCKET_IFNAME=$nic_name
+      export HCCL_BUFFSIZE=512
+      export OMP_PROC_BIND=false
+      export OMP_NUM_THREADS=1
+      export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+      export HCCL_OP_EXPANSION_MODE=AIV
+      export VLLM_ASCEND_BALANCE_SCHEDULING=1
+      export VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1
+
+      vllm serve Eco-Tech/GLM-4.7-W8A8-floatmtp \
+        --host 0.0.0.0 \
+        --port 8004 \
+        --headless \
+        --data-parallel-size 2 \
+        --data-parallel-size-local 1 \
+        --data-parallel-start-rank 1 \
+        --data-parallel-address $node0_ip \
+        --data-parallel-rpc-port 13389 \
+        --tensor-parallel-size 8 \
+        --enable-expert-parallel \
+        --seed 1024 \
+        --max-model-len 140000 \
+        --max-num-batched-tokens 8192 \
+        --max-num-seqs 16 \
+        --quantization ascend \
+        --trust-remote-code \
+        --gpu-memory-utilization 0.9 \
+        --enable-auto-tool-choice \
+        --reasoning-parser glm45 \
+        --tool-call-parser glm47 \
+        --served-model-name glm47 \
+        --speculative-config '{"num_speculative_tokens": 3, "method":"mtp", "enforce_eager": true}' \
+        --compilation-config '{"cudagraph_capture_sizes": [1,2,4,8,16,32,64,128,256,512], "cudagraph_mode": "FULL_DECODE_ONLY"}' \
+        --additional-config '{"enable_shared_expert_dp": true, "ascend_fusion_config": {"fusion_ops_gmmswigluquant": false}}'
+      ```
+  - title: Service Verification
+    content: |-
+      After both nodes are started, send requests to node 0 (port 8004) with `"model": "glm47"`, matching the `--served-model-name` of this lane. Refer to the Verification section below for the request format.
+
+      Quick check with the lane's served name `glm47` and port 8004:
+
+      ```shell
+      curl -H "Accept: application/json" \
+          -H "Content-type: application/json" \
+          -X POST \
+          -d '{"model": "glm47", "messages": [{"role": "user", "content": "The future of AI is"}], "stream": false, "temperature": 0, "max_tokens": 200}' \
+          http://<node0_ip>:8004/v1/chat/completions
+      ```
 - npu: Atlas 800I A3
   precision: W8A8
-  deployment: Multi-Node
-  case: 2P2D PD Disaggregation   # tutorial §5.3 text says "2P1D" but its command chain is 2P2D (dp2tp8 x2 + dp8tp4 x2); labeled per commands
-  # no default_configs: the tutorial hardcodes these values and no %%CONFIG%% anchor is used in this scenario
+  deployment: Multi-Node PD Separation
+  case: PD Separation (2P2D)   # tutorial §5.3 text says "2P1D" but its command chain is 2P2D (dp2 tp8 x2 + dp8 tp4 x2); labeled per commands
+  tags: [pd-multinode]
+  strategy: pd_cluster
   steps:
-  - title: Prepare launcher scripts
+  - title: Overview
     content: |-
-      PD disaggregation for GLM-4.7 on 4x Atlas 800I A3 nodes: 2 prefill nodes (dp2 tp8 each)
-      and 2 decode nodes (dp8 tp4 each), with MooncakeConnectorV1 KV transfer and a load-balance
-      proxy. Prepare `launch_online_dp.py` and `run_dp_template.sh` on every node exactly as
-      published in tutorial §5.3
-      ([scripts and full command blocks](https://docs.vllm.ai/projects/ascend/en/v0.23.0/tutorials/models/GLM4.x.html)).
-      Key facts from those scripts, beyond the launch commands below:
-      prefill env uses `HCCL_BUFFSIZE=256` + `ASCEND_A3_ENABLE=1` + `--enforce-eager` +
-      `num_speculative_tokens: 1` (single-node uses 3); decode env adds `HCCL_BUFFSIZE=512`,
-      `TASK_QUEUE_ENABLE=1`, `VLLM_ASCEND_ENABLE_FUSED_MC2=1`,
-      `VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480`, `recompute_scheduler_enable: true`, and
-      `--max-num-batched-tokens 128 --max-num-seqs 4`; the three Mooncake `kv_port` values are
-      30000 (prefill node 0), 30100 (prefill node 1), 30200 (decode nodes).
-      Replace `$node_p0_ip/$node_p1_ip/$node_d0_ip/$node_d1_ip` with the actual node IPs.
-  - title: Launch prefill nodes
+      2P2D PD disaggregation for GLM-4.7 on four Atlas 800I A3 nodes: 2 prefill nodes (dp2 tp8 each) and 2 decode nodes (dp8 tp4 each), with MooncakeConnectorV1 KV transfer and a load-balance proxy (tutorial §5.3).
+
+      Deploy the `launch_online_dp.py` and `run_dp_template.sh` scripts on each node, and the proxy script on the prefill master node:
+
+      - [launch_online_dp.py](https://github.com/vllm-project/vllm-ascend/blob/main/examples/external_online_dp/launch_online_dp.py)
+      - [load_balance_proxy_server_example.py](https://github.com/vllm-project/vllm-ascend/blob/main/examples/disaggregated_prefill_v1/load_balance_proxy_server_example.py)
+
+      Parameter descriptions for `launch_online_dp.py`:
+
+      | Parameter | Type | Required | Default | Description |
+      | --------- | ---- | -------- | ------- | ----------- |
+      | `--dp-size` | int | Yes | - | Data parallel size (total number of DP ranks across all nodes). |
+      | `--tp-size` | int | No | 1 | Tensor parallel size within each DP rank. |
+      | `--dp-size-local` | int | No | (same as `--dp-size`) | Number of DP ranks on the current node. If not set, defaults to `--dp-size`. |
+      | `--dp-rank-start` | int | No | 0 | Starting rank offset for data parallel ranks on this node. |
+      | `--dp-address` | str | Yes | - | IP address of the data parallel master node. |
+      | `--dp-rpc-port` | str | No | 12345 | RPC port for data parallel master communication. |
+      | `--vllm-start-port` | int | No | 9000 | Starting port for each vLLM engine instance on this node. |
+
+      The engine serve commands below are the `run_dp_template.sh` bodies from tutorial §5.3, shown per node verbatim: prefill nodes use `HCCL_BUFFSIZE=256` + `ASCEND_A3_ENABLE=1` + 1-token MTP + `--enforce-eager`; decode nodes add `HCCL_BUFFSIZE=512`, `TASK_QUEUE_ENABLE=1`, `VLLM_ASCEND_ENABLE_FUSED_MC2=1`, `VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480` and `recompute_scheduler_enable`, with 3-token MTP and full decode-only cudagraph. The Mooncake `kv_port` values are 30000 (prefill node 0), 30100 (prefill node 1) and 30200 (decode nodes).
+  - title: Configure prefill nodes
     content: |-
-      On each prefill node (tutorial §5.3):
+      Prefill node 0 (tutorial §5.3). Set `nic_name`/`local_ip` to your own values:
 
       ```bash
+      nic_name="xxxx" # change to your own nic name
+      local_ip="xxxx" # change to your own ip
+
+      export HCCL_IF_IP=$local_ip
+      export GLOO_SOCKET_IFNAME=$nic_name
+      export TP_SOCKET_IFNAME=$nic_name
+      export HCCL_SOCKET_IFNAME=$nic_name
+
+      export HCCL_BUFFSIZE=256
+      export HCCL_OP_EXPANSION_MODE="AIV"
+      export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+      export OMP_PROC_BIND=false
+      export OMP_NUM_THREADS=1
+      export ASCEND_AGGREGATE_ENABLE=1
+      export ASCEND_TRANSPORT_PRINT=1
+      export ACL_OP_INIT_MODE=1
+      export ASCEND_A3_ENABLE=1
+      export VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1
+      export ASCEND_RT_VISIBLE_DEVICES=$1
+      export LD_LIBRARY_PATH=/usr/local/Ascend/ascend-toolkit/latest/python/site-packages/mooncake:$LD_LIBRARY_PATH
+
+      vllm serve Eco-Tech/GLM-4.7-W8A8-floatmtp \
+          --host 0.0.0.0 \
+          --port $2 \
+          --data-parallel-size $3 \
+          --data-parallel-rank $4 \
+          --data-parallel-address $5 \
+          --data-parallel-rpc-port $6 \
+          --tensor-parallel-size $7 \
+          --enable-expert-parallel \
+          --seed 1024 \
+          --served-model-name glm \
+          --max-model-len 133000 \
+          --max-num-batched-tokens 8192 \
+          --trust-remote-code \
+          --max-num-seqs 64 \
+          --gpu-memory-utilization 0.9 \
+          --quantization ascend \
+          --enforce-eager \
+          --speculative-config '{"num_speculative_tokens": 1, "method":"mtp", "enforce_eager": true}' \
+          --profiler-config '{"profiler": "torch", "torch_profiler_dir": "./vllm_profile", "torch_profiler_with_stack": false}' \
+          --additional-config '{"enable_shared_expert_dp": true, "ascend_fusion_config": {"fusion_ops_gmmswigluquant": false}}' \
+          --kv-transfer-config \
+          '{"kv_connector": "MooncakeConnectorV1",
+          "kv_role": "kv_producer",
+          "kv_port": "30000",
+          "kv_connector_extra_config": {
+                      "prefill": {
+                              "dp_size": 2,
+                              "tp_size": 8
+                      },
+                      "decode": {
+                              "dp_size": 8,
+                              "tp_size": 4
+                      }
+              }
+          }' 2>&1
+      ```
+
+      Prefill node 1 uses the same command with `local_ip` set to its own IP and `kv_port` set to `30100` (tutorial §5.3).
+  - title: Configure decode nodes
+    content: |-
+      Decode node 0 (tutorial §5.3):
+
+      ```bash
+      nic_name="xxxx" # change to your own nic name
+      local_ip="xxxx" # change to your own ip
+
+      export HCCL_IF_IP=$local_ip
+      export GLOO_SOCKET_IFNAME=$nic_name
+      export TP_SOCKET_IFNAME=$nic_name
+      export HCCL_SOCKET_IFNAME=$nic_name
+
+      export HCCL_BUFFSIZE=512
+      export HCCL_OP_EXPANSION_MODE="AIV"
+      export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+      export OMP_PROC_BIND=false
+      export OMP_NUM_THREADS=1
+      export ASCEND_AGGREGATE_ENABLE=1
+      export ASCEND_TRANSPORT_PRINT=1
+      export ACL_OP_INIT_MODE=1
+      export ASCEND_A3_ENABLE=1
+      # Timeout (in seconds) for automatically releasing the prefiller's KV cache for a particular request.
+      export VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480
+      export TASK_QUEUE_ENABLE=1
+      export LD_LIBRARY_PATH=/usr/local/Ascend/ascend-toolkit/latest/python/site-packages/mooncake:$LD_LIBRARY_PATH
+      export VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1
+      export VLLM_ASCEND_ENABLE_FUSED_MC2=1
+      export ASCEND_RT_VISIBLE_DEVICES=$1
+
+      vllm serve Eco-Tech/GLM-4.7-W8A8-floatmtp \
+          --host 0.0.0.0 \
+          --port $2 \
+          --data-parallel-size $3 \
+          --data-parallel-rank $4 \
+          --data-parallel-address $5 \
+          --data-parallel-rpc-port $6 \
+          --tensor-parallel-size $7 \
+          --enable-expert-parallel \
+          --seed 1024 \
+          --served-model-name glm \
+          --max-model-len 133000 \
+          --max-num-batched-tokens 128 \
+          --max-num-seqs 4 \
+          --trust-remote-code \
+          --gpu-memory-utilization 0.9 \
+          --quantization ascend \
+          --speculative-config '{"num_speculative_tokens": 3, "method":"mtp", "enforce_eager": true}' \
+          --profiler-config \
+          '{"profiler": "torch",
+          "torch_profiler_dir": "./vllm_profile",
+          "torch_profiler_with_stack": false}' \
+          --compilation-config '{"cudagraph_mode":"FULL_DECODE_ONLY", "cudagraph_capture_sizes":[1,2,4,6,8,10,12,14,16,18,20,24,26,28,30,32,64,128,256,512]}' \
+          --additional-config '{"recompute_scheduler_enable": true, "enable_shared_expert_dp": true, "ascend_fusion_config": {"fusion_ops_gmmswigluquant": false}}' \
+          --kv-transfer-config \
+          '{"kv_connector": "MooncakeConnectorV1",
+          "kv_role": "kv_consumer",
+          "kv_port": "30200",
+          "kv_connector_extra_config": {
+                      "prefill": {
+                              "dp_size": 2,
+                              "tp_size": 8
+                      },
+                      "decode": {
+                              "dp_size": 8,
+                              "tp_size": 4
+                      }
+              }
+          }'
+      ```
+
+      Decode node 1 uses the same command (tutorial §5.3). Both decode nodes register engines with `--served-model-name glm`.
+  - title: Launch servers on each node
+    content: |-
+      Once the scripts and commands above are prepared, start the server with the following commands on each node (tutorial §5.3):
+
+      ```bash
+      # prefill node 0
       python launch_online_dp.py --dp-size 2 --tp-size 8 --dp-size-local 2 --dp-rank-start 0 --dp-address $node_p0_ip --dp-rpc-port 12880 --vllm-start-port 9300
-      ```
-
-      Node 1 uses its own `$node_p1_ip` as `--dp-address`.
-  - title: Launch decode nodes
-    content: |-
-      On decode node 0 (tutorial §5.3):
-
-      ```bash
+      # prefill node 1
+      python launch_online_dp.py --dp-size 2 --tp-size 8 --dp-size-local 2 --dp-rank-start 0 --dp-address $node_p1_ip --dp-rpc-port 12880 --vllm-start-port 9300
+      # decode node 0
       python launch_online_dp.py --dp-size 8 --tp-size 4 --dp-size-local 4 --dp-rank-start 0 --dp-address $node_d0_ip --dp-rpc-port 12778 --vllm-start-port 9300
+      # decode node 1
+      python launch_online_dp.py --dp-size 8 --tp-size 4 --dp-size-local 4 --dp-rank-start 4 --dp-address $node_d0_ip --dp-rpc-port 12778 --vllm-start-port 9300
       ```
 
-      On decode node 1: `--dp-size-local 4 --dp-rank-start 4`, same `--dp-address $node_d0_ip`.
+      Replace `$node_p0_ip`, `$node_p1_ip`, `$node_d0_ip` and `$node_d1_ip` with the actual node IP addresses before running.
   - title: Request forwarding
     content: |-
-      Run the load-balance proxy on any machine (tutorial §5.4), using the repository example
-      [load_balance_proxy_server_example.py](https://github.com/vllm-project/vllm-ascend/blob/main/examples/disaggregated_prefill_v1/load_balance_proxy_server_example.py):
+      To set up request forwarding, run the following script on any machine (tutorial §5.4), using the repository example [load_balance_proxy_server_example.py](https://github.com/vllm-project/vllm-ascend/blob/main/examples/disaggregated_prefill_v1/load_balance_proxy_server_example.py):
 
       ```bash
       unset http_proxy
       unset https_proxy
+
       python load_balance_proxy_server_example.py \
-          --port 8000 --host 0.0.0.0 \
-          --prefiller-hosts $node_p0_ip $node_p0_ip $node_p1_ip $node_p1_ip \
-          --prefiller-ports 9300 9301 9300 9301 \
-          --decoder-hosts $node_d0_ip $node_d0_ip $node_d0_ip $node_d0_ip $node_d1_ip $node_d1_ip $node_d1_ip $node_d1_ip \
-          --decoder-ports 9300 9301 9302 9303 9300 9301 9302 9303
+          --port 8000 \
+          --host 0.0.0.0 \
+          --prefiller-hosts \
+             $node_p0_ip $node_p0_ip \
+             $node_p1_ip $node_p1_ip \
+          --prefiller-ports \
+             9300 9301 \
+             9300 9301 \
+          --decoder-hosts \
+            $node_d0_ip \
+            $node_d0_ip \
+            $node_d0_ip \
+            $node_d0_ip \
+            $node_d1_ip \
+            $node_d1_ip \
+            $node_d1_ip \
+            $node_d1_ip \
+          --decoder-ports \
+            9300 9301 9302 9303 \
+            9300 9301 9302 9303
       ```
 
-      The launcher scripts register the engine under served name `glm` (tutorial §5.3); the
-      proxy on port 8000 is the public entry — send requests with `"model": "glm"` to the proxy.
+      The engines register under the served name `glm`; the proxy on port 8000 is the public entry — send requests with `"model": "glm"` to the proxy.
 
 verification: |-
-  After the service is started, the model can be invoked by sending a prompt.
-
-  **Chat Completions API:**
+  Once your server is started, you can query the model with input prompts (tutorial §6):
 
   ```shell
-  curl http://<server_ip>:<port>/v1/chat/completions \
-      -H "Content-Type: application/json" \
+  curl -H "Accept: application/json" \
+      -H "Content-type: application/json" \
+      -X POST \
       -d '{
           "model": "glm",
-          "messages": [
-              {"role": "user", "content": "Give me a short introduction to large language models."}
-          ],
-          "max_tokens": 256,
-          "temperature": 0
-      }'
+          "messages": [{
+              "role": "user",
+              "content": "The future of AI is"
+          }],
+          "stream": false,
+          "ignore_eos": false,
+          "temperature": 0,
+          "max_tokens": 200
+      }' http://<node0_ip>:<port>/v1/chat/completions
   ```
 
-  > - **URL**: use your server IP and the `--port` value from the `vllm serve` command.
-  > - **`model`**: Must match the `--served-model-name` value from the `vllm serve` command (e.g., `glm`).
-
-  **Function Calling:**
-
-  To enable function calling, add the following flags to the `vllm serve` command:
-
-  ```bash
-  --tool-call-parser glm47 --reasoning-parser glm45 --enable-auto-tool-choice
-  ```
+  > - **URL**: use the server IP and the `--port` value from the `vllm serve` command. For PD-separated deployment, use the host IP and port of the node where the proxy script resides.
+  > - **`model`**: Must match the `--served-model-name` value of the active lane (`glm` for the single-node and PD lanes, `glm47` for the dual-node lane).
 
   Expected result: HTTP 200 with a JSON response containing the `choices` field with generated text.
-performance:
-  accuracy: |-
-    ### Using AISBench
 
-    1. Refer to [Using AISBench](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/evaluation/using_ais_bench.html) for details.
+evaluation:
+  accuracy:
+    content: |-
+      ### Using AISBench
 
-    2. After execution, you can get the result. The following is the result of `GLM-4.7` on `vllm-ascend:main` (after `vllm-ascend:0.14.0rc1`) for reference only:
+      1. Refer to [Using AISBench](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/evaluation/using_ais_bench.html) for details.
+      2. After execution, you can get the result. Here is the result of `GLM-4.7` in `vllm-ascend:main` (after `vllm-ascend:0.14.0rc1`) for reference only (tutorial §7):
 
-    | dataset | version | metric | mode | vllm-api-general-chat | note |
-    | ----- | ----- | ----- | ----- | ----- | ----- |
-    | GPQA | - | accuracy | gen | 84.85 | 1 Atlas 800 A3 (64G × 16) |
-    | MATH500 | - | accuracy | gen | 98.8 | 1 Atlas 800 A3 (64G × 16) |
+      | dataset | version | metric | mode | vllm-api-general-chat | note |
+      | ----- | ----- | ----- | ----- | ----- | ----- |
+      | GPQA | - | accuracy | gen | 84.85 | 1 Atlas 800 A3 (64G × 16) |
+      | MATH500 | - | accuracy | gen | 98.8 | 1 Atlas 800 A3 (64G × 16) |
 
-    First-party check (2026-11-24, `quay.io/ascend/vllm-ascend:nightly-main-a3`, vllm 0.33.0,
-    single-node Atlas 800T A3, AISBench gsm8k 1319 items, 4-shot CoT chat, batch 16,
-    max_out_len 65536): 97.04 (97.0432), zero task failures. The tutorial publishes no gsm8k
-    reference for this model, so this is a self-consistency result under the standard recipe
-    evaluation, not an official-reference reproduction.
+      First-party check (2026-11-24, `quay.io/ascend/vllm-ascend:nightly-main-a3`, single-node
+      Atlas 800T A3, AISBench gsm8k 1319 items, 4-shot CoT chat, batch 16, max_out_len 65536):
+      97.04 (97.0432), zero task failures. The tutorial publishes no gsm8k reference for this
+      model, so this is a self-consistency result under the standard recipe evaluation, not an
+      official-reference reproduction.
 
-    First-party PD disaggregation check (2026-12-06, four Atlas 800T A3 nodes:
-    2 prefill + 2 decode nodes, 12 engines total, image
-    `quay.io/ascend/vllm-ascend:v0.23.0-a3`, AISBench gsm8k 1319 items, 4-shot CoT
-    chat via the load-balance proxy, max_out_len 8192): 96.59% (1274/1319), zero
-    empty responses; 3 items hit the output cap and none of them completed their
-    reasoning, so this figure is a lower bound. A stricter-limit re-run
-    (2026-12-07, max_out_len 4096) scored 96.51%. The deployment uses the quantized
-    `Eco-Tech/GLM-4.7-W8A8-floatmtp` local copy prepared with the config procedure
-    described in the prerequisites section above.
+      First-party PD disaggregation check (2026-12-06, four Atlas 800T A3 nodes: 2 prefill + 2
+      decode nodes, 12 engines total, image `quay.io/ascend/vllm-ascend:v0.23.0-a3`, AISBench
+      gsm8k 1319 items, 4-shot CoT chat via the load-balance proxy, max_out_len 8192): 96.59%
+      (1274/1319), zero empty responses; 3 items hit the output cap and none of them completed
+      their reasoning, so this figure is a lower bound. A stricter-limit re-run (2026-12-07,
+      max_out_len 4096) scored 96.51%. The deployment uses the quantized
+      `Eco-Tech/GLM-4.7-W8A8-floatmtp` local copy prepared with the config procedure described
+      in the prerequisites section above.
 
-    ### Using Language Model Evaluation Harness
+  performance:
+    content: |-
+      Using vLLM Benchmark, take `serve` as an example (tutorial §8):
 
-    Not tested yet.
-  benchmark: |-
-    ### Recommended Configurations
+      ```shell
+      vllm bench serve \
+        --backend vllm \
+        --dataset-name prefix_repetition \
+        --prefix-repetition-prefix-len 22400 \
+        --prefix-repetition-suffix-len 9600 \
+        --prefix-repetition-output-len 1024 \
+        --num-prompts 1 \
+        --prefix-repetition-num-prefixes 1 \
+        --ignore-eos \
+        --model glm \
+        --tokenizer Eco-Tech/GLM-4.7-W8A8-floatmtp \
+        --seed 1000 \
+        --host 0.0.0.0 \
+        --port 8000 \
+        --endpoint /v1/completions \
+        --max-concurrency 1 \
+        --request-rate 1
+      ```
 
-    > **Note**: The following configurations are validated in specific test environments and are for reference only.
+      There are three `vllm bench` subcommands: `latency` (single-batch latency), `serve` (online serving throughput), `throughput` (offline inference throughput). Refer to [vllm benchmark](https://docs.vllm.ai/en/latest/benchmarking/) for more details.
 
-    #### Best Practices
-
-    | Scenario | Recommended Config | Notes |
-    |----------|-------------------|-------|
-    | Long-context, low concurrency (<=4) | dp1 tp16 | Maximizes context capacity |
-    | Long-context, high concurrency (>4) | dp2 tp8 | Balances throughput and context |
-    | Low-latency, short sequences | dp2 tp8 | Reduces per-token latency |
-    | High-throughput, short sequences | dp2 tp8 | Maximizes concurrent request processing |
-
-    > `max-model-len` and `max-num-seqs` should be tuned per scenario.
-    #### vllm bench serve example (tutorial §8)
-
-    ```bash
-    vllm bench serve \
-      --backend vllm \
-      --dataset-name prefix_repetition \
-      --prefix-repetition-prefix-len 22400 \
-      --prefix-repetition-suffix-len 9600 \
-      --prefix-repetition-output-len 1024 \
-      --num-prompts 1 \
-      --prefix-repetition-num-prefixes 1 \
-      --ignore-eos \
-      --model glm \
-      --tokenizer Eco-Tech/GLM-4.7-W8A8-floatmtp \
-      --seed 1000 \
-      --host 0.0.0.0 \
-      --port 8000 \
-      --endpoint /v1/completions \
-      --max-concurrency 1 \
-      --request-rate 1
-    ```
-
-    Refer to [vllm benchmark](https://docs.vllm.ai/en/latest/benchmarking/) for the `latency`,
-    `serve`, and `throughput` subcommands.
 tuning: |-
-  ### Tuning Guidelines
+  In this chapter, we recommend best practices for three scenarios (tutorial §9):
 
-  Please refer to the [Public Performance Tuning Documentation](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/performance_and_debug/optimization_and_tuning.html) for tuning methods, and to the [Feature Guide](https://docs.vllm.ai/projects/ascend/en/latest/user_guide/support_matrix/feature_matrix.html) for detailed feature descriptions.
+  - **Long-context**: for long sequences with low concurrency (≤ 4): set `dp1 tp16`; for long sequences with high concurrency (> 4): set `dp2 tp8`
+  - **Low-latency**: for short sequences with low latency: we recommend setting `dp2 tp8`
+  - **High-throughput**: for short sequences with high throughput: we also recommend setting `dp2 tp8`
 
-  **Key tuning notes for GLM-4.x:**
+  > **Notice**: `max-model-len` and `max-num-seqs` need to be set according to the actual usage scenario. For other settings, please refer to the Deployment chapter.
 
-  - `fusion_ops_gmmswigluquant` should be `false` when the total number of NPUs is <= 16 due to performance degradation.
-  - `VLLM_ASCEND_ENABLE_FLASHCOMM1`: disable for long-sequence (>=16k) and low-concurrency (<=8 batch size) scenarios.
-  - `VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1` is recommended for GLM-4.x models.
 faq: |-
-  For common environment, installation, and general parameter issues, please refer to the [Public FAQ](https://docs.vllm.ai/projects/ascend/en/latest/faqs.html). This section only covers model-specific issues.
+  For common environment, installation, and general parameter issues, please refer to the [Public FAQ](https://docs.vllm.ai/projects/ascend/en/latest/faqs.html); this chapter only covers model-specific issues (tutorial §10).
 
-  **Q: HCCL port conflicts?**
+  - **Q: Startup fails with HCCL port conflicts (address already bound). What should I do?**
 
-  Run `pkill -f VLLM*` to clean up old processes.
+    A: Clean up old processes and restart: `pkill -f VLLM*`.
 
-  **Q: OOM or unstable startup?**
+  - **Q: How to handle OOM or unstable startup?**
 
-  Reduce `--max-num-seqs` and `--max-model-len`, lower concurrency and load-testing pressure.
+    A: Reduce `--max-num-seqs` and `--max-model-len` first. If needed, reduce concurrency and load-testing pressure (e.g., `max-concurrency` / `num-prompts`).
 
-  **Q: How to enable function calling?**
-
-  Add the following flags to the `vllm serve` command:
-
-  ```bash
-  --tool-call-parser glm47 --reasoning-parser glm45 --enable-auto-tool-choice
-  ```
 references:
-- title: vllm-ascend Documentation
+- title: GLM-4.x Tutorial (v0.23.0)
   url: https://docs.vllm.ai/projects/ascend/en/v0.23.0/tutorials/models/GLM4.x.html
-- title: Additional Configuration
-  url: https://docs.vllm.ai/projects/ascend/en/latest/user_guide/configuration/additional_config.html
-- title: ModelScope Model Download (GLM-4.5 BF16)
-  url: https://www.modelscope.cn/models/ZhipuAI/GLM-4.5
-- title: ModelScope Model Download (GLM-4.6 BF16)
-  url: https://www.modelscope.cn/models/ZhipuAI/GLM-4.6
-- title: ModelScope Model Download (GLM-4.7 BF16)
+- title: ZhipuAI GLM-4.7 (BF16)
   url: https://www.modelscope.cn/models/ZhipuAI/GLM-4.7
-- title: ModelScope Model Download (GLM-4.7 W8A8)
-  url: https://modelscope.cn/models/Eco-Tech/GLM-4.7-W8A8-floatmtp
-- title: vllm-ascend GitHub
-  url: https://github.com/vllm-project/vllm-ascend
-- title: GLM quantization scheme (add MTP weights)
+- title: GLM-4.7 W8A8 float MTP Weights
+  url: https://www.modelscope.cn/models/Eco-Tech/GLM-4.7-W8A8-floatmtp
+- title: GLM-4.5-w8a8 Weights (Modelers)
+  url: https://modelers.cn/models/Modelers_Park/GLM-4.5-w8a8
+- title: GLM-4.6-w8a8 Weights (Modelers)
+  url: https://modelers.cn/models/Modelers_Park/GLM-4.6-w8a8
+- title: Quantization Scheme (GLM MTP weights)
   url: https://ai.gitcode.com/Ascend-SACT/GLM-4.5-w8a8
-- title: PD load-balance proxy example
+- title: launch_online_dp.py Example
+  url: https://github.com/vllm-project/vllm-ascend/blob/main/examples/external_online_dp/launch_online_dp.py
+- title: PD Load-balance Proxy Example
   url: https://github.com/vllm-project/vllm-ascend/blob/main/examples/disaggregated_prefill_v1/load_balance_proxy_server_example.py
