@@ -154,6 +154,29 @@ except Exception as e:
 CACHE_DIR_BY_MODEL = {}
 for a in aliases:
     CACHE_DIR_BY_MODEL[a['model_id']] = a['cache_dir']
+
+
+def resolve_scenario_cache(model_id, subdir=''):
+    # Scenario-level counterpart of the recipe-level resolution below: family
+    # recipes may pin a different checkpoint per scenario, including a sharded
+    # subdirectory for pre-split quantized weights. Same alias and config.json
+    # rules apply, so nothing is substituted without evidence on the runner.
+    cache_dir_raw = CACHE_DIR_BY_MODEL.get(model_id, model_id)
+    if isinstance(cache_dir_raw, dict):
+        cache_dir_raw = cache_dir_raw.get(hw_key, cache_dir_raw.get('default'))
+    if cache_dir_raw is None:
+        return None, None
+    for prefix in CACHE_PREFIXES:
+        candidate = os.path.join(CACHE_BASE, prefix, cache_dir_raw)
+        if subdir:
+            candidate = os.path.join(candidate, subdir)
+        if os.path.isdir(candidate) and (
+            model_id in CACHE_DIR_BY_MODEL or os.path.isfile(os.path.join(candidate, 'config.json'))
+        ):
+            return candidate, cache_dir_raw
+    return None, cache_dir_raw
+
+
 # Aliases remain authoritative for custom/quantized layouts. New models
 # in the standard org/name directory need no separate configuration PR.
 aliased = model_id_for_path in CACHE_DIR_BY_MODEL
@@ -177,11 +200,16 @@ for prefix in CACHE_PREFIXES:
             print(f"DEBUG: cache resolved under non-default prefix '{prefix}/' for {model_id_for_path}", file=sys.stderr)
         break
 if CACHE_PATH is None:
-    print(json.dumps({
-        'action': 'skip',
-        'reason': f'镜像未预装该权重 (model_id={model_id_for_path}, 目录={cache_dir}, 已尝试 {list(CACHE_PREFIXES)})',
-    }))
-    sys.exit(0)
+    # A family recipe may stage only the checkpoints its scenarios pin, so keep
+    # going when any scenario can resolve its own weights; those that cannot
+    # are reported as skipped instead of failing the whole recipe.
+    pinned = [s for s in (data.get('scenarios') or []) if s.get('checkpoint_model_id')]
+    if not pinned:
+        print(json.dumps({
+            'action': 'skip',
+            'reason': f'镜像未预装该权重 (model_id={model_id_for_path}, 目录={cache_dir}, 已尝试 {list(CACHE_PREFIXES)})',
+        }))
+        sys.exit(0)
 
 # Plan and execute the same single-node scenarios; multi-node/PD is handled
 # exclusively by verify_multi_node.yaml, even when it shares this recipe.
@@ -205,19 +233,37 @@ for s in scenarios:
         # Remove %%CONFIG:...%% markers (key may contain hyphens)
         bash_content = re.sub(r'%%CONFIG:[^%]+%%', '', bash_content)
         bash_content = re.sub(r'%%/CONFIG:[^%]+%%', '', bash_content)
+        # A family scenario may pin its own checkpoint; the recipe-level cache
+        # above stays the fallback for scenarios that only select hardware.
+        scenario_model_id = s.get('checkpoint_model_id')
+        cache_path = CACHE_PATH
+        skip_reason = ''
+        if scenario_model_id:
+            cache_path, _ = resolve_scenario_cache(scenario_model_id, s.get('checkpoint_subdir', ''))
+            if cache_path:
+                bash_content, bound = re.subn(r'(\bvllm\s+serve\s+)\S+',
+                                              lambda m: m.group(1) + shlex.quote(cache_path),
+                                              bash_content, count=1)
+                if not bound:
+                    raise ValueError(f'Cannot bind cached checkpoint for {scenario_model_id}')
+            if 'your_eagle3_model_path' in bash_content:
+                skip_reason = 'Eagle3 preset needs a separately staged draft checkpoint'
+        if not cache_path:
+            skip_reason = f"Checkpoint not staged on the runner: {scenario_model_id or model_id_for_path}"
         # Replace placeholder model paths with actual weights on the runner
-        bash_content = bash_content.replace('your_model_path', CACHE_PATH)
-        # The cache is offline. Resolve the recipe's literal hub ID too,
-        # without accidentally replacing --served-model-name or curl payloads.
-        # Quantized scenarios can name the configured cache alias rather than
-        # model.model_id (e.g. Eco-Tech/Qwen3.6-27B-w8a8-mxfp8).
-        # Only rewrite known identities; never replace served names or payloads.
-        identities = {model_id_for_path, cache_dir, os.path.relpath(CACHE_PATH, CACHE_BASE)}
-        for identity in sorted(identities, key=len, reverse=True):
-            bash_content = re.sub(r'(\bvllm\s+serve\s+)([\'\"]?)' + re.escape(identity) + r'\2(?=\s|$)',
-                                  lambda m: m.group(1) + shlex.quote(CACHE_PATH), bash_content)
-            bash_content = re.sub(r'(?m)^(\s*(?:export\s+)?MODEL_PATH=)([\'\"]?)' + re.escape(identity) + r'\2(?=\s|$)',
-                                  lambda m: m.group(1) + shlex.quote(CACHE_PATH), bash_content)
+        if cache_path:
+            bash_content = bash_content.replace('your_model_path', cache_path)
+            # The cache is offline. Resolve the recipe's literal hub ID too,
+            # without accidentally replacing --served-model-name or curl payloads.
+            # Quantized scenarios can name the configured cache alias rather than
+            # model.model_id (e.g. Eco-Tech/Qwen3.6-27B-w8a8-mxfp8).
+            # Only rewrite known identities; never replace served names or payloads.
+            identities = {model_id_for_path, cache_dir, os.path.relpath(cache_path, CACHE_BASE)}
+            for identity in sorted(identities, key=len, reverse=True):
+                bash_content = re.sub(r'(\bvllm\s+serve\s+)([\'\"]?)' + re.escape(identity) + r'\2(?=\s|$)',
+                                      lambda m: m.group(1) + shlex.quote(cache_path), bash_content)
+                bash_content = re.sub(r'(?m)^(\s*(?:export\s+)?MODEL_PATH=)([\'\"]?)' + re.escape(identity) + r'\2(?=\s|$)',
+                                      lambda m: m.group(1) + shlex.quote(cache_path), bash_content)
         # Resolve {{name}} config/feature placeholders (mirrors the page)
         bash_content = resolve_placeholders(bash_content, data)
         # Remove speculative-config lines (contain placeholder paths)
@@ -251,6 +297,8 @@ for s in scenarios:
             'deployment': s.get('deployment', ''),
             'case': s.get('case', ''),
             'serve_cmd': serve_cmd,
+            'cache_path': cache_path or '',
+            'skip_reason': skip_reason,
             'verify_cmds': verify_cmds,
             'benchmark_chat': any('/v1/chat/completions' in cmd for cmd in verify_cmds)
                               and '--runner pooling' not in serve_cmd,
@@ -267,7 +315,7 @@ result = {
     'hw_key': hw_key,
     'pip_setup': pip_content,
     'container_setup': container_content,
-    'cache_path': CACHE_PATH,
+    'cache_path': CACHE_PATH or '',
     'aisbench_trust_remote_code': '--trust-remote-code' in (model.get('base_args') or []),
     'scenarios': commands,
 }
@@ -373,7 +421,9 @@ with open('/tmp/scenario_list.txt', 'w') as flist:
             f.write(serve)
         with open(f'/tmp/scenario_{i}_verify.sh', 'w') as f:
             f.write(verify)
-        flist.write(f'{i}|{s[\"npu\"]}|{s[\"precision\"]}|{s[\"deployment\"]}|{s[\"case\"]}\n')
+        if '|' in s.get('cache_path', '') or '|' in s.get('skip_reason', ''):
+            raise ValueError('Invalid scenario cache path or skip reason')
+        flist.write(f'{i}|{s[\"npu\"]}|{s[\"precision\"]}|{s[\"deployment\"]}|{s[\"case\"]}|{s.get(\"cache_path\", \"\")}|{s.get(\"skip_reason\", \"\")}\n')
 
 # === Dump execution params (consumed by publish-status workflow) ===
 PARAMS_DIR = os.environ.get('RUN_PARAMS_DIR', '/tmp/verify-results')
@@ -426,7 +476,7 @@ record_scenario_result() {
     STATUS=1
   fi
 }
-while IFS='|' read -r idx npu precision deployment case_name; do
+while IFS='|' read -r idx npu precision deployment case_name CACHE_PATH skip_reason; do
   [ -z "$idx" ] && continue
   SCENARIO_FAILED=0
 
@@ -438,6 +488,13 @@ while IFS='|' read -r idx npu precision deployment case_name; do
   VERIFY_CMD=$(cat "/tmp/scenario_${idx}_verify.sh" 2>/dev/null || echo "")
 
   log_info "--- Scenario [$idx]: $npu / $precision / $deployment / $case_name ---"
+  if [[ -n "$skip_reason" ]]; then
+    log_warn "  Skipping scenario: $skip_reason"
+    SKIPPED=1
+    record_scenario_result skip "$skip_reason"
+    continue
+  fi
+  log_info "  Cached weights: $CACHE_PATH"
   log_info "  Serve command:"
   echo "$SERVE_CMD" | while IFS= read -r line; do log_info "    $line"; done
 
