@@ -1,0 +1,146 @@
+{
+  "meta.title": {
+    "en": "Hy3-preview",
+    "zh": "Hy3-preview"
+  },
+  "meta.description": {
+    "en": "For Ascend A3 BF16 TP16, EP and MTP, follow the [Deployment Guide](#scenarios) for the validated Docker and Serve commands.",
+    "zh": "昇腾 A3 单机 BF16 TP16、EP 和 MTP 的实测 Docker 与 Serve 命令见[部署指南](#scenarios)。"
+  },
+  "variants.default.description": {
+    "en": "BF16 checkpoint with TP16, EP and one MTP draft token.",
+    "zh": "BF16 权重，采用 TP16、EP 和 MTP 单草稿 token。"
+  },
+  "overview": {
+    "en": "Hy3-preview is Tencent's sparse MoE model for reasoning, coding and tool use. It has 295B total parameters, 21B active parameters and 3.8B parameters in the MTP layer.\n\nThe A3 setup uses one 16-device node with BF16 weights, TP16, expert parallelism and one MTP draft token, with a serving limit of 32,768 tokens. It was tested with the vLLM Ascend v0.30.0 release image. The official release page points to the historical tutorial for deployment details.",
+    "zh": "Hy3-preview 是腾讯的稀疏 MoE 模型，可用于推理、代码生成和工具调用。模型共有 295B 参数，每次激活 21B，MTP 层有 3.8B 参数。\n\n本文在一台配有 16 个逻辑设备的 A3 上验证 BF16 权重，采用 TP16、专家并行和 1 个 MTP 草稿 token，服务上限为 32,768 token。镜像版本为 vLLM Ascend v0.30.0。该版本的官方文档将部署说明指向历史教程。"
+  },
+  "weight_download[0].weight_version": {
+    "en": "BF16",
+    "zh": "BF16"
+  },
+  "prerequisites[0].title": {
+    "en": "MTP and ACLGraph",
+    "zh": "MTP 与 ACLGraph"
+  },
+  "prerequisites[0].content": {
+    "en": "The MTP draft step runs eagerly because full decode graph capture failed in an earlier run. The target model still uses ACLGraph. Follow the Serve command in the deployment guide.",
+    "zh": "先前实测中，MTP 草稿阶段的完整解码图捕获失败。部署命令让草稿阶段以 eager 模式执行，主模型继续使用 ACLGraph。"
+  },
+  "prerequisites[1].title": {
+    "en": "Image evidence",
+    "zh": "镜像验证记录"
+  },
+  "prerequisites[1].content": {
+    "en": "The tested image digest was `sha256:0b8bf5b484d49c667ceab717347eb3a8695388429aebd9084b79fa0f57a545c0`. The host used Ascend driver 26.2.rc1 and the container used CANN 9.2.1.",
+    "zh": "实测镜像摘要为 `sha256:0b8bf5b484d49c667ceab717347eb3a8695388429aebd9084b79fa0f57a545c0`。主机使用昇腾驱动 26.2.rc1，容器使用 CANN 9.2.1。"
+  },
+  "prerequisites[2].title": {
+    "en": "Checkpoint evidence",
+    "zh": "权重验证记录"
+  },
+  "prerequisites[2].content": {
+    "en": "The test used ModelScope `Tencent-Hunyuan/Hy3-preview` at commit `bc124022a73e3556246dd5c15ffc2da8250225f7`. SHA-256 verification covered the index, tokenizer, configuration and all 112 weight shards.",
+    "zh": "实测权重来自 ModelScope `Tencent-Hunyuan/Hy3-preview`，提交为 `bc124022a73e3556246dd5c15ffc2da8250225f7`。已对索引、tokenizer、配置和全部 112 个权重分片执行 SHA-256 校验。"
+  },
+  "prerequisites[3].title": {
+    "en": "Host preparation",
+    "zh": "主机准备"
+  },
+  "prerequisites[3].content": {
+    "en": "Use one Atlas A3 node with 16 visible 64 GB logical devices. Confirm driver, CANN, HCCL and container compatibility.",
+    "zh": "使用一台 Atlas A3，准备 16 个可见的 64 GB 逻辑设备。先确认驱动、CANN、HCCL 与容器相容。"
+  },
+  "prerequisites[4].title": {
+    "en": "Download the pinned BF16 checkpoint",
+    "zh": "下载固定修订的 BF16 权重"
+  },
+  "prerequisites[4].content": {
+    "en": "Run on the A3 host with Git and Git LFS. Start with an empty destination and about 1.2 TB free under /models for the LFS cache and checkout. If LFS download is interrupted after checkout, repeat the last two commands.\n\n```bash\nCHECKPOINT=/models/Tencent-Hunyuan/Hy3-preview\nREVISION=bc124022a73e3556246dd5c15ffc2da8250225f7\nmkdir -p /models/Tencent-Hunyuan &&\nGIT_LFS_SKIP_SMUDGE=1 git clone --no-checkout \\\n  https://www.modelscope.cn/Tencent-Hunyuan/Hy3-preview.git \"$CHECKPOINT\" &&\ngit -C \"$CHECKPOINT\" lfs install --local &&\nGIT_LFS_SKIP_SMUDGE=1 git -C \"$CHECKPOINT\" checkout --detach \"$REVISION\" &&\ngit -C \"$CHECKPOINT\" lfs pull origin &&\ngit -C \"$CHECKPOINT\" lfs fsck --objects HEAD\n```",
+    "zh": "在 A3 宿主机执行，需安装 Git 和 Git LFS。准备空的目标目录，/models 下预留约 1.2 TB 给 LFS 缓存及工作副本。若检出后 LFS 下载中断，可重新执行最后两条命令。\n\n```bash\nCHECKPOINT=/models/Tencent-Hunyuan/Hy3-preview\nREVISION=bc124022a73e3556246dd5c15ffc2da8250225f7\nmkdir -p /models/Tencent-Hunyuan &&\nGIT_LFS_SKIP_SMUDGE=1 git clone --no-checkout \\\n  https://www.modelscope.cn/Tencent-Hunyuan/Hy3-preview.git \"$CHECKPOINT\" &&\ngit -C \"$CHECKPOINT\" lfs install --local &&\nGIT_LFS_SKIP_SMUDGE=1 git -C \"$CHECKPOINT\" checkout --detach \"$REVISION\" &&\ngit -C \"$CHECKPOINT\" lfs pull origin &&\ngit -C \"$CHECKPOINT\" lfs fsck --objects HEAD\n```"
+  },
+  "prerequisites[5].title": {
+    "en": "Set up AISBench and GSM8K-lite on the A3 host",
+    "zh": "在 A3 宿主机准备 AISBench 和 GSM8K-lite"
+  },
+  "prerequisites[5].content": {
+    "en": "Use a second A3 host terminal with writable space under `/models` and access to GitHub, PyPI and ModelScope. The Linux arm64 release image supplies CPU Torch. This step installs [AISBench](https://github.com/AISBench/benchmark/tree/e968d1bd7f48404bd913b95560f33938072336fa) and stages [GSM8K-lite](https://modelscope.cn/datasets/vllm-ascend/gsm8k-lite) at revision `622a6f3dba062a8e5fe057254c5f02f702d0f39e`. The setup verifies both JSONL files and the 32 scored rows.\n\n```bash\n(\n  set -euo pipefail\n  IMAGE=quay.io/ascend/vllm-ascend:v0.30.0-a3-openeuler\n  BENCH=/models/tools/hy3-recipe/aisbench\n  COMMIT=e968d1bd7f48404bd913b95560f33938072336fa\n  ARCHIVE=\"benchmark-$COMMIT.tar.gz\"\n  mkdir -p \"$BENCH\"\n  cd \"$BENCH\"\n  curl -fSL --retry 2 --connect-timeout 10 --max-time 180 \\\n    \"https://codeload.github.com/AISBench/benchmark/tar.gz/e968d1bd7f48404bd913b95560f33938072336fa\" -o \"$ARCHIVE\"\n  printf '%s  %s\\n' 93715c21b94c3ba86d9f660dc3cfdf25be670dc2b7aca035750ca832a26e3680 \\\n    \"$ARCHIVE\" | sha256sum --check --strict\n  tar -xzf \"$ARCHIVE\" --no-same-owner --no-same-permissions\n  docker run --rm -i -v /models:/models -w \"$BENCH\" \\\n    \"$IMAGE\" bash -s -- \"$COMMIT\" <<'BASH'\nset -euo pipefail\ntest \"$(uname -m)\" = aarch64\nSOURCE=\"$PWD/benchmark-$1\"\nVENV=\"$PWD/venv-v030\"\npython3 -m venv --system-site-packages \"$VENV\"\nprintf '%s\\n' 'torch==2.10.0+cpu' 'datasets==3.6.0' 'mmengine-lite==0.10.7' > aisbench-v023-post1.constraints.txt\n\"$VENV/bin/python\" -m pip --disable-pip-version-check --timeout 30 --retries 2 install \\\n  --constraint aisbench-v023-post1.constraints.txt -e \"$SOURCE\" -r \"$SOURCE/requirements/api.txt\"\n\"$VENV/bin/python\" - <<'PY'\nfrom importlib.metadata import distributions, version\nfrom pathlib import Path\nfrom modelscope.hub.snapshot_download import dataset_snapshot_download\nassert version(\"ais_bench_benchmark\") == \"3.1.0\"\nassert version(\"torch\") == \"2.10.0+cpu\"\nassert not any(\n    (item.metadata[\"Name\"] or \"\").lower().startswith((\"cuda-\", \"nvidia-\"))\n    for item in distributions()\n)\ndataset_id = \"vllm-ascend/gsm8k-lite\"\nrevision = \"622a6f3dba062a8e5fe057254c5f02f702d0f39e\"\nsplits = [\"test.jsonl\", \"train.jsonl\"]\ntarget = str(Path(\"gsm8k-lite\").resolve())\ndataset_snapshot_download(dataset_id, revision=revision, allow_patterns=splits, local_dir=target)\nPY\nfor split in train test; do\n  printf '%s  %s\\n' 6b1b25e3c772d87e36c01839e3b91e910793caae412785024700e2c270176bb9 \\\n    \"gsm8k-lite/$split.jsonl\" | sha256sum --check --strict\ndone\ntest \"$(wc -l < gsm8k-lite/test.jsonl)\" -eq 32\n\"$VENV/bin/ais_bench\" --help >/dev/null\nBASH\n)\n```",
+    "zh": "在第二个 A3 宿主机终端执行。确保 `/models` 可写，且可访问 GitHub、PyPI 和 ModelScope。Linux arm64 release 镜像提供 CPU Torch。本步骤安装 [AISBench](https://github.com/AISBench/benchmark/tree/e968d1bd7f48404bd913b95560f33938072336fa)，准备固定修订 `622a6f3dba062a8e5fe057254c5f02f702d0f39e` 的 [GSM8K-lite](https://modelscope.cn/datasets/vllm-ascend/gsm8k-lite)，并校验两个 JSONL 文件与 32 道计分题。\n\n```bash\n(\n  set -euo pipefail\n  IMAGE=quay.io/ascend/vllm-ascend:v0.30.0-a3-openeuler\n  BENCH=/models/tools/hy3-recipe/aisbench\n  COMMIT=e968d1bd7f48404bd913b95560f33938072336fa\n  ARCHIVE=\"benchmark-$COMMIT.tar.gz\"\n  mkdir -p \"$BENCH\"\n  cd \"$BENCH\"\n  curl -fSL --retry 2 --connect-timeout 10 --max-time 180 \\\n    \"https://codeload.github.com/AISBench/benchmark/tar.gz/e968d1bd7f48404bd913b95560f33938072336fa\" -o \"$ARCHIVE\"\n  printf '%s  %s\\n' 93715c21b94c3ba86d9f660dc3cfdf25be670dc2b7aca035750ca832a26e3680 \\\n    \"$ARCHIVE\" | sha256sum --check --strict\n  tar -xzf \"$ARCHIVE\" --no-same-owner --no-same-permissions\n  docker run --rm -i -v /models:/models -w \"$BENCH\" \\\n    \"$IMAGE\" bash -s -- \"$COMMIT\" <<'BASH'\nset -euo pipefail\ntest \"$(uname -m)\" = aarch64\nSOURCE=\"$PWD/benchmark-$1\"\nVENV=\"$PWD/venv-v030\"\npython3 -m venv --system-site-packages \"$VENV\"\nprintf '%s\\n' 'torch==2.10.0+cpu' 'datasets==3.6.0' 'mmengine-lite==0.10.7' > aisbench-v023-post1.constraints.txt\n\"$VENV/bin/python\" -m pip --disable-pip-version-check --timeout 30 --retries 2 install \\\n  --constraint aisbench-v023-post1.constraints.txt -e \"$SOURCE\" -r \"$SOURCE/requirements/api.txt\"\n\"$VENV/bin/python\" - <<'PY'\nfrom importlib.metadata import distributions, version\nfrom pathlib import Path\nfrom modelscope.hub.snapshot_download import dataset_snapshot_download\nassert version(\"ais_bench_benchmark\") == \"3.1.0\"\nassert version(\"torch\") == \"2.10.0+cpu\"\nassert not any(\n    (item.metadata[\"Name\"] or \"\").lower().startswith((\"cuda-\", \"nvidia-\"))\n    for item in distributions()\n)\ndataset_id = \"vllm-ascend/gsm8k-lite\"\nrevision = \"622a6f3dba062a8e5fe057254c5f02f702d0f39e\"\nsplits = [\"test.jsonl\", \"train.jsonl\"]\ntarget = str(Path(\"gsm8k-lite\").resolve())\ndataset_snapshot_download(dataset_id, revision=revision, allow_patterns=splits, local_dir=target)\nPY\nfor split in train test; do\n  printf '%s  %s\\n' 6b1b25e3c772d87e36c01839e3b91e910793caae412785024700e2c270176bb9 \\\n    \"gsm8k-lite/$split.jsonl\" | sha256sum --check --strict\ndone\ntest \"$(wc -l < gsm8k-lite/test.jsonl)\" -eq 32\n\"$VENV/bin/ais_bench\" --help >/dev/null\nBASH\n)\n```"
+  },
+  "env_setup.container.A3.content": {
+    "en": "Run on the A3 host with 16 visible devices, port 8000 free and the verified BF16 checkpoint under `/models/Tencent-Hunyuan/Hy3-preview`. Docker opens a shell using the release image entrypoint.\n\n```bash\nIMAGE=quay.io/ascend/vllm-ascend:v0.30.0-a3-openeuler\nCHECKPOINT=/models/Tencent-Hunyuan/Hy3-preview\nCONTAINER_NAME=${HY3_CONTAINER_NAME:-hy3-preview-a3-release}\ntest -s \"$CHECKPOINT/config.json\" &&\ndocker run --rm -it --name \"$CONTAINER_NAME\" --net=host --ipc=host \\\n  --device /dev/davinci0 --device /dev/davinci1 --device /dev/davinci2 --device /dev/davinci3 \\\n  --device /dev/davinci4 --device /dev/davinci5 --device /dev/davinci6 --device /dev/davinci7 \\\n  --device /dev/davinci8 --device /dev/davinci9 --device /dev/davinci10 --device /dev/davinci11 \\\n  --device /dev/davinci12 --device /dev/davinci13 --device /dev/davinci14 --device /dev/davinci15 \\\n  --device /dev/davinci_manager --device /dev/devmm_svm --device /dev/hisi_hdc \\\n  -v /usr/local/Ascend/driver:/usr/local/Ascend/driver \\\n  -v /usr/local/dcmi:/usr/local/dcmi \\\n  -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n  -v /etc/ascend_install.info:/etc/ascend_install.info \\\n  -v /models:/models -v \"$CHECKPOINT:$CHECKPOINT:ro\" -w /models \\\n  \"$IMAGE\" bash\n```",
+    "zh": "在 A3 宿主机执行。确保 16 个设备可见、8000 端口空闲，且已校验的 BF16 权重位于 `/models/Tencent-Hunyuan/Hy3-preview`。Docker 通过 release 镜像的默认入口打开 shell。\n\n```bash\nIMAGE=quay.io/ascend/vllm-ascend:v0.30.0-a3-openeuler\nCHECKPOINT=/models/Tencent-Hunyuan/Hy3-preview\nCONTAINER_NAME=${HY3_CONTAINER_NAME:-hy3-preview-a3-release}\ntest -s \"$CHECKPOINT/config.json\" &&\ndocker run --rm -it --name \"$CONTAINER_NAME\" --net=host --ipc=host \\\n  --device /dev/davinci0 --device /dev/davinci1 --device /dev/davinci2 --device /dev/davinci3 \\\n  --device /dev/davinci4 --device /dev/davinci5 --device /dev/davinci6 --device /dev/davinci7 \\\n  --device /dev/davinci8 --device /dev/davinci9 --device /dev/davinci10 --device /dev/davinci11 \\\n  --device /dev/davinci12 --device /dev/davinci13 --device /dev/davinci14 --device /dev/davinci15 \\\n  --device /dev/davinci_manager --device /dev/devmm_svm --device /dev/hisi_hdc \\\n  -v /usr/local/Ascend/driver:/usr/local/Ascend/driver \\\n  -v /usr/local/dcmi:/usr/local/dcmi \\\n  -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n  -v /etc/ascend_install.info:/etc/ascend_install.info \\\n  -v /models:/models -v \"$CHECKPOINT:$CHECKPOINT:ro\" -w /models \\\n  \"$IMAGE\" bash\n```"
+  },
+  "scenarios[0].deployment": {
+    "en": "Single-Node",
+    "zh": "单节点"
+  },
+  "scenarios[0].case": {
+    "en": "TP16 EP MTP",
+    "zh": "TP16 EP MTP"
+  },
+  "scenarios[0].steps[0].title": {
+    "en": "Start the server in the container",
+    "zh": "在容器终端启动服务"
+  },
+  "scenarios[0].steps[0].content": {
+    "en": "Run in the release container opened under Environment Setup. The service binds to loopback. Wait for the startup-complete log.\n\n```bash\nexport VLLM_USE_RUST_FRONTEND=0\nexport HCCL_OP_EXPANSION_MODE=AIV\nMODEL_PATH=Tencent-Hunyuan/Hy3-preview\ncase \"$MODEL_PATH\" in\n  /*) ;;\n  *) MODEL_PATH=\"/models/$MODEL_PATH\" ;;\nesac\nvllm serve \"$MODEL_PATH\" \\\n  --served-model-name hy3-preview \\\n  --tensor-parallel-size 16 \\\n  --speculative-config.method mtp \\\n  --speculative-config.num_speculative_tokens 1 \\\n  --speculative-config.enforce_eager true \\\n  --enable-expert-parallel \\\n  --enable-ep-weight-filter \\\n  --tool-call-parser hy_v3 \\\n  --reasoning-parser hy_v3 \\\n  --enable-auto-tool-choice \\\n  --max-model-len 32768 \\\n  --max-num-seqs 8 \\\n  --host 127.0.0.1 \\\n  --port 8000\n```",
+    "zh": "在「环境准备」启动的 release 容器内执行。服务监听本机地址，等待启动完成的日志。\n\n```bash\nexport VLLM_USE_RUST_FRONTEND=0\nexport HCCL_OP_EXPANSION_MODE=AIV\nMODEL_PATH=Tencent-Hunyuan/Hy3-preview\ncase \"$MODEL_PATH\" in\n  /*) ;;\n  *) MODEL_PATH=\"/models/$MODEL_PATH\" ;;\nesac\nvllm serve \"$MODEL_PATH\" \\\n  --served-model-name hy3-preview \\\n  --tensor-parallel-size 16 \\\n  --speculative-config.method mtp \\\n  --speculative-config.num_speculative_tokens 1 \\\n  --speculative-config.enforce_eager true \\\n  --enable-expert-parallel \\\n  --enable-ep-weight-filter \\\n  --tool-call-parser hy_v3 \\\n  --reasoning-parser hy_v3 \\\n  --enable-auto-tool-choice \\\n  --max-model-len 32768 \\\n  --max-num-seqs 8 \\\n  --host 127.0.0.1 \\\n  --port 8000\n```"
+  },
+  "scenarios[0].steps[1].title": {
+    "en": "Check readiness and run inference in a second A3 host terminal",
+    "zh": "在第二个 A3 宿主机终端检查就绪并执行推理"
+  },
+  "scenarios[0].steps[1].content": {
+    "en": "Leave the service running. After it is ready, run the following in a\nsecond terminal on the same A3 host. The model list should include `hy3-preview` and the no-think request should return\n`Hi`.\n\n```python\nfrom urllib.request import ProxyHandler, Request, build_opener, install_opener, urlopen\nimport json\n\ninstall_opener(build_opener(ProxyHandler({})))\napi = \"http://127.0.0.1:8000/v1/\"\nwith urlopen(api + \"models\", timeout=15) as response:\n    models = json.load(response)\nassert any(item[\"id\"] == \"hy3-preview\" for item in models[\"data\"]), models\nprint(json.dumps(models, ensure_ascii=False))\n\npayload = b'{\"model\":\"hy3-preview\",\"max_tokens\":16,\"temperature\":0,\"messages\":[{\"role\":\"user\",\"content\":\"Say hi in one word.\"}],\"top_p\":1,\"chat_template_kwargs\":{\"reasoning_effort\":\"no_think\"}}'\nendpoint = \"/\".join((\"chat\", \"completions\"))\nrequest = Request(api + endpoint, data=payload, headers={\"Content-Type\": \"application/json\"})\nwith urlopen(request, timeout=120) as response:\n    result = json.load(response)\nassert result[\"model\"] == \"hy3-preview\", result\nassert (result[\"choices\"][0][\"message\"].get(\"content\") or \"\").strip(), result\nprint(json.dumps(result, ensure_ascii=False, indent=2))\n```",
+    "zh": "保持服务运行。服务就绪后，在同一 A3 宿主机的第二个终端执行。模型列表应包含 `hy3-preview`，关闭思考的请求应返回 `Hi`。\n\n```python\nfrom urllib.request import ProxyHandler, Request, build_opener, install_opener, urlopen\nimport json\n\ninstall_opener(build_opener(ProxyHandler({})))\napi = \"http://127.0.0.1:8000/v1/\"\nwith urlopen(api + \"models\", timeout=15) as response:\n    models = json.load(response)\nassert any(item[\"id\"] == \"hy3-preview\" for item in models[\"data\"]), models\nprint(json.dumps(models, ensure_ascii=False))\n\npayload = b'{\"model\":\"hy3-preview\",\"max_tokens\":16,\"temperature\":0,\"messages\":[{\"role\":\"user\",\"content\":\"Say hi in one word.\"}],\"top_p\":1,\"chat_template_kwargs\":{\"reasoning_effort\":\"no_think\"}}'\nendpoint = \"/\".join((\"chat\", \"completions\"))\nrequest = Request(api + endpoint, data=payload, headers={\"Content-Type\": \"application/json\"})\nwith urlopen(request, timeout=120) as response:\n    result = json.load(response)\nassert result[\"model\"] == \"hy3-preview\", result\nassert (result[\"choices\"][0][\"message\"].get(\"content\") or \"\").strip(), result\nprint(json.dumps(result, ensure_ascii=False, indent=2))\n```"
+  },
+  "scenarios[0].steps[2].title": {
+    "en": "Evaluate GSM8K-lite accuracy",
+    "zh": "评测 GSM8K-lite 精度"
+  },
+  "scenarios[0].steps[2].content": {
+    "en": "After the setup above, run in the second A3 host terminal while the service stays up. Set and export `HY3_EVIDENCE_DIR` as a fresh absolute directory under `/models`. The test uses 32 scored rows, a four-shot chat prompt, batch size 8, temperature 0.6 and at most 4096 generated tokens.\n\n```bash\nIMAGE=quay.io/ascend/vllm-ascend:v0.30.0-a3-openeuler\nBENCH=/models/tools/hy3-recipe/aisbench\nCOMMIT=e968d1bd7f48404bd913b95560f33938072336fa\nSOURCE=\"$BENCH/benchmark-$COMMIT\"\nVENV=\"$BENCH/venv-v030\"\nOUT=${HY3_EVIDENCE_DIR:-}\n[[ \"$OUT\" == /models/* ]] &&\nmkdir -p \"$OUT\" &&\nprintf '%s  %s\\n' 6b1b25e3c772d87e36c01839e3b91e910793caae412785024700e2c270176bb9 \\\n  \"$BENCH/gsm8k-lite/test.jsonl\" | sha256sum --check --strict &&\ntest \"$(wc -l < \"$BENCH/gsm8k-lite/test.jsonl\")\" -eq 32 &&\ncat > \"$OUT/08-gsm8k-lite.py\" <<PY &&\nfrom mmengine.config import read_base\nwith read_base():\n    from ais_bench.benchmark.configs.datasets.gsm8k.gsm8k_gen_4_shot_cot_chat_prompt import gsm8k_datasets as datasets\n    from ais_bench.benchmark.configs.models.vllm_api.vllm_api_general_chat import models\ndatasets[0][\"path\"] = \"$BENCH/gsm8k-lite\"\nmodels[0][\"model\"] = \"hy3-preview\"\nmodels[0][\"host_ip\"] = \"127.0.0.1\"\nmodels[0][\"host_port\"] = 8000\nmodels[0][\"batch_size\"] = 8\nmodels[0][\"max_out_len\"] = 4096\nmodels[0][\"trust_remote_code\"] = True\nmodels[0][\"generation_kwargs\"][\"temperature\"] = 0.6\nwork_dir = \"$OUT/08-aisbench-results\"\nPY\ndocker run --rm --net=host -v /models:/models -w \"$SOURCE\" \\\n  -e NO_PROXY=127.0.0.1,localhost -e no_proxy=127.0.0.1,localhost \\\n  \"$IMAGE\" \"$VENV/bin/ais_bench\" \"$OUT/08-gsm8k-lite.py\" --debug --dump-eval-details\n```",
+    "zh": "完成上一步后，保持服务运行并在第二个 A3 宿主机终端执行。先将 `HY3_EVIDENCE_DIR` 设置并导出为 `/models` 下全新的绝对目录。评测包含 32 道计分题，采用 4-shot 聊天提示、batch size 8、temperature 0.6，生成上限为 4096 token。\n\n```bash\nIMAGE=quay.io/ascend/vllm-ascend:v0.30.0-a3-openeuler\nBENCH=/models/tools/hy3-recipe/aisbench\nCOMMIT=e968d1bd7f48404bd913b95560f33938072336fa\nSOURCE=\"$BENCH/benchmark-$COMMIT\"\nVENV=\"$BENCH/venv-v030\"\nOUT=${HY3_EVIDENCE_DIR:-}\n[[ \"$OUT\" == /models/* ]] &&\nmkdir -p \"$OUT\" &&\nprintf '%s  %s\\n' 6b1b25e3c772d87e36c01839e3b91e910793caae412785024700e2c270176bb9 \\\n  \"$BENCH/gsm8k-lite/test.jsonl\" | sha256sum --check --strict &&\ntest \"$(wc -l < \"$BENCH/gsm8k-lite/test.jsonl\")\" -eq 32 &&\ncat > \"$OUT/08-gsm8k-lite.py\" <<PY &&\nfrom mmengine.config import read_base\nwith read_base():\n    from ais_bench.benchmark.configs.datasets.gsm8k.gsm8k_gen_4_shot_cot_chat_prompt import gsm8k_datasets as datasets\n    from ais_bench.benchmark.configs.models.vllm_api.vllm_api_general_chat import models\ndatasets[0][\"path\"] = \"$BENCH/gsm8k-lite\"\nmodels[0][\"model\"] = \"hy3-preview\"\nmodels[0][\"host_ip\"] = \"127.0.0.1\"\nmodels[0][\"host_port\"] = 8000\nmodels[0][\"batch_size\"] = 8\nmodels[0][\"max_out_len\"] = 4096\nmodels[0][\"trust_remote_code\"] = True\nmodels[0][\"generation_kwargs\"][\"temperature\"] = 0.6\nwork_dir = \"$OUT/08-aisbench-results\"\nPY\ndocker run --rm --net=host -v /models:/models -w \"$SOURCE\" \\\n  -e NO_PROXY=127.0.0.1,localhost -e no_proxy=127.0.0.1,localhost \\\n  \"$IMAGE\" \"$VENV/bin/ais_bench\" \"$OUT/08-gsm8k-lite.py\" --debug --dump-eval-details\n```"
+  },
+  "scenarios[0].steps[3].title": {
+    "en": "Measure lightweight online performance",
+    "zh": "执行轻量在线性能评测"
+  },
+  "scenarios[0].steps[3].content": {
+    "en": "Set `HY3_EVIDENCE_DIR` to a fresh absolute directory under `/models` and export it before running this step on the same host. [vLLM Benchmark](https://docs.vllm.ai/en/latest/benchmarking/) sends four requests per input length (1024, 4096 and 16384 tokens), 128 output tokens, concurrency 1 and seed 0. The command saves per-request JSON for each input length.\n\n```bash\nIMAGE=quay.io/ascend/vllm-ascend:v0.30.0-a3-openeuler\nOUT=${HY3_EVIDENCE_DIR:-}\nRESULTS=\"$OUT/07-vllm-bench\"\n[[ \"$OUT\" == /models/* ]] &&\nmkdir -p \"$RESULTS\" &&\n(\n  for input_length in 1024 4096 16384; do\n    docker run --rm --net=host -v /models:/models -w /models \"$IMAGE\" \\\n      vllm bench serve \\\n        --backend openai-chat --base-url http://127.0.0.1:8000 \\\n        --endpoint /v1/chat/completions --model /models/Tencent-Hunyuan/Hy3-preview \\\n        --served-model-name hy3-preview --dataset-name random \\\n        --random-input-len \"$input_length\" --random-output-len 128 \\\n        --num-prompts 4 --request-rate inf --max-concurrency 1 \\\n        --temperature 0 --top-p 1 --seed 0 \\\n        --save-result --save-detailed --result-dir \"$RESULTS\" \\\n        --result-filename \"random-$input_length.json\" || exit $?\n  done\n)\n```",
+    "zh": "在同一宿主机执行。先将 `HY3_EVIDENCE_DIR` 设置并导出为 `/models` 下全新的绝对目录。 [vLLM Benchmark](https://docs.vllm.ai/en/latest/benchmarking/) 对 1024、4096 和 16384 token 三档输入各发送 4 个请求，输出 128 token，并发为 1，随机种子为 0。命令为每档保存逐请求 JSON。\n\n```bash\nIMAGE=quay.io/ascend/vllm-ascend:v0.30.0-a3-openeuler\nOUT=${HY3_EVIDENCE_DIR:-}\nRESULTS=\"$OUT/07-vllm-bench\"\n[[ \"$OUT\" == /models/* ]] &&\nmkdir -p \"$RESULTS\" &&\n(\n  for input_length in 1024 4096 16384; do\n    docker run --rm --net=host -v /models:/models -w /models \"$IMAGE\" \\\n      vllm bench serve \\\n        --backend openai-chat --base-url http://127.0.0.1:8000 \\\n        --endpoint /v1/chat/completions --model /models/Tencent-Hunyuan/Hy3-preview \\\n        --served-model-name hy3-preview --dataset-name random \\\n        --random-input-len \"$input_length\" --random-output-len 128 \\\n        --num-prompts 4 --request-rate inf --max-concurrency 1 \\\n        --temperature 0 --top-p 1 --seed 0 \\\n        --save-result --save-detailed --result-dir \"$RESULTS\" \\\n        --result-filename \"random-$input_length.json\" || exit $?\n  done\n)\n```"
+  },
+  "verification": {
+    "en": "The hardware run passed the greeting, parsed reasoning, automatic tool calling, and MTP draft and acceptance counter checks.",
+    "zh": "实机通过问候、独立推理字段、自动工具调用及 MTP 草稿与接受计数的检查。"
+  },
+  "performance.accuracy": {
+    "en": "On one Atlas 800I A3 with `v0.30.0-a3-openeuler`, BF16, TP16, EP, and one MTP draft token, both GSM8K-lite runs completed all 32 requests at a temperature of 0.6.\n\n| Run | Correct | Accuracy |\n| --- | --- | --- |\n| Initial run | 32/32 | 100.00% |\n| Follow-up run | 31/32 | 96.875% |\n\nThe [official test case](https://github.com/vllm-project/vllm-ascend/blob/128f35ed1461ecb34bc8b87583a67a66bc4bd1d6/tests/e2e/cases/models/configs/Hunyuan/Hy3-preview.yaml) gives a reference score of 93.07 and a tolerance of 10 percentage points. The historical tutorial also lists GSM8K and C-Eval reference scores.",
+    "zh": "在单台 Atlas 800I A3 上使用 `v0.30.0-a3-openeuler`、BF16、TP16、EP 和 1 个 MTP 草稿 token。两轮 GSM8K-lite 测试的温度参数均为 0.6，各完成 32 条请求。\n\n| 轮次 | 答对题数 | 准确率 |\n| --- | --- | --- |\n| 首测 | 32/32 | 100.00% |\n| 复测 | 31/32 | 96.875% |\n\n[官方用例](https://github.com/vllm-project/vllm-ascend/blob/128f35ed1461ecb34bc8b87583a67a66bc4bd1d6/tests/e2e/cases/models/configs/Hunyuan/Hy3-preview.yaml)给出的参考分数为 93.07，容差为 10 个百分点。历史教程也列出了 GSM8K 和 C-Eval 的参考分数。"
+  },
+  "performance.benchmark": {
+    "en": "The online text benchmark used the same A3 configuration, with concurrency 1 and 128 output tokens per request. Each measured input was 15 tokens longer than its configured length.\n\n| Configured input (tokens) | Requests completed | Mean TTFT (ms) | Mean TPOT (ms) | Output throughput (tokens/s) |\n| --- | --- | --- | --- | --- |\n| 1024 | 4/4 | 406.99 | 29.05 | 31.24 |\n| 4096 | 4/4 | 843.02 | 30.21 | 27.35 |\n| 16384 | 4/4 | 2779.66 | 31.37 | 18.92 |",
+    "zh": "在线文本性能测试沿用同一套 A3 配置，并发为 1，每条请求输出 128 token。每条请求的实际输入比配置长度多 15 token。\n\n| 配置输入长度（token） | 完成请求 | 平均 TTFT（ms） | 平均 TPOT（ms） | 输出吞吐（token/s） |\n| --- | --- | --- | --- | --- |\n| 1024 | 4/4 | 406.99 | 29.05 | 31.24 |\n| 4096 | 4/4 | 843.02 | 30.21 | 27.35 |\n| 16384 | 4/4 | 2779.66 | 31.37 | 18.92 |"
+  },
+  "references[0].title": {
+    "en": "Pinned tutorial baseline",
+    "zh": "固定版本教程基线"
+  },
+  "references[1].title": {
+    "en": "Current upstream tutorial / support status",
+    "zh": "当前上游教程与支持状态"
+  },
+  "references[2].title": {
+    "en": "Official model card",
+    "zh": "官方模型卡"
+  },
+  "references[3].title": {
+    "en": "Public image registry",
+    "zh": "公开镜像仓库"
+  },
+  "tuning": {
+    "en": "The tested serving limit is 32768 tokens with up to 8 concurrent sequences. MTP drafts one token. Keep EP weight filtering and both hy_v3 parsers enabled. The formula `ceil((295 + 3.8) × 2 × 1.2) = 718 GB` estimates BF16 weight memory, including the separate 3.8B MTP layer and excluding KV cache and runtime allocation.",
+    "zh": "实测服务上限为 32768 token，最多 8 个并发序列。MTP 预测 1 个 token。保留 EP 权重过滤和两个 hy_v3 解析器。公式 `ceil((295 + 3.8) × 2 × 1.2) = 718 GB` 用于估算 BF16 权重显存，包含独立的 3.8B MTP 层，KV 缓存和运行时显存另计。"
+  }
+}

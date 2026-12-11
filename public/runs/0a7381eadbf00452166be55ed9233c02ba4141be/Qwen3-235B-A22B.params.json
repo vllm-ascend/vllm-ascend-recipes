@@ -1,0 +1,81 @@
+{
+  "verification_scope": "single-node API smoke; not accuracy or full feature coverage",
+  "recipe_path": "models/en/Qwen/Qwen3-235B-A22B.yaml",
+  "model_id": "Qwen/Qwen3-235B-A22B",
+  "hw_key": "mixed",
+  "head_sha": "0a7381eadbf00452166be55ed9233c02ba4141be",
+  "workflow_run_id": "47977370081",
+  "trigger_type": "pr",
+  "image": "mixed; see hardware_runs",
+  "started_at": "2026-12-08T03:15:23Z",
+  "scenarios": [
+    {
+      "index": 0,
+      "npu": "Atlas 800I A2",
+      "precision": "BF16",
+      "deployment": "Single-Node",
+      "case": "Multi Card",
+      "serve_cmd": "export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport HCCL_BUFFSIZE=512\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport TASK_QUEUE_ENABLE=1\n\nvllm serve your_bf16_model_path \\\n    --host <host_ip> \\\n    --port <port> \\\n    --tensor-parallel-size 8 \\\n    --data-parallel-size 1 \\\n    --seed 1024 \\\n    --served-model-name qwen3 \\\n    --max-num-seqs 32 \\\n    --max-model-len 131072 \\\n    --max-num-batched-tokens 8096 \\\n    --enable-expert-parallel \\\n    --trust-remote-code \\\n    --gpu-memory-utilization 0.95 \\\n    --hf-overrides '{\"rope_parameters\": {\"rope_type\":\"yarn\",\"rope_theta\":1000000,\"factor\":4,\"original_max_position_embeddings\":32768}}' \\\n    --compilation-config '{\"cudagraph_mode\":\"FULL_DECODE_ONLY\"}' \\\n    --additional-config '{\"enable_flashcomm1\": true}' \\\n    --async-scheduling",
+      "verification_status": "fail",
+      "verification_reason": "Model server did not become ready"
+    },
+    {
+      "index": 1,
+      "npu": "Atlas 800I A2",
+      "precision": "W8A8",
+      "deployment": "Single-Node",
+      "case": "Multi Card",
+      "serve_cmd": "export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport HCCL_BUFFSIZE=512\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport TASK_QUEUE_ENABLE=1\n\nvllm serve /root/.cache/modelscope/hub/models/Qwen/Qwen3-235B-A22B \\\n    --host <host_ip> \\\n    --port <port> \\\n    --tensor-parallel-size 8 \\\n    --data-parallel-size 1 \\\n    --seed 1024 \\\n    --quantization ascend \\\n    --served-model-name qwen3 \\\n    --max-num-seqs 32 \\\n    --max-model-len 131072 \\\n    --max-num-batched-tokens 8096 \\\n    --enable-expert-parallel \\\n    --trust-remote-code \\\n    --gpu-memory-utilization 0.95 \\\n    --hf-overrides '{\"rope_parameters\": {\"rope_type\":\"yarn\",\"rope_theta\":1000000,\"factor\":4,\"original_max_position_embeddings\":32768}}' \\\n    --compilation-config '{\"cudagraph_mode\":\"FULL_DECODE_ONLY\"}' \\\n    --additional-config '{\"enable_flashcomm1\": true}' \\\n    --async-scheduling",
+      "verification_status": "fail",
+      "verification_reason": "Model server did not become ready"
+    }
+  ],
+  "hardware_runs": [
+    {
+      "verification_scope": "single-node API smoke; not accuracy or full feature coverage",
+      "recipe_path": "models/en/Qwen/Qwen3-235B-A22B.yaml",
+      "model_id": "Qwen/Qwen3-235B-A22B",
+      "hw_key": "atlas_800_a2",
+      "head_sha": "0a7381eadbf00452166be55ed9233c02ba4141be",
+      "workflow_run_id": "47977370081",
+      "trigger_type": "pr",
+      "image": "swr.cn-southwest-2.myhuaweicloud.com/base_image/ascend-ci/vllm-ascend:v0.23.0rc1",
+      "started_at": "2026-12-08T03:15:23Z",
+      "scenarios": [
+        {
+          "index": 0,
+          "npu": "Atlas 800I A2",
+          "precision": "BF16",
+          "deployment": "Single-Node",
+          "case": "Multi Card",
+          "serve_cmd": "export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport HCCL_BUFFSIZE=512\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport TASK_QUEUE_ENABLE=1\n\nvllm serve your_bf16_model_path \\\n    --host <host_ip> \\\n    --port <port> \\\n    --tensor-parallel-size 8 \\\n    --data-parallel-size 1 \\\n    --seed 1024 \\\n    --served-model-name qwen3 \\\n    --max-num-seqs 32 \\\n    --max-model-len 131072 \\\n    --max-num-batched-tokens 8096 \\\n    --enable-expert-parallel \\\n    --trust-remote-code \\\n    --gpu-memory-utilization 0.95 \\\n    --hf-overrides '{\"rope_parameters\": {\"rope_type\":\"yarn\",\"rope_theta\":1000000,\"factor\":4,\"original_max_position_embeddings\":32768}}' \\\n    --compilation-config '{\"cudagraph_mode\":\"FULL_DECODE_ONLY\"}' \\\n    --additional-config '{\"enable_flashcomm1\": true}' \\\n    --async-scheduling",
+          "verification_status": "fail",
+          "verification_reason": "Model server did not become ready"
+        },
+        {
+          "index": 1,
+          "npu": "Atlas 800I A2",
+          "precision": "W8A8",
+          "deployment": "Single-Node",
+          "case": "Multi Card",
+          "serve_cmd": "export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport HCCL_BUFFSIZE=512\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport TASK_QUEUE_ENABLE=1\n\nvllm serve /root/.cache/modelscope/hub/models/Qwen/Qwen3-235B-A22B \\\n    --host <host_ip> \\\n    --port <port> \\\n    --tensor-parallel-size 8 \\\n    --data-parallel-size 1 \\\n    --seed 1024 \\\n    --quantization ascend \\\n    --served-model-name qwen3 \\\n    --max-num-seqs 32 \\\n    --max-model-len 131072 \\\n    --max-num-batched-tokens 8096 \\\n    --enable-expert-parallel \\\n    --trust-remote-code \\\n    --gpu-memory-utilization 0.95 \\\n    --hf-overrides '{\"rope_parameters\": {\"rope_type\":\"yarn\",\"rope_theta\":1000000,\"factor\":4,\"original_max_position_embeddings\":32768}}' \\\n    --compilation-config '{\"cudagraph_mode\":\"FULL_DECODE_ONLY\"}' \\\n    --additional-config '{\"enable_flashcomm1\": true}' \\\n    --async-scheduling",
+          "verification_status": "fail",
+          "verification_reason": "Model server did not become ready"
+        }
+      ],
+      "status": "fail"
+    },
+    {
+      "recipe_path": "models/en/Qwen/Qwen3-235B-A22B.yaml",
+      "model_id": "",
+      "hw_key": "atlas_800_a3",
+      "head_sha": "0a7381eadbf00452166be55ed9233c02ba4141be",
+      "trigger_type": "pr",
+      "image": "swr.cn-southwest-2.myhuaweicloud.com/base_image/ascend-ci/vllm-ascend:v0.23.0-a3",
+      "started_at": "2026-12-08T03:15:23Z",
+      "scenarios": [],
+      "skip_reason": "镜像未预装该权重 (model_id=Qwen/Qwen3-235B-A22B, 目录=Qwen/Qwen3-235B-A22B, 已尝试 ['', 'Eco-Tech', 'vllm-ascend', 'models', '/root/.cache/'])",
+      "status": "skip"
+    }
+  ]
+}

@@ -1,6 +1,23 @@
 {
   "model": "GLM-5.2",
-  "last_pr_run": null,
+  "last_pr_run": {
+    "kind": "pr",
+    "status": "skip",
+    "conclusion": "success",
+    "head_sha": "15fabdb05f0ab5b9c0ee8ad604c3f19c072894bd",
+    "head_sha_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/commit/15fabdb05f0ab5b9c0ee8ad604c3f19c072894bd",
+    "workflow_run_id": 47309793499,
+    "workflow_run_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/actions/runs/47309793499",
+    "recipe_path": "models/en/THUDM/GLM-5.2.yaml",
+    "recipe_yaml_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/blob/15fabdb05f0ab5b9c0ee8ad604c3f19c072894bd/models/en/THUDM/GLM-5.2.yaml",
+    "params_url": "https://vllm-ascend.github.io/vllm-ascend-recipes/runs/15fabdb05f0ab5b9c0ee8ad604c3f19c072894bd/GLM-5.2.params.json",
+    "started_at": "2026-12-04T09:47:18Z",
+    "finished_at": "2026-12-09T11:07:41Z",
+    "pr_number": null,
+    "pr_url": null,
+    "pr_title": null,
+    "pr_author": null
+  },
   "last_nightly_run": {
     "kind": "nightly",
     "status": "skip",
