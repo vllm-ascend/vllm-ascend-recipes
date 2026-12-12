@@ -1,0 +1,37 @@
+{
+  "recipe_path": "models/en/DeepSeek/DeepSeek-V3.1.yaml",
+  "model_id": "",
+  "hw_key": "mixed",
+  "head_sha": "a82a7bc37fe2daf001b9bd23f02429617a874a6b",
+  "trigger_type": "pr",
+  "image": "mixed; see hardware_runs",
+  "started_at": "2026-12-12T14:37:39Z",
+  "scenarios": [],
+  "skip_reason": "镜像未预装该权重 (model_id=deepseek-ai/DeepSeek-V3.1, 目录=deepseek-ai/DeepSeek-V3.1, 已尝试 ['', 'Eco-Tech', 'vllm-ascend', 'models', '/root/.cache/'])",
+  "hardware_runs": [
+    {
+      "recipe_path": "models/en/DeepSeek/DeepSeek-V3.1.yaml",
+      "model_id": "",
+      "hw_key": "atlas_800_a3",
+      "head_sha": "a82a7bc37fe2daf001b9bd23f02429617a874a6b",
+      "trigger_type": "pr",
+      "image": "swr.cn-southwest-2.myhuaweicloud.com/base_image/ascend-ci/vllm-ascend:v0.23.0-a3",
+      "started_at": "2026-12-12T14:37:39Z",
+      "scenarios": [],
+      "skip_reason": "镜像未预装该权重 (model_id=deepseek-ai/DeepSeek-V3.1, 目录=deepseek-ai/DeepSeek-V3.1, 已尝试 ['', 'Eco-Tech', 'vllm-ascend', 'models', '/root/.cache/'])",
+      "status": "skip"
+    },
+    {
+      "recipe_path": "models/en/DeepSeek/DeepSeek-V3.1.yaml",
+      "model_id": "",
+      "hw_key": "ascend_950dt",
+      "head_sha": "a82a7bc37fe2daf001b9bd23f02429617a874a6b",
+      "trigger_type": "pr",
+      "image": "swr.cn-southwest-2.myhuaweicloud.com/base_image/ascend-ci/vllm-ascend:v0.23.0-a5",
+      "started_at": "2026-12-12T14:37:39Z",
+      "scenarios": [],
+      "skip_reason": "镜像未预装该权重 (model_id=deepseek-ai/DeepSeek-V3.1, 目录=deepseek-ai/DeepSeek-V3.1, 已尝试 ['', 'Eco-Tech', 'vllm-ascend', 'models', '/root/.cache/'])",
+      "status": "skip"
+    }
+  ]
+}
