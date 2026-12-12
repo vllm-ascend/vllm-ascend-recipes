@@ -6,12 +6,13 @@ meta:
   provider: "DeepSeek"
   description: "DeepSeek-V4 的最大推理努力档位,引入 mHC 残差连接与 Compress-4/Compress-128 混合注意力;开源编码与推理性能顶尖。"
   date_added: "2026-10-16"
+  date_updated: "2026-12-13"
   difficulty: advanced
   tasks:
     - text
   performance_headline: "2 台 Atlas 800 A3(128G x 8)dp2 tp16 W4A8-MTP 部署;AISBench GPQA 89.90 / GSM8K 96.21(教程精度表)"
   hardware:
-    atlas_800_a3: verified   # 教程载官方 2×A3 部署与实测精度(依存量 GLM-5 / DeepSeek-V4-Flash recipe 惯例)。第一方 serving 复验(场景 0)已于 2026-10-28 完成:2 台 Atlas 800T A3(64G x 8,低于教程 128G x 8 口径的 SKU),钉定镜像 v0.23.0rc1-a3 上冒烟+benchmark 通过,见 PR 说明
+    atlas_800_a3: verified   # 教程载官方 2×A3 部署与实测精度(依存量 GLM-5 / DeepSeek-V4-Flash recipe 惯例)。第一方 serving 复验(场景 0)已于 2026-10-28 完成:2 台 Atlas 800T A3(64G x 8,低于教程 128G x 8 口径的 SKU),钉定镜像 v0.23.0rc1-a3 上冒烟+benchmark 通过;第二轮第一方实测已于 UTC 2026-12-09 在 vllm-ascend:v0.34.0rc1-a3 上完成(检查点 0813-w4a8;每台 16 颗 NPU、每颗 64 GB 显存,与上面的 64G x 8 不是同一种布局;每个引擎启动时加了 `--attention_config.indexer_kv_dtype int8`,见下文启动说明)——两个场景(两台 DP2/TP16 在线;四台 2P+2D PD、PP2+PCP8 预填充)均取得精度与功能规模压测实测;见 PR 说明
 
 model:
   model_id: "vllm-ascend/DeepSeek-V4-Pro-w4a8-mtp"   # org 依教程 serve 路径;下载 org 为 Eco-Tech(见 weight_download)
@@ -588,12 +589,42 @@ evaluation:
       | GPQA | - | accuracy | gen | 89.90 | 2 台 Atlas 800I A3 (128GB x 8) |
       | GSM8K | - | accuracy | gen | 96.21 | 2 台 Atlas 800I A3 (128GB x 8) |
 
+      第一方实测(UTC 2026-12-09,`vllm-ascend:v0.34.0rc1-a3`,AISBench 对话接口
+      `VLLMCustomAPIChat`,数据集 `gsm8k_gen_0_shot_cot_chat_prompt` 与
+      `gpqa_gen_0_shot_str`,max_out_len 32768,batch 32,采样 temperature 0.6 /
+      top_p 0.95 / top_k 10 / repetition_penalty 1.03(种子未设),检查点 0813-w4a8):
+
+      | 数据集 | 模式 | 两台 DP2/TP16 | 四台 2P+2D PD(PP2+PCP8 预填充) |
+      | ------- | ---- | ------------- | ------------------------------ |
+      | GSM8K   | gen  | 97.27 (1283/1319) | 97.57 (1287/1319)      |
+      | GPQA    | gen  | 87.37 (173/198)   | 87.37 (173/198)        |
+
+      GPQA:两种部署各 26 条输出顶到 32768 上限;其中 9 条判对,是判分器从未写完的推理文字里抽取答案
+      碰巧对上(这 26 条都没有写出最终答案);未顶上限的 172 条两种部署均为 95.35。两种部署同分 87.37 经逐题
+      输出比对确认来自独立采样(两种部署顶上限题集不同)。关思考对照组(`chat_template_kwargs`
+      thinking=False)为 59.60(两台)与 63.13(PD)。启动说明:两种部署的每个引擎启动时都带一个上文命令
+      没有印出的服务参数 `--attention_config.indexer_kv_dtype int8`(v0.34.0rc1-a3 接受;钉定的
+      v0.23.0rc1-a3 镜像在 2026-10-28 那次运行中启动即拒绝,见上文说明)。它把注意力索引器的键值缓存精度
+      选为 int8,不带该参数测得的结果可能与这里的数字不同;其余与本次运行有关的设置见 PR 说明。
+      与上方参考表的差异:镜像(v0.34.0rc1-a3)与检查点(0813-w4a8);参考表未记载其提示词变体与采样设置。
+
 performance:
   accuracy: |-
     参考表见 evaluation.accuracy(教程精度表)。
   benchmark: |-
     AISBench 性能评测:[使用 AISBench 做性能评测](https://docs.vllm.ai/projects/ascend/zh-cn/latest/developer_guide/evaluation/using_ais_bench.html#execute-performance-evaluation)。vLLM 压测:见 [vllm benchmark](https://docs.vllm.ai/en/latest/benchmarking/)。钉定镜像 v0.23.0rc1-a3 上入口为
     `vllm bench serve`(`vllm.benchmarks.benchmark_serving` 模块路径不可用)。
+
+    第一方压测(UTC 2026-12-09,`vllm-ascend:v0.34.0rc1-a3`,每组各一轮;检查点 0813-w4a8):两台 DP2/TP16——
+    outline64 组 64/64 成功(3500 入/1500 出,速率 8.0,并发 64,默认采样;并发高于服务容量 max-num-seqs
+    16 x DP2 = 32,请求在服务端排队)输出 342.57 tok/s/总 1141.91;高速率组 32/32 成功(1024 入/256 出,
+    速率不限)295.11 / 1475.53;温度 0 重跑:outline64 1270.08 / 4233.60,高速率 714.59 / 3572.93。
+    四台 2P+2D PD(经代理)——outline64 562.26 / 1874.19;高速率 334.60 / 1673.01;
+    温度 0:outline64 1984.15 / 6613.82,高速率 898.88 / 4494.40。DSpark 草稿接受率
+    随采样设置变化。两台部署为压测工具自报(与引擎计数器一致):默认采样 outline64 1.90%、
+    高速率 1.73%;温度 0 为 95.56%、73.85%。PD 压测工具未自报;只看各压测窗口内解码引擎计数器的差值:
+    默认采样 1.69%(outline64)/ 2.26%(高速率),温度 0 为 93.90% / 69.22%;引擎自启动以来全部流量累计
+    (含精度评测流量)为 45.68%、平均接受长度 3.28。功能规模单跑实测,不构成性能结论。
 
 tuning: |-
   场景总览(教程调优参考表,A3 行):

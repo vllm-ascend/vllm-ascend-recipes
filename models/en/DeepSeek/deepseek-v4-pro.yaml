@@ -6,12 +6,13 @@ meta:
   provider: "DeepSeek"
   description: "Maximum reasoning-effort mode of DeepSeek-V4 with mHC residual connections and hybrid Compress-4/Compress-128 attention; top-tier open-source coding and reasoning performance."
   date_added: "2026-10-16"
+  date_updated: "2026-12-13"
   difficulty: advanced
   tasks:
     - text
   performance_headline: "2x Atlas 800 A3 (128G x 8) dp2 tp16 W4A8-MTP serving; AISBench GPQA 89.90 / GSM8K 96.21 (the tutorial's accuracy table)"
   hardware:
-    atlas_800_a3: verified   # the tutorial publishes the official 2x A3 deployment and measured accuracy (repo convention per the existing GLM-5 / DeepSeek-V4-Flash recipes). First-party serving re-run (scenario 0) completed 2026-10-28 on 2x Atlas 800T A3 (64G x 8 — a lower-spec SKU than the 128G x 8 tutorial claim): smoke + benchmark passed on the pinned v0.23.0rc1-a3 image, see PR description
+    atlas_800_a3: verified   # the tutorial publishes the official 2x A3 deployment and measured accuracy (repo convention per the existing GLM-5 / DeepSeek-V4-Flash recipes). First-party serving re-run (scenario 0) completed 2026-10-28 on 2x Atlas 800T A3 (64G x 8 — a lower-spec SKU than the 128G x 8 tutorial claim): smoke + benchmark passed on the pinned v0.23.0rc1-a3 image; a second first-party round completed 2026-12-09 UTC on vllm-ascend:v0.34.0rc1-a3 with the 0813-w4a8 checkpoint, on A3 nodes with 16 NPUs x 64 GB HBM each (not the 64G x 8 layout above), with `--attention_config.indexer_kv_dtype int8` added to every engine launch (an argument the recipe omits; see the launch note below) — both scenarios (2-node DP2/TP16 online; 4-host 2P+2D PD with a PP2+PCP8 prefill) measured for accuracy and a functional-scale serving benchmark; see PR description
 
 model:
   model_id: "vllm-ascend/DeepSeek-V4-Pro-w4a8-mtp"   # org per tutorial serve path; download org is Eco-Tech (see weight_download)
@@ -607,6 +608,32 @@ evaluation:
       | GPQA | - | accuracy | gen | 89.90 | 2 Atlas 800I A3 (128GB x 8) |
       | GSM8K | - | accuracy | gen | 96.21 | 2 Atlas 800I A3 (128GB x 8) |
 
+      First-party results (2026-12-09 UTC, `vllm-ascend:v0.34.0rc1-a3`, AISBench chat API
+      `VLLMCustomAPIChat`, datasets `gsm8k_gen_0_shot_cot_chat_prompt` and
+      `gpqa_gen_0_shot_str`, max_out_len 32768, batch 32, sampling temperature 0.6 /
+      top_p 0.95 / top_k 10 / repetition_penalty 1.03 (seed unset), checkpoint 0813-w4a8):
+
+      | dataset | mode | 2-node DP2/TP16 | 4-host 2P+2D PD (PP2+PCP8 prefill) |
+      | ------- | ---- | --------------- | ---------------------------------- |
+      | GSM8K   | gen  | 97.27 (1283/1319) | 97.57 (1287/1319)              |
+      | GPQA    | gen  | 87.37 (173/198)   | 87.37 (173/198)                |
+
+      GPQA: 26 outputs hit the 32768 cap in each scenario; 9 of them scored correct, by
+      answer extraction from unfinished reasoning (none of the 26 reached a final answer);
+      the 172 non-capped answers score 95.35 in both scenarios. The identical 87.37 across
+      the two scenarios was confirmed to come from independent sampling (per-question output
+      comparison; the capped-question sets differ). A no-thinking control group
+      (`chat_template_kwargs` thinking=False) scored 59.60 (2-node) and 63.13 (PD).
+      Launch note: every engine in both scenarios was started with one serve argument that
+      the commands above do not print, `--attention_config.indexer_kv_dtype int8` (accepted
+      by v0.34.0rc1-a3; rejected at start-up by the pinned v0.23.0rc1-a3 image in the
+      2026-10-28 run, as noted above). It selects the int8 dtype for the attention indexer's
+      KV cache, so results measured without it may differ from these numbers; the other
+      run-specific settings are listed in the PR description.
+      Differs from the reference table above in image (v0.34.0rc1-a3) and checkpoint
+      (0813-w4a8); the reference table does not document its prompt variant or sampling
+      settings.
+
 performance:
   accuracy: |-
     See evaluation.accuracy for the tutorial's accuracy reference table (run-to-run sampling
@@ -616,6 +643,22 @@ performance:
     . vLLM benchmark: refer to [vllm benchmark](https://docs.vllm.ai/en/latest/benchmarking/)
     On the pinned v0.23.0rc1-a3 image the entry point is
     `vllm bench serve` (the `vllm.benchmarks.benchmark_serving` module path is not available).
+
+    First-party serving benchmark (2026-12-09 UTC, `vllm-ascend:v0.34.0rc1-a3`, one run
+    per group; checkpoint 0813-w4a8): 2-node DP2/TP16 — outline64 group 64/64 ok
+    (3500-in/1500-out, rate 8.0, concurrency 64, default sampling; concurrency above the
+    serving capacity of max-num-seqs 16 x DP2 = 32, so requests queued at the server) output
+    342.57 tok/s / total 1141.91; high-rate group 32/32 ok (1024-in/256-out, unlimited rate)
+    295.11 / 1475.53; re-run at temperature 0: outline64 1270.08 / 4233.60, high-rate 714.59 /
+    3572.93. 4-host 2P+2D PD via proxy — outline64 562.26 / 1874.19; high-rate 334.60 /
+    1673.01; temperature 0: outline64 1984.15 / 6613.82, high-rate 898.88 / 4494.40.
+    DSpark draft acceptance is sampling-dependent. 2-node, tool-reported (matches the
+    engine counters): outline64 1.90% / high-rate 1.73% under default sampling; 95.56% /
+    73.85% at temperature 0. PD is not tool-reported; from the decode engines' counters
+    over each benchmark window alone: 1.69% (outline64) / 2.26% (high-rate) under default
+    sampling, 93.90% / 69.22% at temperature 0; cumulative since engine start, including
+    accuracy-eval traffic: 45.68%, average acceptance length 3.28. Functional-scale,
+    single-run measurements — not a performance conclusion.
 
 tuning: |-
   Scenario overview (the tutorial's tuning reference table, A3 rows):
