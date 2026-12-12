@@ -100,3 +100,6 @@ aliases:
 
   - model_id: Tencent-Hunyuan/Hunyuan-A13B-Instruct
     cache_dir: Tencent-Hunyuan/Hunyuan-A13B-Instruct
+
+  - model_id: Eco-Tech/Qwen3.8-Flash-Next-w8a8-mtp
+    cache_dir: Eco-Tech/Qwen3.8-Flash-Next-w8a8-mtp
