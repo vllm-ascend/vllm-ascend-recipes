@@ -1,20 +1,22 @@
 # DeepSeek-R1 recipe(zh)——事实源:vllm-ascend v0.23.0 教程 docs/source/tutorials/models/DeepSeek-R1.md
 # 注释中的章节号均指该教程。版本矩阵:教程声明其基于 vLLM-Ascend v0.13.0 验证,且该版本为首个支持本模型的版本(§1);
-# 教程镜像为模板变量 |vllm_ascend_version|(§4.1)——本 recipe 按仓内存量惯例钉 v0.23.0rc1(-a3 后缀选择 Atlas A3 镜像)。
+# 教程镜像为模板变量 |vllm_ascend_version|(§4.1)——本 recipe 钉 v0.23.0 正式版 tag(-a3 后缀选择 Atlas A3 镜像;v0.23.0 教程页面渲染的 tag 为 v0.23.0.post1-a3),
+# 即本文件所记第一方验证(单机精度、四节点 PD 分离)所用的镜像。
 meta:
   title: "DeepSeek-R1"
   slug: "deepseek-r1"
   provider: "DeepSeek"
   description: "DeepSeek 推出的高性能混合专家(MoE)推理模型,擅长复杂逻辑推理、数学求解与代码生成;本 recipe 部署全量化版 DeepSeek-R1-W8A8。"
   date_added: "2026-11-25"
+  date_updated: "2026-12-12"
   difficulty: advanced
   tasks:
     - text
   related_recipes:
     - "deepseek-ai/DeepSeek-V4-Flash"
-  performance_headline: "Atlas 800 A3(64G x 16)单机 dp4 tp4 W8A8 部署;AISBench aime2024 80.00 / GPQA 72.22(教程 §7,实测于 vllm-ascend:0.13.0)"
+  performance_headline: "Atlas 800T A3(64G x 16)单机 dp4 tp4 W8A8 部署;AISBench aime2024 80.00 / GPQA diamond 72.73 第一方实测于 `v0.23.0-a3` 镜像(教程 §7 参考值 80.00 / 72.22,测于 vllm-ascend:0.13.0)"
   hardware:
-    atlas_800_a3: verified   # 教程 §5.1/§7 载官方 A3 部署与实测精度(依 GLM-5/V4-Flash 等存量惯例;第一方服务验证与压测 2026-11-25 已在 nightly 完成,精度复跑受阻于官方权重问题)
+    atlas_800_a3: verified   # 教程 §5.1/§7 载官方 A3 部署与实测精度(依 GLM-5/V4-Flash 等存量惯例);第一方验证:单机服务验证 2026-11-25(nightly 与 v0.23.0rc1 镜像),单机精度与压测 2026-12-07、四节点 2P1D PD 分离 2026-12-08 在 v0.23.0-a3 镜像上(见 evaluation.accuracy 与 PD 分离场景)
     atlas_800_a2: unsupported   # 教程 §3.1 提及 2x A2 选项,但本 recipe 无 A2 场景——保持 A2 nightly 检查通道关闭
 
 model:
@@ -33,13 +35,13 @@ model:
     VLLM_ASCEND_BALANCE_SCHEDULING: "1"                # §5.1:均衡调度;提升吞吐降低 TPOT,TTFT 可能退化;PD 分离场景不建议
     PYTORCH_NPU_ALLOC_CONF: "expandable_segments:True" # §5.1
   docker_image:
-    atlas_800_a3: "quay.io/ascend/vllm-ascend:v0.23.0rc1-a3"   # §4.1:-a3 后缀选择 Atlas A3 镜像
-    atlas_800_a2: "quay.io/ascend/vllm-ascend:v0.23.0rc1"       # §4.1:A2 镜像无后缀
+    atlas_800_a3: "quay.io/ascend/vllm-ascend:v0.23.0-a3"   # §4.1:-a3 后缀选择 Atlas A3 镜像;v0.23.0 正式版 tag,即第一方验证所用镜像(教程页面渲染为 v0.23.0.post1-a3)
+    atlas_800_a2: "quay.io/ascend/vllm-ascend:v0.23.0"      # §4.1:A2 镜像无 -a3 后缀;未做第一方实测(教程页写的是 v0.23.0.post1)
   nightly_required: false
   install:
     pip: false
     docker:
-      command: "docker run --rm --name vllm-ascend --shm-size=1g --net=host -it quay.io/ascend/vllm-ascend:v0.23.0rc1-a3 bash"
+      command: "docker run --rm --name vllm-ascend --shm-size=1g --net=host -it quay.io/ascend/vllm-ascend:v0.23.0-a3 bash"
       note: "精简示意;实际部署请使用 env_setup.container 中的完整设备挂载命令(教程 §4.1)。"
 
 features:
@@ -67,6 +69,16 @@ variants:
 compatible_strategies:
   - single_node_A3
   - multi_node_dp
+  - pd_cluster
+
+strategy_overrides:
+  pd_cluster:
+    prefill:
+      nodes:
+        default: 2
+    decode:
+      nodes:
+        default: 2
 
 config_params:
   max_model_len:
@@ -83,13 +95,16 @@ overview: |-
   生成。本 recipe 部署全量化 `DeepSeek-R1-W8A8` 版本(INT8 权重与激活),可部署于单台
   Atlas 800 A3(64G x 16)或两台 Atlas 800 A2(64G x 8)。教程推荐单机采用 dp4 tp4
   布局(优于 dp2 tp8,§5.1),并启用 MTP 投机解码;两节点数据并行部署按 §5.2 的每节点
-  脚本执行(2 节点 DP4,节点 1 以 headless 运行)。PD 分离部署教程推荐改用 DeepSeek-V3.1
-  (§5.3)。参考精度:AISBench aime2024 80.00、GPQA 72.22(vllm-ascend:0.13.0,§7)。
+  脚本执行(2 节点 DP4,节点 1 以 headless 运行;仅供 CI 展示(display-only),未做第一方验证)。PD 分离部署:
+  教程 §5.3 指向 DeepSeek-V3.1 教程,PD 分离场景将其套用到本 checkpoint,并给出第一方的四节点
+  2P1D 实测。参考精度:AISBench aime2024 80.00、GPQA 72.22(vllm-ascend:0.13.0,§7)。
 
 weight_download:
   # 注(2026-11-25):该权重仓 README 载明仅用于 vLLM Ascend CI 测试;教程 §7 精度参考值即出自
   # 该构建("for reference only")。2026-11-25 nightly 镜像一方精度复跑遇量化格式不兼容
   # (权重可加载但推理输出乱码;v0.23.0rc1 镜像推理正常)——详见后续上游 issue。
+  # 更新(2026-12-07):官方 checkpoint 在 v0.23.0 镜像(quay.io/ascend/vllm-ascend:v0.23.0-a3,
+  # v0.23.0 教程页面写的是 v0.23.0.post1-a3)上正常服务,并已在该组合上完成三数据集精度实测——见下方评测节。
   - weight_version: W8A8
     sources:
       - source: ModelScope   # 教程 §3.1 下载链接
@@ -125,7 +140,7 @@ env_setup:
         根据机型选择镜像并在节点上启动 docker 容器,参考[使用 docker](https://docs.vllm.ai/projects/ascend/zh-cn/latest/installation.html#set-up-using-docker)。
 
         ```shell
-        export IMAGE=quay.io/ascend/vllm-ascend:v0.23.0rc1-a3
+        export IMAGE=quay.io/ascend/vllm-ascend:v0.23.0-a3
 
         docker run --rm \
             --name vllm-ascend \
@@ -167,7 +182,7 @@ env_setup:
         A2 镜像无 `-a3` 后缀,暴露 8 个设备:
 
         ```shell
-        export IMAGE=quay.io/ascend/vllm-ascend:v0.23.0rc1
+        export IMAGE=quay.io/ascend/vllm-ascend:v0.23.0
 
         docker run --rm \
             --name vllm-ascend \
@@ -238,7 +253,7 @@ scenarios:
 
           全部取值为教程 §5.1 的已验证基线。单机采用 `dp4 tp4`——教程推荐其优于
           `dp2 tp8`。`--max-model-len` 16384 覆盖 3.5k/1.5k 性能测试;精度评测至少 35000。
-          服务经 `--served-model-name` 注册为 `deepseek_r1`。注意:基线实测于 `vllm-ascend:v0.13.0`(教程 §1);本 recipe 镜像为 v0.23.0rc1(仓内惯例)——工具链有差异时先复核参数。
+          服务经 `--served-model-name` 注册为 `deepseek_r1`。注意:基线实测于 `vllm-ascend:v0.13.0`(教程 §1);第一方实测在 `v0.23.0-a3` 镜像上执行了本命令,但 `--max-model-len` 提到 35000,并另加 `VLLM_ENGINE_READY_TIMEOUT_S=3600`(见 Evaluation 与 Performance 两节)。
       - title: "功能验证"
         content: |-
           ```bash
@@ -290,11 +305,13 @@ scenarios:
           MTP 投机解码配置、FULL_DECODE_ONLY),外加数据并行参数:`--data-parallel-size 4`、
           `--data-parallel-size-local 2`、`--data-parallel-rpc-port 13389`,以及每节点的
           `--data-parallel-start-rank`(节点 0 设 0,节点 1 设 2),`--data-parallel-address` 指向节点 0 IP。
-      - title: "完整命令"
+      - title: "完整命令(仅供 CI 展示)"
         content: |-
+          仅供 CI 展示(display-only):本场景照教程 §5.2 转写,未做本 recipe 的第一方实测。
+
           节点 0/节点 1 的完整启动脚本见教程 §5.2
           ([DeepSeek-R1 教程](https://docs.vllm.ai/projects/ascend/en/v0.23.0/tutorials/models/DeepSeek-R1.html))——
-          逐字复制并按节点设置 `local_ip`/`nic_name`/`node0_ip`。本 recipe 将多机命令置于带外,
+          逐字复制并按节点设置 `local_ip`/`nic_name`/`node0_ip`。本 recipe 不内嵌多机完整命令,
           避免集群 CI 把两节点 serve 当单机用例执行。
       - title: "功能验证"
         content: |-
@@ -315,6 +332,470 @@ scenarios:
 
           预期:HTTP 200 OK 且 `choices` 字段含生成文本。
 
+  - npu: Atlas 800I A3
+    precision: W8A8
+    deployment: "多节点-PD分离"
+    case: "2P1D(PD 分离)"
+    tags: [pd-multinode]
+    strategy: pd_cluster
+    steps:
+      - title: "概述"
+        content: |-
+          推荐使用 Mooncake 部署:[Mooncake](https://docs.vllm.ai/projects/ascend/zh-cn/latest/tutorials/features/pd_disaggregation_mooncake_multi_node.html)。
+
+          在标准单机部署模式下,Prefill(提示词处理)与 Decode(词元生成)任务运行在同一组 NPU 上,这会带来两个问题:
+
+          1. **Prefill 抢占打断 Decode**:Prefill 是计算密集型任务,一次性处理整段输入上下文;Decode 则逐个词元生成。新请求到达时,其 Prefill 阶段会抢占并打断进行中的 Decode 任务,造成抖动与更高的每输出词元时延(TPOT)。
+          2. **资源分配不灵活**:Prefill 与 Decode 的计算特性截然不同——Prefill 受算力与内存带宽双重约束,Decode 受内存带宽约束;两者跑在同一硬件上只能折中,两边都无法最优。
+
+          PD(Prefill-Decode)分离让 Prefill 与 Decode 运行在各自独立的节点组、各自独立配置,从而解决上述问题。该架构推荐用于并发多用户的生产部署,可同时获得稳定的时延与较高的吞吐。
+
+          教程 §5.3 未给出 R1 专属的 PD 命令,而是推荐采用 DeepSeek-V3.1 的 PD 部署方案("tested and demonstrates excellent performance")。本场景将该指南套用到 Atlas 800T A3(64G x 16)上的 `DeepSeek-R1-W8A8`,采用 4 节点 2P1D。该指南推荐 2P1D 而非 1P1D,因为 1P1D 显存不足以支撑高并发(本 checkpoint 上的一次第一方 1P1D 观察见 FAQ)。
+
+          下方脚本是该指南的 Atlas 800 A3 脚本,仅更换了模型路径与服务名。这套脚本未以该形态做过第一方验证;最后一步说明第一方 2P1D 实测及其配置差异。
+      - title: "准备 launch_online_dp.py"
+        content: |-
+          在每个节点部署 `launch_online_dp.py` 脚本:[launch_online_dp.py](https://github.com/vllm-project/vllm-ascend/blob/main/examples/external_online_dp/launch_online_dp.py)。它为每个本地 DP rank 启动一个 `run_dp_template.sh` 进程。
+
+          `launch_online_dp.py` 参数说明:
+
+          | 参数 | 类型 | 必填 | 默认值 | 说明 |
+          | --- | --- | --- | --- | --- |
+          | `--dp-size` | int | 是 | - | 数据并行大小(全部节点的 DP rank 总数)。 |
+          | `--tp-size` | int | 否 | 1 | 每个 DP rank 内的张量并行大小。 |
+          | `--dp-size-local` | int | 否 | (同 `--dp-size`) | 当前节点的 DP rank 数;未设置时默认取 `--dp-size`。 |
+          | `--dp-rank-start` | int | 否 | 0 | 当前节点数据并行 rank 的起始偏移。 |
+          | `--dp-address` | str | 是 | - | 数据并行主节点(节点 0)的 IP 地址。 |
+          | `--dp-rpc-port` | str | 否 | 12345 | 数据并行主节点通信的 RPC 端口。 |
+          | `--vllm-start-port` | int | 否 | 9000 | 当前节点各 vLLM 引擎实例的起始端口;每个 DP rank 的引擎端口 = vllm_start_port + 本地 rank 序号。 |
+      - title: "准备 run_dp_template.sh – Prefill 节点"
+        content: |-
+          在每个 Prefill 节点准备 `run_dp_template.sh`(vLLM 引擎以 `kv_producer` 角色运行)。
+
+          Prefill 节点 0:
+
+          ```shell
+          # this obtained through ifconfig
+          # nic_name is the network interface name corresponding to local_ip of the current node
+          nic_name="xxx"
+          local_ip="141.xx.xx.1"
+
+          # The value of node0_ip must be consistent with the value of local_ip set in node0 (master node)
+          node0_ip="xxxx"
+
+          # [Optional] jemalloc
+          # jemalloc is for better performance, if `libjemalloc.so` is installed on your machine, you can turn it on.
+          # export LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libjemalloc.so.2:$LD_PRELOAD
+
+          export HCCL_IF_IP=$local_ip
+          export GLOO_SOCKET_IFNAME=$nic_name
+          export TP_SOCKET_IFNAME=$nic_name
+          export HCCL_SOCKET_IFNAME=$nic_name
+
+          export VLLM_RPC_TIMEOUT=3600000
+          export VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=30000
+          export HCCL_EXEC_TIMEOUT=204
+          export HCCL_CONNECT_TIMEOUT=120
+
+          export OMP_PROC_BIND=false
+          export OMP_NUM_THREADS=10
+          export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+          export HCCL_BUFFSIZE=256
+          export TASK_QUEUE_ENABLE=1
+          export HCCL_OP_EXPANSION_MODE="AIV"
+          export VLLM_USE_V1=1
+          export ASCEND_RT_VISIBLE_DEVICES=$1
+          export LD_LIBRARY_PATH=/usr/local/Ascend/ascend-toolkit/latest/python/site-packages/mooncake:$LD_LIBRARY_PATH
+
+          export VLLM_ASCEND_ENABLE_FLASHCOMM1=1
+
+          vllm serve vllm-ascend/DeepSeek-R1-W8A8 \
+              --host 0.0.0.0 \
+              --port $2 \
+              --data-parallel-size $3 \
+              --data-parallel-rank $4 \
+              --data-parallel-address $5 \
+              --data-parallel-rpc-port $6 \
+              --tensor-parallel-size $7 \
+              --enable-expert-parallel \
+              --seed 1024 \
+              --served-model-name deepseek_r1 \
+              --max-model-len 65536 \
+              --max-num-batched-tokens 16384 \
+              --max-num-seqs 8 \
+              --enforce-eager \
+              --trust-remote-code \
+              --gpu-memory-utilization 0.9 \
+              --quantization ascend \
+              --no-enable-prefix-caching \
+              --speculative-config '{"num_speculative_tokens": 1, "method": "mtp"}' \
+              --kv-transfer-config \
+              '{"kv_connector": "MooncakeConnectorV1",
+              "kv_role": "kv_producer",
+              "kv_port": "30000",
+              "kv_connector_extra_config": {
+                      "prefill": {
+                              "dp_size": 2,
+                              "tp_size": 8
+                      },
+                      "decode": {
+                              "dp_size": 32,
+                              "tp_size": 1
+                      }
+                  }
+              }'
+
+          ```
+
+          Prefill 节点 1:
+
+          ```shell
+          # this obtained through ifconfig
+          # nic_name is the network interface name corresponding to local_ip of the current node
+          nic_name="xxx"
+          local_ip="141.xx.xx.2"
+
+          # The value of node0_ip must be consistent with the value of local_ip set in node0 (master node)
+          node0_ip="xxxx"
+
+          # [Optional] jemalloc
+          # jemalloc is for better performance, if `libjemalloc.so` is installed on your machine, you can turn it on.
+          # export LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libjemalloc.so.2:$LD_PRELOAD
+
+          export HCCL_IF_IP=$local_ip
+          export GLOO_SOCKET_IFNAME=$nic_name
+          export TP_SOCKET_IFNAME=$nic_name
+          export HCCL_SOCKET_IFNAME=$nic_name
+
+          export VLLM_RPC_TIMEOUT=3600000
+          export VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=30000
+          export HCCL_EXEC_TIMEOUT=204
+          export HCCL_CONNECT_TIMEOUT=120
+
+          export OMP_PROC_BIND=false
+          export OMP_NUM_THREADS=10
+          export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+          export HCCL_BUFFSIZE=256
+          export TASK_QUEUE_ENABLE=1
+          export HCCL_OP_EXPANSION_MODE="AIV"
+          export VLLM_USE_V1=1
+          export ASCEND_RT_VISIBLE_DEVICES=$1
+          export LD_LIBRARY_PATH=/usr/local/Ascend/ascend-toolkit/latest/python/site-packages/mooncake:$LD_LIBRARY_PATH
+
+          export VLLM_ASCEND_ENABLE_FLASHCOMM1=1
+
+          vllm serve vllm-ascend/DeepSeek-R1-W8A8 \
+              --host 0.0.0.0 \
+              --port $2 \
+              --data-parallel-size $3 \
+              --data-parallel-rank $4 \
+              --data-parallel-address $5 \
+              --data-parallel-rpc-port $6 \
+              --tensor-parallel-size $7 \
+              --enable-expert-parallel \
+              --seed 1024 \
+              --served-model-name deepseek_r1 \
+              --max-model-len 65536 \
+              --max-num-batched-tokens 16384 \
+              --max-num-seqs 8 \
+              --enforce-eager \
+              --trust-remote-code \
+              --gpu-memory-utilization 0.9 \
+              --quantization ascend \
+              --no-enable-prefix-caching \
+              --speculative-config '{"num_speculative_tokens": 1, "method": "mtp"}' \
+              --kv-transfer-config \
+              '{"kv_connector": "MooncakeConnectorV1",
+              "kv_role": "kv_producer",
+              "kv_port": "30100",
+              "kv_connector_extra_config": {
+                      "prefill": {
+                              "dp_size": 2,
+                              "tp_size": 8
+                      },
+                      "decode": {
+                              "dp_size": 32,
+                              "tp_size": 1
+                      }
+                  }
+              }'
+
+          ```
+      - title: "准备 run_dp_template.sh – Decode 节点"
+        content: |-
+          在每个 Decode 节点准备 `run_dp_template.sh`(vLLM 引擎以 `kv_consumer` 角色运行)。
+
+          Decode 节点 0:
+
+          ```shell
+          # this obtained through ifconfig
+          # nic_name is the network interface name corresponding to local_ip of the current node
+          nic_name="xxx"
+          local_ip="141.xx.xx.3"
+
+          # The value of node0_ip must be consistent with the value of local_ip set in node0 (master node)
+          node0_ip="xxxx"
+
+          # [Optional] jemalloc
+          # jemalloc is for better performance, if `libjemalloc.so` is installed on your machine, you can turn it on.
+          # export LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libjemalloc.so.2:$LD_PRELOAD
+
+          export HCCL_IF_IP=$local_ip
+          export GLOO_SOCKET_IFNAME=$nic_name
+          export TP_SOCKET_IFNAME=$nic_name
+          export HCCL_SOCKET_IFNAME=$nic_name
+
+          export VLLM_RPC_TIMEOUT=3600000
+          export VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=30000
+          export HCCL_EXEC_TIMEOUT=204
+          export HCCL_CONNECT_TIMEOUT=120
+
+          export OMP_PROC_BIND=false
+          export OMP_NUM_THREADS=10
+          export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+          export HCCL_BUFFSIZE=1100
+          export TASK_QUEUE_ENABLE=1
+          export HCCL_OP_EXPANSION_MODE="AIV"
+          export VLLM_USE_V1=1
+          export ASCEND_RT_VISIBLE_DEVICES=$1
+          export LD_LIBRARY_PATH=/usr/local/Ascend/ascend-toolkit/latest/python/site-packages/mooncake:$LD_LIBRARY_PATH
+
+          vllm serve vllm-ascend/DeepSeek-R1-W8A8 \
+              --host 0.0.0.0 \
+              --port $2 \
+              --data-parallel-size $3 \
+              --data-parallel-rank $4 \
+              --data-parallel-address $5 \
+              --data-parallel-rpc-port $6 \
+              --tensor-parallel-size $7 \
+              --enable-expert-parallel \
+              --seed 1024 \
+              --served-model-name deepseek_r1 \
+              --max-model-len 65536 \
+              --max-num-batched-tokens 256 \
+              --max-num-seqs 28 \
+              --trust-remote-code \
+              --gpu-memory-utilization 0.92 \
+              --quantization ascend \
+              --no-enable-prefix-caching \
+              --speculative-config '{"num_speculative_tokens": 1, "method": "mtp"}' \
+              --compilation-config '{"cudagraph_mode": "FULL_DECODE_ONLY"}' \
+              --additional-config '{"recompute_scheduler_enable":true,"multistream_overlap_shared_expert": true,"finegrained_tp_config": {"lmhead_tensor_parallel_size":16}}' \
+              --kv-transfer-config \
+              '{"kv_connector": "MooncakeConnectorV1",
+              "kv_role": "kv_consumer",
+              "kv_port": "30200",
+              "kv_connector_extra_config": {
+                      "prefill": {
+                              "dp_size": 2,
+                              "tp_size": 8
+                      },
+                      "decode": {
+                              "dp_size": 32,
+                              "tp_size": 1
+                      }
+                  }
+              }'
+
+          ```
+
+          Decode 节点 1:
+
+          ```shell
+          # this obtained through ifconfig
+          # nic_name is the network interface name corresponding to local_ip of the current node
+          nic_name="xxx"
+          local_ip="141.xx.xx.4"
+
+          # The value of node0_ip must be consistent with the value of local_ip set in node0 (master node)
+          node0_ip="xxxx"
+
+          # [Optional] jemalloc
+          # jemalloc is for better performance, if `libjemalloc.so` is installed on your machine, you can turn it on.
+          # export LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libjemalloc.so.2:$LD_PRELOAD
+
+          export HCCL_IF_IP=$local_ip
+          export GLOO_SOCKET_IFNAME=$nic_name
+          export TP_SOCKET_IFNAME=$nic_name
+          export HCCL_SOCKET_IFNAME=$nic_name
+
+          export VLLM_RPC_TIMEOUT=3600000
+          export VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=30000
+          export HCCL_EXEC_TIMEOUT=204
+          export HCCL_CONNECT_TIMEOUT=120
+
+          export OMP_PROC_BIND=false
+          export OMP_NUM_THREADS=10
+          export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+          export HCCL_BUFFSIZE=1100
+          export TASK_QUEUE_ENABLE=1
+          export HCCL_OP_EXPANSION_MODE="AIV"
+          export VLLM_USE_V1=1
+          export ASCEND_RT_VISIBLE_DEVICES=$1
+          export LD_LIBRARY_PATH=/usr/local/Ascend/ascend-toolkit/latest/python/site-packages/mooncake:$LD_LIBRARY_PATH
+
+          vllm serve vllm-ascend/DeepSeek-R1-W8A8 \
+              --host 0.0.0.0 \
+              --port $2 \
+              --data-parallel-size $3 \
+              --data-parallel-rank $4 \
+              --data-parallel-address $5 \
+              --data-parallel-rpc-port $6 \
+              --tensor-parallel-size $7 \
+              --enable-expert-parallel \
+              --seed 1024 \
+              --served-model-name deepseek_r1 \
+              --max-model-len 65536 \
+              --max-num-batched-tokens 256 \
+              --max-num-seqs 28 \
+              --trust-remote-code \
+              --gpu-memory-utilization 0.92 \
+              --quantization ascend \
+              --no-enable-prefix-caching \
+              --speculative-config '{"num_speculative_tokens": 1, "method": "mtp"}' \
+              --compilation-config '{"cudagraph_mode": "FULL_DECODE_ONLY"}' \
+              --additional-config '{"recompute_scheduler_enable":true,"multistream_overlap_shared_expert": true,"finegrained_tp_config": {"lmhead_tensor_parallel_size":16}}' \
+              --kv-transfer-config \
+              '{"kv_connector": "MooncakeConnectorV1",
+              "kv_role": "kv_consumer",
+              "kv_port": "30200",
+              "kv_connector_extra_config": {
+                      "prefill": {
+                              "dp_size": 2,
+                              "tp_size": 8
+                      },
+                      "decode": {
+                              "dp_size": 32,
+                              "tp_size": 1
+                      }
+                  }
+              }'
+
+          ```
+      - title: "启动服务"
+        content: |-
+          在每个节点执行以下命令启动服务(示例地址请替换为实际地址)。
+
+          Prefill 节点 0:
+
+          ```shell
+          python launch_online_dp.py --dp-size 2 --tp-size 8 --dp-size-local 2 --dp-rank-start 0 --dp-address 141.xx.xx.1 --dp-rpc-port 12321 --vllm-start-port 7100
+          ```
+
+          Prefill 节点 1:
+
+          ```shell
+          python launch_online_dp.py --dp-size 2 --tp-size 8 --dp-size-local 2 --dp-rank-start 0 --dp-address 141.xx.xx.2 --dp-rpc-port 12321 --vllm-start-port 7100
+          ```
+
+          Decode 节点 0:
+
+          ```shell
+          python launch_online_dp.py --dp-size 32 --tp-size 1 --dp-size-local 16 --dp-rank-start 0 --dp-address 141.xx.xx.3 --dp-rpc-port 12321 --vllm-start-port 7100
+          ```
+
+          Decode 节点 1:
+
+          ```shell
+          python launch_online_dp.py --dp-size 32 --tp-size 1 --dp-size-local 16 --dp-rank-start 16 --dp-address 141.xx.xx.3 --dp-rpc-port 12321 --vllm-start-port 7100
+          ```
+      - title: "部署 P-D 分离代理"
+        content: |-
+          在与 Prefill 服务实例相同的节点上运行代理服务。代理程序在 vllm-ascend 仓库的示例中:[load_balance_proxy_server_example.py](https://github.com/vllm-project/vllm-ascend/blob/main/examples/disaggregated_prefill_v1/load_balance_proxy_server_example.py)。
+
+          ```shell
+          python load_balance_proxy_server_example.py \
+            --port 1999 \
+            --host 141.xx.xx.1 \
+            --prefiller-hosts \
+              141.xx.xx.1 \
+              141.xx.xx.1 \
+              141.xx.xx.2 \
+              141.xx.xx.2 \
+            --prefiller-ports \
+              7100 7101 7100 7101 \
+            --decoder-hosts \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+            --decoder-ports \
+              7100 7101 7102 7103 7104 7105 7106 7107 7108 7109 7110 7111 7112 7113 7114 7115 \
+              7100 7101 7102 7103 7104 7105 7106 7107 7108 7109 7110 7111 7112 7113 7114 7115 \
+
+          ```
+
+          关键参数说明:
+
+          - `VLLM_ASCEND_ENABLE_FLASHCOMM1=1`:在 Prefill 节点启用通信优化。
+          - `recompute_scheduler_enable: true`:启用重计算调度器。当 Decode 节点的 KV Cache 不足时,请求会被发回 Prefill 节点重算 KV Cache。PD 分离场景仅在 Decode 节点开启。
+          - `multistream_overlap_shared_expert: true`:当张量并行(TP)大小为 1 或 `enable_shared_expert_dp: true` 时,额外启用一条流重叠共享专家的计算,提升效率。
+          - `lmhead_tensor_parallel_size: 16`:当 Decode 节点的张量并行大小为 1 时,该参数允许 LMHead 嵌入层的 TP 大小大于 1,用于降低 LMHead 嵌入层每张卡的计算量。
+
+          常见问题提示:PD 分离部署遇到问题时,请查阅[公共 FAQ](https://docs.vllm.ai/projects/ascend/zh-cn/latest/faqs.html)排查。
+      - title: "服务验证"
+        content: |-
+          PD 分离服务完全启动后,经 Prefill 主节点上的代理端口(即代理命令的 `--port` 值,示例为 1999)发送请求,验证 Prefill 与 Decode 节点协同工作正常:
+
+          ```shell
+          curl http://<node0_ip>:<port>/v1/chat/completions \
+              -H "Content-Type: application/json" \
+              -d '{
+                  "model": "deepseek_r1",
+                  "messages": [{
+                      "role": "user",
+                      "content": [{"type": "text", "text": "The future of AI is"}]
+                  }],
+                  "max_tokens": 1024,
+                  "temperature": 1.0,
+                  "top_p": 0.95
+              }'
+          ```
+
+          预期结果:代理返回 HTTP 200 OK,JSON 响应包含带生成文本的 `choices` 字段。
+      - title: "第一方实测(2026-12-08)与指南差异"
+        content: |-
+          上述参考脚本未在本 checkpoint 上原样运行。2026-12-08 在 4 台 Atlas 800T A3(64G x 16)上的一次第一方 2P1D 实测(`v0.23.0-a3` 镜像)采用相同的角色布局——Prefill 节点 0/1、Decode 节点 0/1、代理在 Prefill 节点 0——但每节点的并行配置不同:
+
+          | 项目 | 参考配置(DeepSeek-V3.1 指南) | 第一方实测 |
+          | --- | --- | --- |
+          | Prefill,每节点 | 2 个 DP rank x TP8(每台 Prefill 节点各是一组 DP2,两台互不隶属) | 1 个 DP rank x TP16(两台合计 2 个 DP rank) |
+          | Decode,每节点 | 16 个 DP rank x TP1(两台 Decode 节点合计 DP32) | 4 个 DP rank x TP4(两台 Decode 节点合计 DP8) |
+          | `kv_connector_extra_config` | prefill dp2/tp8,decode dp32/tp1 | prefill dp2/tp16,decode dp8/tp4 |
+          | Prefill 参数 | `--enforce-eager`、gpu-memory-utilization 0.9、max-num-seqs 8、max-num-batched-tokens 16384、MTP 1 词元 | 相同,仅 gpu-memory-utilization 为 0.82;另加 `--additional-config '{"layer_sharding": ["q_b_proj", "o_proj"]}'` 与 `--profiler-config`(torch 性能分析器,跑期间开启) |
+          | Decode 参数 | 图捕获 `FULL_DECODE_ONLY`、gpu-memory-utilization 0.92、max-num-seqs 28、max-num-batched-tokens 256、MTP 1 词元,additional-config 含重计算调度器、共享专家多流重叠与 lmhead TP 16 | `--enforce-eager`、gpu-memory-utilization 0.95、max-num-seqs 4、max-num-batched-tokens 12、MTP 2 词元,additional-config 仅含重计算调度器,另加 `--profiler-config`;Decode 的 `--compilation-config`(图捕获)仍在命令行上,但被 `--enforce-eager` 覆盖而未生效 |
+          | Decode 的 `HCCL_BUFFSIZE` | 1100 | 256 |
+          | 环境变量 | `VLLM_RPC_TIMEOUT=3600000`、`VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=30000`、`HCCL_EXEC_TIMEOUT=204`、`HCCL_CONNECT_TIMEOUT=120`、`TASK_QUEUE_ENABLE=1`、mooncake 的 `LD_LIBRARY_PATH` | 四个超时变量未设,`TASK_QUEUE_ENABLE=1` 保留,mooncake 的 `LD_LIBRARY_PATH` 不在发射模板里(运行时状态未采集);所有节点另加 `VLLM_ENGINE_READY_TIMEOUT_S=3600`、`VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480`、`ASCEND_A3_ENABLE=1`、`ASCEND_AGGREGATE_ENABLE=1`(发射模板另导出 `ASCEND_TRANSPORT_PRINT=1`、`ACL_OP_INIT_MODE=1`) |
+
+          端口亦有不同(引擎 API 端口 9100-9103、代理端口 8000;`kv_port` 两台 Prefill 节点均为 30000,两台 Decode 节点均为 30100)。在本环境中,Decode 侧图捕获与 MTP 投机解码组合在启动阶段两台解码节点各失败一次、位置相同(投机草稿前向内构建 HCCL 通信组超时;依据为巡检记录,原始崩溃输出已被重发射覆盖),因此四个引擎均以 `--enforce-eager` 运行。各节点的启动命令还带有 `--profiler-config`(torch 性能分析器),下述实测期间处于开启状态。AISBench gsm8k 与两组 `vllm bench serve` 均在该配置下测得——见 Evaluation 与 Performance 两节;这些数字仅对该配置有效。参考配置本身未在 `DeepSeek-R1-W8A8` 上验证过。
 verification: |-
   服务启动后,可通过输入提示词查询模型:
 
@@ -339,6 +820,17 @@ evaluation:
       ### 使用 AISBench
 
       详见[使用 AISBench](https://docs.vllm.ai/projects/ascend/zh-cn/latest/developer_guide/evaluation/using_ais_bench.html)。
+      第一方实测(2026-12-07,Atlas 800T A3 单机,`v0.23.0-a3` 镜像,dp4 tp4,对话接口,batch_size 16,temperature 0.6,每题采样一次):
+      AISBench aime2024 80.00%(24/30)、gpqa diamond 72.73%(144/198)、gsm8k 4-shot CoT 对话模板
+      95.91%(1265/1319;1 题被"取答案最后一个数字"的判分规则误判,1 题金标本身有误,
+      6 题达到 4096 输出上限;aime2024/gpqa 的上限为 24000 词元,无一题达到;校正区间 95.91%–96.51%)。
+      aime2024 与教程 §7 参考值数值相同(80.00);gpqa diamond(72.73%)比参考值(72.22)多对 1 题。
+      参考值出自 vllm-ascend 0.13.0,教程未给出其测试条件;数值相同不构成官方复现声明。官方权重仓 README 载明该 checkpoint 仅用于 vLLM Ascend CI 测试、请勿使用该模型做验证或集成到产品内;上述数字为在该
+      checkpoint 上按 v0.23.0 教程口径的第一方实测。
+      PD 分离部署(2026-12-08,4 台 Atlas 800T A3,2P1D 经代理,数据集与设置同上):
+      AISBench gsm8k 4-shot CoT 对话模板 96.29%(1270/1319,无空预测,3 条答案达到 4096 输出上限)。
+      该数字测于 PD 分离场景所述的第一方 PD 配置(Decode 侧 eager),与参考配置不同。单机实测在同一
+      数据集上为 95.91%(附注见上);0.38 个百分点的差异不可归因于单一变量(部署形态不同;每题仅采样一次)。
 
       ### 使用 lm-eval
 
@@ -371,10 +863,26 @@ performance:
       详见 [vllm benchmark](https://docs.vllm.ai/en/latest/benchmarking/),以及
       [使用 AISBench 做性能评测](https://docs.vllm.ai/projects/ascend/zh-cn/latest/developer_guide/evaluation/using_ais_bench.html#execute-performance-evaluation)。
 
+      第一方压测,单机(2026-12-07,`v0.23.0-a3`,dp4 tp4、MTP 3 词元,`vllm bench serve`,服务端默认采样,各一次运行):
+
+      - 1 请求/秒,输入 200/输出 128 词元,200 条请求:200/200 成功,205.22 秒,平均输出吞吐 124.74 tok/s。
+        该值等于发送速率 x 输出长度,反映的是客户端发请求的快慢,不是服务能力。
+      - 32 条请求一次性发出,输入 1029/输出 256 词元:32/32 成功,13.44 秒,平均输出吞吐 609.30 tok/s。
+        这是单次运行、13 秒突发的整段平均,且未输出时延指标;不构成服务能力结论。
+
+      第一方压测,PD 分离(2026-12-08,4 台 Atlas 800T A3,2P1D 经代理,采用 PD 分离场景所述的第一方 PD 配置——Decode 侧 eager):
+
+      - 10 条请求,输入 60000/输出 3000 词元,1 请求/秒:10/10 成功,722.90 秒,总吞吐 871.49 tok/s,输出吞吐 41.50 tok/s。
+      - 32 条请求,输入 1024/输出 256 词元,不限速:32/32 成功,69.84 秒,总吞吐 586.49 tok/s,输出吞吐 117.30 tok/s。
+
+      这些数字仅对该配置有效,各为一次运行、服务端默认采样(未指定采样参数)。64k 输入的探测请求被服务端拒绝(HTTP 400,与 64000 输入 + 3000 输出词元超出 65536 词元上下文上限相符),故改用 60000;
+      被拒的那一轮不计入,并在引擎日志中留下了引擎强制释放这些中止请求的报错行。
+
 tuning: |-
-  性能调优与 PD 分离部署,教程推荐改用 DeepSeek-V3.1:
+  性能调优方面,教程推荐改用 DeepSeek-V3.1:
   [DeepSeek-V3.1](https://docs.vllm.ai/projects/ascend/en/v0.23.0/tutorials/models/DeepSeek-V3.1.html)
-  (教程 §5.3/§9——"tested and demonstrates excellent performance")。
+  (教程 §9——"tested and demonstrates excellent performance")。PD 分离部署方面,教程 §5.3 同样指向该指南;
+  上方的 PD 分离场景已将其套用到本 checkpoint。
 
   通用调优参考:[公共性能调优文档](https://docs.vllm.ai/projects/ascend/zh-cn/latest/developer_guide/performance_and_debug/optimization_and_tuning.html)
   与[特性指南](https://docs.vllm.ai/projects/ascend/zh-cn/latest/user_guide/support_matrix/feature_matrix.html)。
@@ -388,8 +896,17 @@ faq: |-
     答:教程 §5.1 的已验证启动命令未携带前缀缓存相关参数,即特性处于默认态。§5.1 说明
     提及 `--no-enable-prefix-caching` 为显式关闭方式;如已添加该参数,移除它即可恢复启用。
 
+  - **问:PD 分离能否只部署 2 个节点(1P1D)?**
+
+    答:教程 §5.3 所指的 DeepSeek-V3.1 教程推荐 4 节点 2P1D 而非 2 节点 1P1D,因为 1P1D 显存不足以支撑高并发。
+    在本 checkpoint 上的一次第一方 1P1D 尝试中(2026-12-08,两侧均为 eager),预填充侧
+    `--gpu-memory-utilization 0.82` 在分配 KV cache 时失败(引擎报服务 65536 词元最大序列长度需 4.36 GiB KV cache,超出其显存预算所余的约 3.3 GiB);
+    调到 0.90 后两侧均启动成功,经代理的对话请求正常返回。1P1D 形态未测精度与性能。
+
 references:
   - title: "官方教程"
     url: "https://docs.vllm.ai/projects/ascend/en/v0.23.0/tutorials/models/DeepSeek-R1.html"
   - title: "模型权重(ModelScope)"
     url: "https://www.modelscope.cn/models/vllm-ascend/DeepSeek-R1-W8A8"
+  - title: "DeepSeek-V3.1 教程(教程 §5.3 所指的 PD 分离指南)"
+    url: "https://docs.vllm.ai/projects/ascend/zh-cn/v0.23.0/tutorials/models/DeepSeek-V3.1.html"
