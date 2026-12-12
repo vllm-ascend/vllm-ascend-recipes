@@ -1,22 +1,25 @@
 # DeepSeek-R1 recipe (en) — source of truth: vllm-ascend v0.23.0 tutorial docs/source/tutorials/models/DeepSeek-R1.md
 # Section citations in comments refer to that tutorial. Version matrix: tutorial declares vLLM-Ascend
 # v0.13.0 as the version it was validated on and the first supporting this model (§1); the tutorial
-# image is templated as |vllm_ascend_version| (§4.1) — this recipe pins the repo-convention tag
-# v0.23.0rc1 (the -a3 suffix selects the Atlas A3 image).
+# image is templated as |vllm_ascend_version| (§4.1) — this recipe pins the v0.23.0 release tag
+# (the -a3 suffix selects the Atlas A3 image); the v0.23.0 tutorial page renders the tag as
+# v0.23.0.post1-a3, while v0.23.0-a3 is the image the first-party verification below
+# (single-node accuracy and 4-node PD separation) actually used.
 meta:
   title: "DeepSeek-R1"
   slug: "deepseek-r1"
   provider: "DeepSeek"
   description: "High-performance Mixture-of-Experts reasoning model from DeepSeek for complex logical reasoning, mathematical problem-solving, and code generation; this recipe deploys the fully quantized DeepSeek-R1-W8A8 build."
   date_added: "2026-11-25"
+  date_updated: "2026-12-12"
   difficulty: advanced
   tasks:
     - text
   related_recipes:
     - "deepseek-ai/DeepSeek-V4-Flash"
-  performance_headline: "1x Atlas 800 A3 (64G x 16) dp4 tp4 W8A8 serving; AISBench aime2024 80.00 / GPQA 72.22 (tutorial §7, measured on vllm-ascend:0.13.0)"
+  performance_headline: "1x Atlas 800T A3 (64G x 16) dp4 tp4 W8A8 serving; AISBench aime2024 80.00 / GPQA diamond 72.73 measured first-party on the `v0.23.0-a3` image (tutorial §7 references: 80.00 / 72.22, measured on vllm-ascend:0.13.0)"
   hardware:
-    atlas_800_a3: verified   # tutorial §5.1/§7 publish official deployment & measured accuracy on A3 (repo convention per GLM-5/V4-Flash; first-party service verification + performance recorded 2026-11-25 on nightly, accuracy re-run blocked by an official-weights issue)
+    atlas_800_a3: verified   # tutorial §5.1/§7 publish official deployment & measured accuracy on A3 (repo convention per GLM-5/V4-Flash); first-party verification: single-node service verification 2026-11-25 (nightly and v0.23.0rc1 images), single-node accuracy + benchmark 2026-12-07 and 4-node 2P1D PD separation 2026-12-08 on the v0.23.0-a3 image (see evaluation.accuracy and the PD separation scenario)
     atlas_800_a2: unsupported   # tutorial §3.1 mentions 2x A2 as an option, but this recipe ships no A2 scenario — keep the A2 nightly leg off
 
 model:
@@ -35,13 +38,13 @@ model:
     VLLM_ASCEND_BALANCE_SCHEDULING: "1"                # §5.1: balance scheduling; raises output throughput; may degrade TTFT; not recommended with PD separation
     PYTORCH_NPU_ALLOC_CONF: "expandable_segments:True" # §5.1
   docker_image:
-    atlas_800_a3: "quay.io/ascend/vllm-ascend:v0.23.0rc1-a3"   # §4.1: -a3 suffix selects the Atlas A3 image
-    atlas_800_a2: "quay.io/ascend/vllm-ascend:v0.23.0rc1"        # §4.1: A2 image has no suffix
+    atlas_800_a3: "quay.io/ascend/vllm-ascend:v0.23.0-a3"   # §4.1: -a3 suffix selects the Atlas A3 image; a v0.23.0 release tag, the image the first-party verification used (the tutorial page shows v0.23.0.post1-a3)
+    atlas_800_a2: "quay.io/ascend/vllm-ascend:v0.23.0"      # §4.1: the A2 image carries no -a3 suffix; not run first-party (the tutorial page shows v0.23.0.post1)
   nightly_required: false
   install:
     pip: false
     docker:
-      command: "docker run --rm --name vllm-ascend --shm-size=1g --net=host -it quay.io/ascend/vllm-ascend:v0.23.0rc1-a3 bash"
+      command: "docker run --rm --name vllm-ascend --shm-size=1g --net=host -it quay.io/ascend/vllm-ascend:v0.23.0-a3 bash"
       note: "Simplified form; run the full device-mount command in env_setup.container (tutorial §4.1) for real deployments."
 
 features:
@@ -69,6 +72,16 @@ variants:
 compatible_strategies:
   - single_node_A3
   - multi_node_dp
+  - pd_cluster
+
+strategy_overrides:
+  pd_cluster:
+    prefill:
+      nodes:
+        default: 2
+    decode:
+      nodes:
+        default: 2
 
 config_params:
   max_model_len:
@@ -87,9 +100,10 @@ overview: |-
   a single Atlas 800 A3 (64G x 16) node or two Atlas 800 A2 (64G x 8) nodes. The validated
   single-node layout is dp4 tp4 — the tutorial recommends it over dp2 tp8 (§5.1) — with MTP
   speculative decoding enabled. Two-node data-parallel deployment follows the §5.2 per-node
-  scripts (DP4 across 2 nodes, node 1 running headless). For PD-separated deployments the
-  tutorial recommends DeepSeek-V3.1 instead (§5.3). Reference accuracy: AISBench aime2024
-  80.00 and GPQA 72.22 on vllm-ascend:0.13.0 (§7).
+  scripts (DP4 across 2 nodes, node 1 running headless; display-only for CI, not verified first-party).
+  For PD-separated deployment the tutorial §5.3 refers to the DeepSeek-V3.1 guide; the PD
+  separation scenario applies it to this checkpoint and reports a first-party 4-node 2P1D run.
+  Reference accuracy: AISBench aime2024 80.00 and GPQA 72.22 on vllm-ascend:0.13.0 (§7).
 
 weight_download:
   # Note (2026-11-25): this weights repo's README states it is intended for vLLM Ascend CI
@@ -97,6 +111,10 @@ weight_download:
   # accuracy re-run on the 2026-11-25 nightly image hit a quantization-format incompatibility
   # (weights load but inference output is garbled; the v0.23.0rc1 image serves correctly) —
   # details tracked in a follow-up upstream issue.
+  # UPDATE (2026-12-07): the official checkpoint serves correctly on the v0.23.0
+  # image quay.io/ascend/vllm-ascend:v0.23.0-a3 (the v0.23.0 tutorial page shows v0.23.0.post1-a3);
+  # a three-dataset accuracy run completed on that combination — see the
+  # evaluation section below.
   - weight_version: W8A8
     sources:
       - source: ModelScope   # tutorial §3.1 download link
@@ -134,7 +152,7 @@ env_setup:
         Select an image based on your machine type and start the docker image on your node, refer to [using docker](https://docs.vllm.ai/projects/ascend/en/latest/installation.html#set-up-using-docker).
 
         ```shell
-        export IMAGE=quay.io/ascend/vllm-ascend:v0.23.0rc1-a3
+        export IMAGE=quay.io/ascend/vllm-ascend:v0.23.0-a3
 
         docker run --rm \
             --name vllm-ascend \
@@ -176,7 +194,7 @@ env_setup:
         The A2 image has no `-a3` suffix and exposes 8 devices:
 
         ```shell
-        export IMAGE=quay.io/ascend/vllm-ascend:v0.23.0rc1
+        export IMAGE=quay.io/ascend/vllm-ascend:v0.23.0
 
         docker run --rm \
             --name vllm-ascend \
@@ -250,8 +268,9 @@ scenarios:
           `dp4 tp4` — the tutorial recommends it over `dp2 tp8`. `--max-model-len` 16384 is
           sufficient for 3.5k/1.5k performance tests; use at least 35000 for accuracy runs.
           The server registers the model as `deepseek_r1` via `--served-model-name`. Note: these
-          baselines were validated on `vllm-ascend:v0.13.0` (tutorial §1); the recipe image follows the
-          repo convention (v0.23.0rc1) — re-verify flags if the toolchain differs.
+          baselines were validated on `vllm-ascend:v0.13.0` (tutorial §1); the first-party runs
+          on the `v0.23.0-a3` image used this command with `--max-model-len` raised to 35000 and
+          an extra `VLLM_ENGINE_READY_TIMEOUT_S=3600` (see the Evaluation and Performance sections).
       - title: "Functional verification"
         content: |-
           ```bash
@@ -304,12 +323,15 @@ scenarios:
           data-parallel flags: `--data-parallel-size 4`, `--data-parallel-size-local 2`,
           `--data-parallel-rpc-port 13389`, and per-node `--data-parallel-start-rank`
           (0 on node 0, 2 on node 1) with `--data-parallel-address` set to the node 0 IP.
-      - title: "Full commands"
+      - title: "Full commands (display-only)"
         content: |-
+          Display-only for CI: this scenario transcribes tutorial §5.2 and was not run first-party
+          for this recipe.
+
           The complete node 0 / node 1 startup scripts are published in tutorial §5.2
           ([DeepSeek-R1 tutorial](https://docs.vllm.ai/projects/ascend/en/v0.23.0/tutorials/models/DeepSeek-R1.html)) —
-          copy them verbatim and set `local_ip`/`nic_name`/`node0_ip` per node. This recipe keeps
-          the multi-node commands out of band so cluster CI does not execute a two-node serve as a
+          copy them verbatim and set `local_ip`/`nic_name`/`node0_ip` per node. This recipe does not inline
+          the multi-node commands, so cluster CI does not execute a two-node serve as a
           single-node case.
       - title: "Functional verification"
         content: |-
@@ -329,6 +351,471 @@ scenarios:
           ```
 
           Expected: HTTP 200 OK with a `choices` field containing the generated text.
+  - npu: Atlas 800I A3
+    precision: W8A8
+    deployment: "Multi-Node PD Separation"
+    case: "2P1D (PD Separation)"
+    tags: [pd-multinode]
+    strategy: pd_cluster
+    steps:
+      - title: "Overview"
+        content: |-
+          We recommend using Mooncake for deployment: [Mooncake](https://docs.vllm.ai/projects/ascend/en/latest/tutorials/features/pd_disaggregation_mooncake_multi_node.html).
+
+          In the standard single-node deployment mode, Prefill (prompt processing) and Decode (token generation) tasks run on the same set of NPUs. This can lead to two issues:
+
+          1. **Prefill preemption interrupts Decode**: Prefill is a compute-intensive task that processes the entire input context at once, while Decode generates tokens one by one. When a new user request arrives, its Prefill phase can preempt and interrupt ongoing Decode tasks, causing jitter and higher time-per-output-token (TPOT) latency.
+          2. **Inflexible resource allocation**: Prefill and Decode have fundamentally different computational characteristics — Prefill is compute-bound and memory-bandwidth-intensive, while Decode is memory-bandwidth-bound. Running them on the same hardware forces a compromise that satisfies neither optimally.
+
+          PD (Prefill-Decode) separation addresses these issues by running Prefill and Decode on dedicated node groups, each configured independently. This architecture is recommended for production deployments with concurrent multi-user workloads, where stable latency and high throughput are both required.
+
+          Tutorial §5.3 gives no R1-specific PD commands; it recommends the DeepSeek-V3.1 PD deployment instead ("tested and demonstrates excellent performance"). This scenario applies that guide to `DeepSeek-R1-W8A8` on Atlas 800T A3 (64G x 16) with 2P1D on 4 nodes. The guide recommends 2P1D rather than 1P1D, because there is not enough NPU memory to serve high concurrency in the 1P1D case (see the FAQ for a first-party 1P1D observation on this checkpoint).
+
+          The scripts below are the guide's Atlas 800 A3 scripts with only the model path and the served model name changed. They were not run first-party in this form; the last step describes the first-party 2P1D run and how its configuration differs.
+      - title: "Prepare launch_online_dp.py"
+        content: |-
+          Deploy the `launch_online_dp.py` script on each node: [launch_online_dp.py](https://github.com/vllm-project/vllm-ascend/blob/main/examples/external_online_dp/launch_online_dp.py). It starts one `run_dp_template.sh` process per local DP rank.
+
+          Parameter descriptions for `launch_online_dp.py`:
+
+          | Parameter | Type | Required | Default | Description |
+          | --- | --- | --- | --- | --- |
+          | `--dp-size` | int | Yes | - | Data parallel size (total number of DP ranks across all nodes). |
+          | `--tp-size` | int | No | 1 | Tensor parallel size within each DP rank. |
+          | `--dp-size-local` | int | No | (same as `--dp-size`) | Number of DP ranks on the current node. If not set, defaults to `--dp-size`. |
+          | `--dp-rank-start` | int | No | 0 | Starting rank offset for data parallel ranks on this node. |
+          | `--dp-address` | str | Yes | - | IP address of the data parallel master node (node 0). |
+          | `--dp-rpc-port` | str | No | 12345 | RPC port for data parallel master communication. |
+          | `--vllm-start-port` | int | No | 9000 | Starting port for each vLLM engine instance on this node. Each DP rank's engine port = vllm_start_port + local rank index. |
+      - title: "Prepare run_dp_template.sh – Prefill node"
+        content: |-
+          Prepare `run_dp_template.sh` on each prefill node (the vLLM engine runs with the `kv_producer` role).
+
+          Prefill node 0:
+
+          ```shell
+          # this obtained through ifconfig
+          # nic_name is the network interface name corresponding to local_ip of the current node
+          nic_name="xxx"
+          local_ip="141.xx.xx.1"
+
+          # The value of node0_ip must be consistent with the value of local_ip set in node0 (master node)
+          node0_ip="xxxx"
+
+          # [Optional] jemalloc
+          # jemalloc is for better performance, if `libjemalloc.so` is installed on your machine, you can turn it on.
+          # export LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libjemalloc.so.2:$LD_PRELOAD
+
+          export HCCL_IF_IP=$local_ip
+          export GLOO_SOCKET_IFNAME=$nic_name
+          export TP_SOCKET_IFNAME=$nic_name
+          export HCCL_SOCKET_IFNAME=$nic_name
+
+          export VLLM_RPC_TIMEOUT=3600000
+          export VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=30000
+          export HCCL_EXEC_TIMEOUT=204
+          export HCCL_CONNECT_TIMEOUT=120
+
+          export OMP_PROC_BIND=false
+          export OMP_NUM_THREADS=10
+          export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+          export HCCL_BUFFSIZE=256
+          export TASK_QUEUE_ENABLE=1
+          export HCCL_OP_EXPANSION_MODE="AIV"
+          export VLLM_USE_V1=1
+          export ASCEND_RT_VISIBLE_DEVICES=$1
+          export LD_LIBRARY_PATH=/usr/local/Ascend/ascend-toolkit/latest/python/site-packages/mooncake:$LD_LIBRARY_PATH
+
+          export VLLM_ASCEND_ENABLE_FLASHCOMM1=1
+
+          vllm serve vllm-ascend/DeepSeek-R1-W8A8 \
+              --host 0.0.0.0 \
+              --port $2 \
+              --data-parallel-size $3 \
+              --data-parallel-rank $4 \
+              --data-parallel-address $5 \
+              --data-parallel-rpc-port $6 \
+              --tensor-parallel-size $7 \
+              --enable-expert-parallel \
+              --seed 1024 \
+              --served-model-name deepseek_r1 \
+              --max-model-len 65536 \
+              --max-num-batched-tokens 16384 \
+              --max-num-seqs 8 \
+              --enforce-eager \
+              --trust-remote-code \
+              --gpu-memory-utilization 0.9 \
+              --quantization ascend \
+              --no-enable-prefix-caching \
+              --speculative-config '{"num_speculative_tokens": 1, "method": "mtp"}' \
+              --kv-transfer-config \
+              '{"kv_connector": "MooncakeConnectorV1",
+              "kv_role": "kv_producer",
+              "kv_port": "30000",
+              "kv_connector_extra_config": {
+                      "prefill": {
+                              "dp_size": 2,
+                              "tp_size": 8
+                      },
+                      "decode": {
+                              "dp_size": 32,
+                              "tp_size": 1
+                      }
+                  }
+              }'
+
+          ```
+
+          Prefill node 1:
+
+          ```shell
+          # this obtained through ifconfig
+          # nic_name is the network interface name corresponding to local_ip of the current node
+          nic_name="xxx"
+          local_ip="141.xx.xx.2"
+
+          # The value of node0_ip must be consistent with the value of local_ip set in node0 (master node)
+          node0_ip="xxxx"
+
+          # [Optional] jemalloc
+          # jemalloc is for better performance, if `libjemalloc.so` is installed on your machine, you can turn it on.
+          # export LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libjemalloc.so.2:$LD_PRELOAD
+
+          export HCCL_IF_IP=$local_ip
+          export GLOO_SOCKET_IFNAME=$nic_name
+          export TP_SOCKET_IFNAME=$nic_name
+          export HCCL_SOCKET_IFNAME=$nic_name
+
+          export VLLM_RPC_TIMEOUT=3600000
+          export VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=30000
+          export HCCL_EXEC_TIMEOUT=204
+          export HCCL_CONNECT_TIMEOUT=120
+
+          export OMP_PROC_BIND=false
+          export OMP_NUM_THREADS=10
+          export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+          export HCCL_BUFFSIZE=256
+          export TASK_QUEUE_ENABLE=1
+          export HCCL_OP_EXPANSION_MODE="AIV"
+          export VLLM_USE_V1=1
+          export ASCEND_RT_VISIBLE_DEVICES=$1
+          export LD_LIBRARY_PATH=/usr/local/Ascend/ascend-toolkit/latest/python/site-packages/mooncake:$LD_LIBRARY_PATH
+
+          export VLLM_ASCEND_ENABLE_FLASHCOMM1=1
+
+          vllm serve vllm-ascend/DeepSeek-R1-W8A8 \
+              --host 0.0.0.0 \
+              --port $2 \
+              --data-parallel-size $3 \
+              --data-parallel-rank $4 \
+              --data-parallel-address $5 \
+              --data-parallel-rpc-port $6 \
+              --tensor-parallel-size $7 \
+              --enable-expert-parallel \
+              --seed 1024 \
+              --served-model-name deepseek_r1 \
+              --max-model-len 65536 \
+              --max-num-batched-tokens 16384 \
+              --max-num-seqs 8 \
+              --enforce-eager \
+              --trust-remote-code \
+              --gpu-memory-utilization 0.9 \
+              --quantization ascend \
+              --no-enable-prefix-caching \
+              --speculative-config '{"num_speculative_tokens": 1, "method": "mtp"}' \
+              --kv-transfer-config \
+              '{"kv_connector": "MooncakeConnectorV1",
+              "kv_role": "kv_producer",
+              "kv_port": "30100",
+              "kv_connector_extra_config": {
+                      "prefill": {
+                              "dp_size": 2,
+                              "tp_size": 8
+                      },
+                      "decode": {
+                              "dp_size": 32,
+                              "tp_size": 1
+                      }
+                  }
+              }'
+
+          ```
+      - title: "Prepare run_dp_template.sh – Decode node"
+        content: |-
+          Prepare `run_dp_template.sh` on each decode node (the vLLM engine runs with the `kv_consumer` role).
+
+          Decode node 0:
+
+          ```shell
+          # this obtained through ifconfig
+          # nic_name is the network interface name corresponding to local_ip of the current node
+          nic_name="xxx"
+          local_ip="141.xx.xx.3"
+
+          # The value of node0_ip must be consistent with the value of local_ip set in node0 (master node)
+          node0_ip="xxxx"
+
+          # [Optional] jemalloc
+          # jemalloc is for better performance, if `libjemalloc.so` is installed on your machine, you can turn it on.
+          # export LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libjemalloc.so.2:$LD_PRELOAD
+
+          export HCCL_IF_IP=$local_ip
+          export GLOO_SOCKET_IFNAME=$nic_name
+          export TP_SOCKET_IFNAME=$nic_name
+          export HCCL_SOCKET_IFNAME=$nic_name
+
+          export VLLM_RPC_TIMEOUT=3600000
+          export VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=30000
+          export HCCL_EXEC_TIMEOUT=204
+          export HCCL_CONNECT_TIMEOUT=120
+
+          export OMP_PROC_BIND=false
+          export OMP_NUM_THREADS=10
+          export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+          export HCCL_BUFFSIZE=1100
+          export TASK_QUEUE_ENABLE=1
+          export HCCL_OP_EXPANSION_MODE="AIV"
+          export VLLM_USE_V1=1
+          export ASCEND_RT_VISIBLE_DEVICES=$1
+          export LD_LIBRARY_PATH=/usr/local/Ascend/ascend-toolkit/latest/python/site-packages/mooncake:$LD_LIBRARY_PATH
+
+          vllm serve vllm-ascend/DeepSeek-R1-W8A8 \
+              --host 0.0.0.0 \
+              --port $2 \
+              --data-parallel-size $3 \
+              --data-parallel-rank $4 \
+              --data-parallel-address $5 \
+              --data-parallel-rpc-port $6 \
+              --tensor-parallel-size $7 \
+              --enable-expert-parallel \
+              --seed 1024 \
+              --served-model-name deepseek_r1 \
+              --max-model-len 65536 \
+              --max-num-batched-tokens 256 \
+              --max-num-seqs 28 \
+              --trust-remote-code \
+              --gpu-memory-utilization 0.92 \
+              --quantization ascend \
+              --no-enable-prefix-caching \
+              --speculative-config '{"num_speculative_tokens": 1, "method": "mtp"}' \
+              --compilation-config '{"cudagraph_mode": "FULL_DECODE_ONLY"}' \
+              --additional-config '{"recompute_scheduler_enable":true,"multistream_overlap_shared_expert": true,"finegrained_tp_config": {"lmhead_tensor_parallel_size":16}}' \
+              --kv-transfer-config \
+              '{"kv_connector": "MooncakeConnectorV1",
+              "kv_role": "kv_consumer",
+              "kv_port": "30200",
+              "kv_connector_extra_config": {
+                      "prefill": {
+                              "dp_size": 2,
+                              "tp_size": 8
+                      },
+                      "decode": {
+                              "dp_size": 32,
+                              "tp_size": 1
+                      }
+                  }
+              }'
+
+          ```
+
+          Decode node 1:
+
+          ```shell
+          # this obtained through ifconfig
+          # nic_name is the network interface name corresponding to local_ip of the current node
+          nic_name="xxx"
+          local_ip="141.xx.xx.4"
+
+          # The value of node0_ip must be consistent with the value of local_ip set in node0 (master node)
+          node0_ip="xxxx"
+
+          # [Optional] jemalloc
+          # jemalloc is for better performance, if `libjemalloc.so` is installed on your machine, you can turn it on.
+          # export LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libjemalloc.so.2:$LD_PRELOAD
+
+          export HCCL_IF_IP=$local_ip
+          export GLOO_SOCKET_IFNAME=$nic_name
+          export TP_SOCKET_IFNAME=$nic_name
+          export HCCL_SOCKET_IFNAME=$nic_name
+
+          export VLLM_RPC_TIMEOUT=3600000
+          export VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=30000
+          export HCCL_EXEC_TIMEOUT=204
+          export HCCL_CONNECT_TIMEOUT=120
+
+          export OMP_PROC_BIND=false
+          export OMP_NUM_THREADS=10
+          export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+          export HCCL_BUFFSIZE=1100
+          export TASK_QUEUE_ENABLE=1
+          export HCCL_OP_EXPANSION_MODE="AIV"
+          export VLLM_USE_V1=1
+          export ASCEND_RT_VISIBLE_DEVICES=$1
+          export LD_LIBRARY_PATH=/usr/local/Ascend/ascend-toolkit/latest/python/site-packages/mooncake:$LD_LIBRARY_PATH
+
+          vllm serve vllm-ascend/DeepSeek-R1-W8A8 \
+              --host 0.0.0.0 \
+              --port $2 \
+              --data-parallel-size $3 \
+              --data-parallel-rank $4 \
+              --data-parallel-address $5 \
+              --data-parallel-rpc-port $6 \
+              --tensor-parallel-size $7 \
+              --enable-expert-parallel \
+              --seed 1024 \
+              --served-model-name deepseek_r1 \
+              --max-model-len 65536 \
+              --max-num-batched-tokens 256 \
+              --max-num-seqs 28 \
+              --trust-remote-code \
+              --gpu-memory-utilization 0.92 \
+              --quantization ascend \
+              --no-enable-prefix-caching \
+              --speculative-config '{"num_speculative_tokens": 1, "method": "mtp"}' \
+              --compilation-config '{"cudagraph_mode": "FULL_DECODE_ONLY"}' \
+              --additional-config '{"recompute_scheduler_enable":true,"multistream_overlap_shared_expert": true,"finegrained_tp_config": {"lmhead_tensor_parallel_size":16}}' \
+              --kv-transfer-config \
+              '{"kv_connector": "MooncakeConnectorV1",
+              "kv_role": "kv_consumer",
+              "kv_port": "30200",
+              "kv_connector_extra_config": {
+                      "prefill": {
+                              "dp_size": 2,
+                              "tp_size": 8
+                      },
+                      "decode": {
+                              "dp_size": 32,
+                              "tp_size": 1
+                      }
+                  }
+              }'
+
+          ```
+      - title: "Start the service"
+        content: |-
+          Start the server with the following command on each node (replace the example addresses with your own).
+
+          Prefill node 0:
+
+          ```shell
+          python launch_online_dp.py --dp-size 2 --tp-size 8 --dp-size-local 2 --dp-rank-start 0 --dp-address 141.xx.xx.1 --dp-rpc-port 12321 --vllm-start-port 7100
+          ```
+
+          Prefill node 1:
+
+          ```shell
+          python launch_online_dp.py --dp-size 2 --tp-size 8 --dp-size-local 2 --dp-rank-start 0 --dp-address 141.xx.xx.2 --dp-rpc-port 12321 --vllm-start-port 7100
+          ```
+
+          Decode node 0:
+
+          ```shell
+          python launch_online_dp.py --dp-size 32 --tp-size 1 --dp-size-local 16 --dp-rank-start 0 --dp-address 141.xx.xx.3 --dp-rpc-port 12321 --vllm-start-port 7100
+          ```
+
+          Decode node 1:
+
+          ```shell
+          python launch_online_dp.py --dp-size 32 --tp-size 1 --dp-size-local 16 --dp-rank-start 16 --dp-address 141.xx.xx.3 --dp-rpc-port 12321 --vllm-start-port 7100
+          ```
+      - title: "Deploy the P-D disaggregation proxy"
+        content: |-
+          Run a proxy server on the same node as the prefill service instance. The proxy program is in the vllm-ascend repository's examples: [load_balance_proxy_server_example.py](https://github.com/vllm-project/vllm-ascend/blob/main/examples/disaggregated_prefill_v1/load_balance_proxy_server_example.py).
+
+          ```shell
+          python load_balance_proxy_server_example.py \
+            --port 1999 \
+            --host 141.xx.xx.1 \
+            --prefiller-hosts \
+              141.xx.xx.1 \
+              141.xx.xx.1 \
+              141.xx.xx.2 \
+              141.xx.xx.2 \
+            --prefiller-ports \
+              7100 7101 7100 7101 \
+            --decoder-hosts \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.3 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+              141.xx.xx.4 \
+            --decoder-ports \
+              7100 7101 7102 7103 7104 7105 7106 7107 7108 7109 7110 7111 7112 7113 7114 7115 \
+              7100 7101 7102 7103 7104 7105 7106 7107 7108 7109 7110 7111 7112 7113 7114 7115 \
+
+          ```
+
+          Key parameter descriptions:
+
+          - `VLLM_ASCEND_ENABLE_FLASHCOMM1=1`: enables the communication optimization function on the prefill nodes.
+          - `recompute_scheduler_enable: true`: enables the recomputation scheduler. When the Key-Value Cache (KV Cache) of the decode node is insufficient, requests will be sent to the prefill node to recompute the KV Cache. In the PD separation scenario, enable this configuration only on decode nodes.
+          - `multistream_overlap_shared_expert: true`: When the Tensor Parallelism (TP) size is 1 or `enable_shared_expert_dp: true`, an additional stream is enabled to overlap the computation process of shared experts for improved efficiency.
+          - `lmhead_tensor_parallel_size: 16`: When the Tensor Parallelism (TP) size of the decode node is 1, this parameter allows the TP size of the LMHead embedding layer to be greater than 1, which is used to reduce the computational load of each card on the LMHead embedding layer.
+
+          Common Issues Tip: If you encounter issues with PD separation deployment, please refer to the [Public FAQ](https://docs.vllm.ai/projects/ascend/en/latest/faqs.html) for troubleshooting.
+      - title: "Service Verification"
+        content: |-
+          After the PD separation service is fully started, send a request through the proxy port on the prefill master node (the proxy's `--port` value, e.g. 1999) to verify that Prefill and Decode nodes are working correctly together:
+
+          ```shell
+          curl http://<node0_ip>:<port>/v1/chat/completions \
+              -H "Content-Type: application/json" \
+              -d '{
+                  "model": "deepseek_r1",
+                  "messages": [{
+                      "role": "user",
+                      "content": [{"type": "text", "text": "The future of AI is"}]
+                  }],
+                  "max_tokens": 1024,
+                  "temperature": 1.0,
+                  "top_p": 0.95
+              }'
+          ```
+
+          Expected result: the proxy returns HTTP 200 OK. The JSON response contains the `choices` field with the generated text.
+      - title: "First-party run (2026-12-08) and differences from the guide"
+        content: |-
+          The reference scripts above were not run verbatim on this checkpoint. A first-party 2P1D run on 4 Atlas 800T A3 (64G x 16) nodes (`v0.23.0-a3` image, 2026-12-08) used the same role layout — prefill nodes 0/1, decode nodes 0/1, proxy on prefill node 0 — with a different per-node parallel configuration:
+
+          | Item | Reference configuration (DeepSeek-V3.1 guide) | First-party run |
+          | --- | --- | --- |
+          | Prefill, per node | 2 DP ranks x TP8 (DP2 on each prefill node; the two prefill nodes are separate DP groups) | 1 DP rank x TP16 (2 DP ranks combined across the two prefill nodes) |
+          | Decode, per node | 16 DP ranks x TP1 (DP32 over the two decode nodes) | 4 DP ranks x TP4 (DP8 over the two decode nodes) |
+          | `kv_connector_extra_config` | prefill dp2/tp8, decode dp32/tp1 | prefill dp2/tp16, decode dp8/tp4 |
+          | Prefill flags | `--enforce-eager`, gpu-memory-utilization 0.9, max-num-seqs 8, max-num-batched-tokens 16384, MTP 1 token | same except gpu-memory-utilization 0.82; plus `--additional-config '{"layer_sharding": ["q_b_proj", "o_proj"]}'` and a `--profiler-config` (torch profiler, enabled during the runs) |
+          | Decode flags | graph capture `FULL_DECODE_ONLY`, gpu-memory-utilization 0.92, max-num-seqs 28, max-num-batched-tokens 256, MTP 1 token, additional-config for recompute scheduler, multistream overlap of shared experts and lmhead TP 16 | `--enforce-eager`, gpu-memory-utilization 0.95, max-num-seqs 4, max-num-batched-tokens 12, MTP 2 tokens, additional-config for recompute scheduler only, plus a `--profiler-config`; the decode `--compilation-config` (graph capture) stayed on the command line but was ignored under `--enforce-eager` |
+          | Decode `HCCL_BUFFSIZE` | 1100 | 256 |
+          | Environment variables | `VLLM_RPC_TIMEOUT=3600000`, `VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=30000`, `HCCL_EXEC_TIMEOUT=204`, `HCCL_CONNECT_TIMEOUT=120`, `TASK_QUEUE_ENABLE=1`, mooncake `LD_LIBRARY_PATH` | the four timeout variables were not set, `TASK_QUEUE_ENABLE=1` was kept, the mooncake `LD_LIBRARY_PATH` was not in the launch templates (runtime state not captured); added on every node: `VLLM_ENGINE_READY_TIMEOUT_S=3600`, `VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480`, `ASCEND_A3_ENABLE=1`, `ASCEND_AGGREGATE_ENABLE=1` (the launch templates also export `ASCEND_TRANSPORT_PRINT=1` and `ACL_OP_INIT_MODE=1`) |
+
+          Ports also differed (engine API ports 9100-9103, proxy port 8000, `kv_port` 30000 on both prefill nodes and 30100 on both decode nodes). Decode-side graph capture combined with MTP speculative decoding failed once on each decode node at the same point during start-up (timeout while building the HCCL communication group inside the speculative-draft forward; per the patrol log, the original crash output was overwritten by the relaunch), so all four engines ran with `--enforce-eager`. The serve commands also carried a
+          `--profiler-config` (torch profiler), enabled during the runs below. AISBench gsm8k and two `vllm bench serve` runs were taken in this configuration — see the Evaluation and Performance sections; those numbers are valid only for it. The reference configuration itself has not been verified on `DeepSeek-R1-W8A8`.
 
 verification: |-
   Once your server is started, you can query the model with input prompts:
@@ -355,6 +842,28 @@ evaluation:
       ### Using AISBench
 
       Refer to [Using AISBench](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/evaluation/using_ais_bench.html) for details.
+      First-party measurement (2026-12-07, single-node Atlas 800T A3, `v0.23.0-a3`
+      image, dp4 tp4, chat endpoint, batch size 16, temperature 0.6, single sample
+      per item):
+      AISBench aime2024 80.00% (24/30), gpqa diamond 72.73% (144/198), gsm8k 4-shot
+      CoT chat 95.91% (1265/1319; one correct answer was scored wrong by the scorer's
+      last-number rule, one gold answer is itself wrong, and 6 answers hit the 4096
+      output limit (the aime2024/gpqa runs used a 24000-token limit and did not hit
+      it); the corrected range is 95.91%-96.51%). The aime2024 figure is the same
+      number as the tutorial §7 reference (80.00); gpqa diamond (72.73%) is one
+      correct answer above its reference (72.22). The references were published on
+      vllm-ascend 0.13.0 with test conditions the tutorial does not state; the same
+      numbers are not an official-reproduction claim. The
+      official weights repo README states the checkpoint is intended for vLLM Ascend CI testing and asks users not to use it for validation or product integration;
+      the figures above are first-party measurements on that checkpoint under the
+      v0.23.0 tutorial setup.
+      PD-separated deployment (2026-12-08, 4x Atlas 800T A3, 2P1D through the proxy, same
+      dataset and settings): AISBench gsm8k 4-shot CoT chat 96.29% (1270/1319, no empty
+      predictions, 3 answers hit the 4096 output limit). This was measured in the
+      first-party PD configuration described in the PD separation scenario (decode side
+      eager), which differs from the reference configuration. The single-node run scored
+      95.91% on the same dataset (accuracy note above); the 0.38 pp difference is not attributable to a single
+      variable (the deployment form differs; one sample per item).
 
       ### Using lm-eval
 
@@ -389,10 +898,36 @@ performance:
       and to [Using AISBench for performance evaluation](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/evaluation/using_ais_bench.html#execute-performance-evaluation)
       for the AISBench flow.
 
+      First-party benchmark, single node (2026-12-07, `v0.23.0-a3`, dp4 tp4 with 3-token MTP,
+      `vllm bench serve`, server-default sampling, one run each):
+
+      - 1 req/s, 200 input / 128 output tokens, 200 prompts: 200/200 ok, 205.22 s, mean output
+        throughput 124.74 tok/s. This figure equals request rate x output length and reflects
+        how fast the client sent requests, not server capacity.
+      - 32 prompts sent at once, 1029 input / 256 output tokens: 32/32 ok, 13.44 s, mean output
+        throughput 609.30 tok/s. This is a 13-second burst average of a single run, with no
+        latency metrics reported; it is not a capacity conclusion.
+
+      First-party benchmark, PD separation (2026-12-08, 4x Atlas 800T A3, 2P1D through the proxy,
+      in the first-party PD configuration of the PD separation scenario — decode side eager):
+
+      - 10 prompts, 60000 input / 3000 output tokens, 1 req/s: 10/10 ok, 722.90 s, total
+        throughput 871.49 tok/s, output throughput 41.50 tok/s.
+      - 32 prompts, 1024 input / 256 output tokens, unlimited request rate: 32/32 ok, 69.84 s,
+        total throughput 586.49 tok/s, output throughput 117.30 tok/s.
+
+      These numbers are valid only for that configuration; each benchmark above was a single run with
+      default sampling settings (no sampling parameter was overridden). A 64k-input probe was rejected by the
+      server (HTTP 400, consistent with its 64000 input + 3000 output tokens exceeding the 65536-token context limit), so 60000 was used; that
+      rejected run is not counted; the engines logged errors while force-releasing
+      those aborted requests.
+
 tuning: |-
-  For performance tuning and PD-separated deployments the tutorial recommends DeepSeek-V3.1:
+  For performance tuning the tutorial recommends DeepSeek-V3.1:
   [DeepSeek-V3.1](https://docs.vllm.ai/projects/ascend/en/v0.23.0/tutorials/models/DeepSeek-V3.1.html)
-  (tutorial §5.3/§9 — "tested and demonstrates excellent performance").
+  (tutorial §9 — "tested and demonstrates excellent performance"). Tutorial §5.3 refers to the
+  same guide for PD-separated deployment; the PD separation scenario above applies it to this
+  checkpoint.
 
   General tuning reference (family convention, not from this tutorial): [Public Performance Tuning Documentation](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/performance_and_debug/optimization_and_tuning.html)
   and the [Feature Guide](https://docs.vllm.ai/projects/ascend/en/latest/user_guide/support_matrix/feature_matrix.html).
@@ -409,8 +944,19 @@ faq: |-
     as the explicit way to disable it; if you have added that flag, remove it to turn the
     feature back on.
 
+  - **Q: Can PD separation run on 2 nodes (1P1D)?**
+
+    A: The DeepSeek-V3.1 guide that tutorial §5.3 refers to recommends 2P1D on 4 nodes rather
+    than 1P1D on 2 nodes, because there is not enough NPU memory to serve high concurrency in
+    the 1P1D case. In a first-party 1P1D attempt on this checkpoint (2026-12-08, both sides
+    eager), prefill with `--gpu-memory-utilization 0.82` failed during KV-cache allocation
+    (the engine reported 4.36 GiB of KV cache needed for the 65536-token maximum sequence length, more than the roughly 3.3 GiB left by its memory budget); with 0.90 both sides started and a chat request
+    through the proxy completed. No accuracy or performance figure was taken in 1P1D.
+
 references:
   - title: "Official tutorial"
     url: "https://docs.vllm.ai/projects/ascend/en/v0.23.0/tutorials/models/DeepSeek-R1.html"
   - title: "Model weights (ModelScope)"
     url: "https://www.modelscope.cn/models/vllm-ascend/DeepSeek-R1-W8A8"
+  - title: "DeepSeek-V3.1 tutorial (PD separation guide referred to by tutorial §5.3)"
+    url: "https://docs.vllm.ai/projects/ascend/en/v0.23.0/tutorials/models/DeepSeek-V3.1.html"
