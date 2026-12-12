@@ -4,7 +4,7 @@ meta:
   provider: DeepSeek
   description: DeepSeek-V3.1 hybrid thinking/non-thinking MoE model with improved tool calling and thinking efficiency (legacy recipe, model discontinued since vLLM Ascend v0.30.0).
   date_added: "2026-10-13"
-  date_updated: "2026-11-24"
+  date_updated: "2026-12-13"
   difficulty: advanced
   tasks:
     - text
@@ -12,9 +12,9 @@ meta:
     - deepseek-ai/DeepSeek-V3.2
   performance_headline: 685B/37B MoE — single-node W8A8 serving on Atlas 800 A3, multi-node DP on A2, and 2P1D PD disaggregation on A3 / Ascend 950DT
   hardware:
-    atlas_800_a3: verified   # PR #102 run 44553896977 passed the base W8A8 single-node API check on v0.23.0-a3; CI disabled MTP
+    atlas_800_a3: verified   # PR #102 run 44553896977 passed the base W8A8 single-node API check on v0.23.0-a3 (CI removes --speculative-config); first-party re-runs completed 2026-12-09 UTC on v0.23.0.post1-a3 — single node (DP4×TP4, MTP on) and 4-host 2P1D Layerwise PD measured for accuracy and a functional-scale serving benchmark; see PR description
     atlas_800_a2: experimental
-    ascend_950dt: verified   # PR #102 run 44553896977 passed the W4A4C8 single-node API check on v0.23.0-a5; CI disabled MTP
+    ascend_950dt: verified   # PR #102 run 44553896977 passed the W4A4C8 single-node API check on v0.23.0-a5; CI removes --speculative-config, so MTP remains unverified there
 
 model:
   model_id: "deepseek-ai/DeepSeek-V3.1"
@@ -85,7 +85,7 @@ overview: |-
   - **Smarter tool calling**: Through post-training optimization, the model's performance in tool usage and agent tasks has significantly improved.
   - **Higher thinking efficiency**: DeepSeek-V3.1-Think achieves comparable answer quality to DeepSeek-R1-0528, while responding more quickly.
 
-  > **Status note**: DeepSeek-V3.1 (and DeepSeek-V3) has been discontinued since vLLM Ascend v0.30.0 and will no longer receive support or fixes. This legacy recipe pins v0.23.0 images to match the historical commands. PR #102 (run 44553896977) passed the A3 base W8A8 and Ascend 950DT W4A4C8 single-node API checks on v0.23.0. The CI runner removes `--speculative-config`, so MTP remains unverified; A2 multi-node and all PD scenarios also remain unverified. The v0.30.0 images are not used because they reject the historical underscore-style CLI flags. For new deployments, prefer the DeepSeek-V3.2 recipe.
+  > **Status note**: DeepSeek-V3.1 (and DeepSeek-V3) has been discontinued since vLLM Ascend v0.30.0 and will no longer receive support or fixes. This legacy recipe pins v0.23.0 images to match the historical commands. PR #102 (run 44553896977) passed the A3 base W8A8 and Ascend 950DT W4A4C8 single-node API checks on v0.23.0. The CI runner removes `--speculative-config`, so CI itself did not exercise MTP; first-party verification (2026-12-09 UTC, v0.23.0.post1-a3) covered the single-node scenario with MTP enabled and the 4-host 2P1D Layerwise PD scenario (see the evaluation and performance sections). A2 multi-node remains unverified. The v0.30.0 images are not used because they reject the historical underscore-style CLI flags. For new deployments, prefer the DeepSeek-V3.2 recipe.
 
 weight_download:
 - weight_version: DeepSeek-V3.1 (BF16)
@@ -1112,6 +1112,26 @@ evaluation:
         | ceval | - | accuracy | gen | 90.94 | 1 Atlas 800 A3 (64GB × 16) |
         | gsm8k | - | accuracy | gen | 96.28 | 1 Atlas 800 A3 (64GB × 16) |
 
+        First-party results (2026-12-09 UTC, `vllm-ascend:v0.23.0.post1-a3`, AISBench
+        chat API `VLLMCustomAPIChat`, datasets `gsm8k_gen_0_shot_cot_chat_prompt` and
+        `ceval_gen_0_shot_cot_chat_prompt`, max_out_len 32768, batch 64, sampling
+        temperature 0.6 / top_p 0.95 / top_k 10 / repetition_penalty 1.03, seed unset):
+
+        | dataset | mode | single node (DP4×TP4)   | 4-host 2P1D Layerwise PD |
+        | ------- | ---- | ----------------------- | ------------------------ |
+        | gsm8k   | gen  | 96.51 (1273/1319)       | 95.98 (1266/1319)        |
+        | ceval   | gen  | 91.98 (1233/1346)       | 91.72 (1227/1346)        |
+
+        No output hit the 32768 cap in either scenario (0 truncated, 0 empty responses).
+        CEval scores are the simple mean of the 52 subject accuracies; the merged question
+        counts correspond to 91.60 (single node) and 91.16 (PD). On the single node,
+        accuracy and the serving benchmark below were run on separate service launches,
+        with `--max-model-len` 35000 for accuracy and 16384 for the benchmark (the values
+        the note under the single-node scenario calls for); the PD scenario used one launch
+        for both, with the printed 65536. Differs from the reference table above in image
+        version (v0.23.0.post1-a3 vs 0.18.0); the reference table does not document its
+        prompt variant or sampling settings.
+
 
   performance:
     content: |-
@@ -1129,6 +1149,26 @@ evaluation:
         ```
 
         There are three `vllm bench` subcommands: `latency` (single-batch latency), `serve` (online serving throughput), `throughput` (offline inference throughput). Refer to [vllm benchmark](https://docs.vllm.ai/en/latest/benchmarking/) for more details.
+
+        First-party serving benchmark (2026-12-09 UTC, `vllm-ascend:v0.23.0.post1-a3`,
+        `vllm bench serve`, one reported run per group; earlier discarded rounds are
+        recorded in the PR description — the single-node high-rate group has one earlier
+        same-parameter round at 376.05 tok/s): single node — tutorial group 200/200 ok
+        (random 1024-in/128-out, request rate 1.0, default sampling), output 123.39 tok/s
+        (total 1110.47), mean TTFT 515.05 ms; high-rate group 32/32 ok (1024-in/256-out,
+        unlimited rate), 493.22 tok/s (total 2466.09). 4-host 2P1D Layerwise PD via the
+        tutorial's example load-balance proxy (started through a small wrapper that sets a
+        75 s keep-alive — not printed; see PR description) — tutorial group 200/200 ok,
+        124.75 tok/s (total 1122.79), mean TTFT 776.65 ms; high-rate group 32/32 ok,
+        577.06 tok/s (total 2885.30). MTP draft acceptance —
+        24.04% (tutorial) / 40.56% (high-rate) on the single node, as reported by the
+        benchmark tool; 45.27% (tutorial) / 65.65% (high-rate) on PD, computed from the
+        decode engines' speculative-decoding counters (accepted draft tokens ÷ draft
+        tokens, taken as the before/after difference around each benchmark window, which
+        also contains one short pre-check request). The single node drafts 3 tokens per
+        step and the PD decode side drafts 1, so the two sets of rates are not directly
+        comparable. These are functional-scale, single-run measurements and are not a
+        performance conclusion.
 
         Using Language Model Evaluation Harness: not tested yet.
 
@@ -1213,7 +1253,7 @@ faq: |-
 
   - **Q: Is DeepSeek-V3.1 still supported?**
 
-    A: DeepSeek-V3.1 (and DeepSeek-V3) has been discontinued since vLLM Ascend v0.30.0 and will no longer receive support or fixes. This legacy recipe pins v0.23.0 images; PR #102 passed the A3 base W8A8 and Ascend 950DT W4A4C8 single-node API checks. MTP, A2 multi-node, and PD scenarios remain unverified. For new deployments, prefer DeepSeek-V3.2.
+    A: DeepSeek-V3.1 (and DeepSeek-V3) has been discontinued since vLLM Ascend v0.30.0 and will no longer receive support or fixes. This legacy recipe pins v0.23.0 images; PR #102 passed the A3 base W8A8 and Ascend 950DT W4A4C8 single-node API checks. A2 multi-node remains unverified; single-node (with MTP) and 4-host 2P1D Layerwise PD were run first-party in December 2026 (functional check, accuracy and a functional-scale serving benchmark; see the evaluation and performance sections). For new deployments, prefer DeepSeek-V3.2.
 
 references:
 - title: ModelScope DeepSeek-V3.1

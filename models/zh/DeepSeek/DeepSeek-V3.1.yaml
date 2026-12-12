@@ -4,7 +4,7 @@ meta:
   provider: DeepSeek
   description: DeepSeek-V3.1 混合思考/非思考模式的 MoE 模型，工具调用与思考效率提升（旧版 recipe，模型自 vLLM Ascend v0.30.0 起停支持）。
   date_added: "2026-10-13"
-  date_updated: "2026-11-24"
+  date_updated: "2026-12-13"
   difficulty: advanced
   tasks:
     - text
@@ -12,9 +12,9 @@ meta:
     - deepseek-ai/DeepSeek-V3.2
   performance_headline: 685B/37B MoE — Atlas 800 A3 单机 W8A8 推理、A2 多机 DP、A3 / Ascend 950DT 2P1D PD 分离
   hardware:
-    atlas_800_a3: verified   # PR #102 运行 44553896977 在 v0.23.0-a3 上通过基础 W8A8 单节点接口验证；CI 未启用 MTP
+    atlas_800_a3: verified   # PR #102 运行 44553896977 在 v0.23.0-a3 上通过基础 W8A8 单节点接口验证（CI 会移除 --speculative-config）；第一方复测已于 UTC 2026-12-09 在 v0.23.0.post1-a3 上完成——单机（DP4×TP4，含 MTP）与四台 2P1D Layerwise PD 均取得精度与功能规模压测实测；详见 PR 描述
     atlas_800_a2: experimental
-    ascend_950dt: verified   # PR #102 运行 44553896977 在 v0.23.0-a5 上通过 W4A4C8 单节点接口验证；CI 未启用 MTP
+    ascend_950dt: verified   # PR #102 运行 44553896977 在 v0.23.0-a5 上通过 W4A4C8 单节点接口验证；CI 会移除 --speculative-config，因此 950DT 的 MTP 仍未验证
 
 model:
   model_id: "deepseek-ai/DeepSeek-V3.1"
@@ -85,7 +85,7 @@ overview: |-
   - **更智能的工具调用**：经过后训练优化，模型在工具使用与智能体任务上的表现显著提升。
   - **更高的思考效率**：DeepSeek-V3.1-Think 的回答质量对标 DeepSeek-R1-0528，同时响应更快。
 
-  > **状态说明**：DeepSeek-V3.1（含 DeepSeek-V3）自 vLLM Ascend v0.30.0 起已停止支持，不再获得支持与修复。本旧版 recipe 固定使用 v0.23.0 镜像，以匹配历史命令。PR #102（运行 44553896977）已在 v0.23.0 上通过 A3 基础 W8A8 与 Ascend 950DT W4A4C8 的单节点接口验证。CI 运行器会移除 `--speculative-config`，因此 MTP 仍未验证；A2 多节点及全部 PD 场景也未验证。v0.30.0 镜像会拒绝历史命令中的下划线形式参数，因此本 recipe 不使用该镜像。新部署建议优先选择 DeepSeek-V3.2。
+  > **状态说明**：DeepSeek-V3.1（含 DeepSeek-V3）自 vLLM Ascend v0.30.0 起已停止支持，不再获得支持与修复。本旧版 recipe 固定使用 v0.23.0 镜像，以匹配历史命令。PR #102（运行 44553896977）已在 v0.23.0 上通过 A3 基础 W8A8 与 Ascend 950DT W4A4C8 的单节点接口验证。CI 运行器会移除 `--speculative-config`，因此 CI 本身未验证 MTP；第一方验证（UTC 2026-12-09，v0.23.0.post1-a3）已覆盖单机场景（启用 MTP）与四台 2P1D Layerwise PD 场景（见评测与压测两节）。A2 多节点仍未验证。v0.30.0 镜像会拒绝历史命令中的下划线形式参数，因此本 recipe 不使用该镜像。新部署建议优先选择 DeepSeek-V3.2。
 
 weight_download:
 - weight_version: DeepSeek-V3.1 (BF16)
@@ -1113,6 +1113,23 @@ evaluation:
         | ceval | - | accuracy | gen | 90.94 | 1 Atlas 800 A3 (64GB × 16) |
         | gsm8k | - | accuracy | gen | 96.28 | 1 Atlas 800 A3 (64GB × 16) |
 
+        第一方实测（UTC 2026-12-09，`vllm-ascend:v0.23.0.post1-a3`，AISBench 对话接口
+        `VLLMCustomAPIChat`，数据集 `gsm8k_gen_0_shot_cot_chat_prompt` 与
+        `ceval_gen_0_shot_cot_chat_prompt`，max_out_len 32768，batch 64，采样
+        temperature 0.6 / top_p 0.95 / top_k 10 / repetition_penalty 1.03，种子未设）：
+
+        | dataset | mode | 单机（DP4×TP4）      | 四台 2P1D Layerwise PD |
+        | ------- | ---- | -------------------- | ---------------------- |
+        | gsm8k   | gen  | 96.51 (1273/1319)    | 95.98 (1266/1319)      |
+        | ceval   | gen  | 91.98 (1233/1346)    | 91.72 (1227/1346)      |
+
+        两种部署均无输出顶到 32768 上限（截断 0、空输出 0）。CEval 分数为 52 个学科准确率的简单平均，
+        按题数合并计算对应 91.60（单机）与 91.16（PD）。单机的精度与下文的压测是分两次启动的服务测得：
+        精度服务 `--max-model-len` 取 35000，压测服务取 16384（即单机场景下方注记要求的取值）；PD 的精度与
+        压测用同一次启动的服务，取印出的 65536。
+        与上方参考表的差异：镜像版本（v0.23.0.post1-a3 vs 0.18.0）；参考表未记载其提示词变体与
+        采样设置。
+
 
   performance:
     content: |-
@@ -1130,6 +1147,21 @@ evaluation:
         ```
 
         `vllm bench` 有三个子命令：`latency`（单批次延迟）、`serve`（在线服务吞吐）、`throughput`（离线推理吞吐）。详见 [vllm benchmark](https://docs.vllm.ai/en/latest/benchmarking/)。
+
+        第一方压测（UTC 2026-12-09，`vllm-ascend:v0.23.0.post1-a3`，`vllm bench serve`，
+        每组一个采用轮次；更早的弃用轮次见 PR 描述——单机高速率组另有一轮同参数实测，
+        输出 376.05 tok/s）：单机——教程组 200/200 成功（random 1024 入/128 出，请求速率
+        1.0，默认采样），输出 123.39 tok/s（总 1110.47），平均 TTFT（首字延迟）515.05 ms；
+        高速率组 32/32 成功（1024 入/256 出，速率不限），493.22 tok/s（总 2466.09）。
+        四台 2P1D Layerwise PD，经教程示例的负载均衡代理（经一个小包装脚本启动，把空闲连接保活
+        设为 75 秒；recipe 未印出，见 PR 描述）——
+        教程组 200/200 成功，124.75 tok/s（总 1122.79），平均 TTFT（首字延迟）776.65 ms；
+        高速率组 32/32 成功，577.06 tok/s（总 2885.30）。MTP 草稿接受率——单机
+        24.04%（教程组）/ 40.56%（高速率组），出自压测工具自报；PD 45.27%（教程组）/
+        65.65%（高速率组），由解码引擎的投机解码计数器算得（接受的草稿 token 数 ÷
+        草稿 token 数，取每组压测窗口前后的差值，窗口内另含 1 条压测开始前发出的预检短请求）。
+        单机每步起草 3 个 token，PD 解码侧每步起草 1 个，两组接受率不能直接比较。
+        以上为功能规模的单跑实测，不构成性能结论。
 
         使用 Language Model Evaluation Harness：暂未测试。
 
@@ -1213,7 +1245,7 @@ faq: |-
 
   - **Q：DeepSeek-V3.1 还支持吗？**
 
-    A：DeepSeek-V3.1（含 DeepSeek-V3）自 vLLM Ascend v0.30.0 起已停止支持，不再获得支持与修复。本旧版 recipe 固定使用 v0.23.0 镜像；PR #102 已通过 A3 基础 W8A8 与 Ascend 950DT W4A4C8 的单节点接口验证。MTP、A2 多节点及 PD 场景仍未验证。新部署建议优先选择 DeepSeek-V3.2。
+    A：DeepSeek-V3.1（含 DeepSeek-V3）自 vLLM Ascend v0.30.0 起已停止支持，不再获得支持与修复。本旧版 recipe 固定使用 v0.23.0 镜像；PR #102 已通过 A3 基础 W8A8 与 Ascend 950DT W4A4C8 的单节点接口验证。A2 多节点仍未验证；单机（含 MTP）与四台 2P1D Layerwise PD 已于 2026 年 12 月做过第一方实测（功能检查、精度与功能规模压测；见评测与压测两节）。新部署建议优先选择 DeepSeek-V3.2。
 
 references:
 - title: ModelScope DeepSeek-V3.1
