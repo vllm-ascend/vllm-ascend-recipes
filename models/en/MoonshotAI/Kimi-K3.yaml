@@ -15,7 +15,7 @@ meta:
     - "moonshotai/Kimi-K2.6"
   performance_headline: "Four-node Atlas 800 A3 (16 NPUs each) DP4/TP16/EP64 serving of the full W4A8 checkpoint"
   hardware:
-    atlas_800_a3: verified   # tutorial §7/§10 publish official A3 deployment and AISBench accuracy (repo convention per GLM-5/K2.6; first-party re-run pending, see PR description)
+    atlas_800_a3: verified   # tutorial §7/§10 publish official A3 deployment and AISBench accuracy (repo convention per GLM-5/K2.6); first-party run 2026-12-09 UTC (OCRBench re-run 2026-12-10 UTC) on vllm-ascend:v0.34.0rc1-a3 — four nodes DP4/TP16/EP64, started with the §5.1 command of the current main-branch tutorial (not the command printed below): GPQA accuracy and a functional-scale serving benchmark measured, OCRBench not completed (no score); see PR description
     atlas_800_a2: unsupported   # this recipe documents the A3 lane; the current tutorial also carries a 950DT and an A2 tab (see the tutorial for those lanes)
 
 model:
@@ -557,6 +557,25 @@ evaluation:
       See [Using lm_eval](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/evaluation/using_lm_eval.html);
       use the same full checkpoint and serving configuration across backends (tutorial §7.2).
 
+      First-party results (2026-12-09 UTC, `vllm-ascend:v0.34.0rc1-a3`, four nodes
+      DP4/TP16/EP64, started with the §5.1 command of the current main-branch tutorial
+      rather than the command printed above — `--max-model-len 131072` instead of 133120,
+      `--gpu-memory-utilization 0.9` instead of 0.85, DSpark speculative decoding enabled;
+      the full list of differences is in the PR description; AISBench chat API
+      `VLLMCustomAPIChat`): GPQA `gpqa_gen_0_shot_str`, max_out_len 32768, batch 64,
+      single sampling run, temperature 0.6 / top_p 0.95 / top_k 10 / repetition_penalty
+      1.03, seed unset — AISBench accuracy 93.43 (185/198). 2 outputs hit the 32768 cap;
+      both were cut off before writing a final answer and both were recorded as `A` by
+      AISBench's first-option fallback — one happens to equal the reference and counts
+      as correct, the other counts as incorrect. The 196 outputs that were not capped all
+      state an explicit final answer and score 93.88 (184/196). OCRBench
+      (`ocrbench_v2_gen_0_shot_chat`, 10000-item full set) was not completed and no score
+      is reported: the first full-set attempt was stopped by hand after about 32 minutes
+      with 1308 items answered; a re-run the next day (2026-12-10 UTC), after a service
+      restart, reached 4638 answered at the last progress reading before the session
+      ended, of which 4506 are retained in the final snapshot. An 8-item OCRBench trial
+      run is not counted.
+
 performance:
   benchmark: |-
       From a load generator in the serving network (same vLLM version and tokenizer files),
@@ -593,6 +612,24 @@ performance:
       revision, topology, graph mode, prefix-cache setting, lengths, concurrency, errors —
       report cold-prefix and prefix-hit workloads separately; with DSpark also record the
       draft and speculative-token count (tutorial §8.2).
+
+      First-party serving benchmark (2026-12-09 UTC, `vllm-ascend:v0.34.0rc1-a3`,
+      four nodes DP4/TP16/EP64, DSpark draft `Eco-Tech/Kimi-K3-DSpark-MLA-NPU` with 7
+      speculative tokens, graph mode `FULL_DECODE_ONLY`, prefix caching on): `vllm bench
+      serve` on `/v1/completions` with the chat template skipped, run from inside the
+      node-0 service container — 8 custom prompts of ~130K tokens each (random-token text,
+      129,862–129,989 tokens) / 1024-token outputs, concurrency 8, unlimited rate,
+      temperature 0, seed 0, `--ignore-eos`. The identical command was run twice about
+      14 minutes apart. First run: 8/8 ok, duration 203.51 s, output throughput 40.25
+      tok/s, total throughput 5146.74 tok/s, mean TTFT 93.7 s, mean TPOT 89.16 ms; DSpark
+      draft acceptance 27.86% (acceptance length 2.95). Second run: 8/8 ok, 176.61 s,
+      46.38 tok/s, 5930.44 tok/s, mean TTFT 59.0 s, mean TPOT 98.22 ms, acceptance 25.50%
+      (2.78). No request before the first run had used these prompts. The second run is
+      not a full prefix-cache-hit round: the server's prefix-cache counters for the whole
+      session total 273,024 hit tokens across the four engines, about the length of two
+      prompts, so only about 2 of the 16 benchmark requests hit the cache. Functional-scale,
+      single-run measurements — the two runs differ by 34.7 s in mean TTFT and 10% in mean
+      TPOT; not a performance conclusion.
 
 tuning: |-
   Reference configuration (tutorial §9.1 — the validated baseline, not an optimality claim):
