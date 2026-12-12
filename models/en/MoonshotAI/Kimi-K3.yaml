@@ -15,7 +15,7 @@ meta:
     - "moonshotai/Kimi-K2.6"
   performance_headline: "Four-node Atlas 800 A3 (16 NPUs each) DP4/TP16/EP64 serving of the full W4A8 checkpoint"
   hardware:
-    atlas_800_a3: verified   # tutorial §7/§10 publish official A3 deployment and AISBench accuracy (repo convention per GLM-5/K2.6; first-party re-run pending, see PR description)
+    atlas_800_a3: verified   # tutorial §7/§10 publish official A3 deployment and AISBench accuracy (repo convention per GLM-5/K2.6); first-party verification completed 2026-12-09/10 on vllm-ascend:v0.34.0rc1-a3 — the four-node DP4/TP16/EP64 scenario verified with GPQA accuracy and serving benchmark (OCRBench attempted twice, not completed — no score); see PR description
     atlas_800_a2: unsupported   # this recipe documents the A3 lane; the current tutorial also carries a 950DT and an A2 tab (see the tutorial for those lanes)
 
 model:
@@ -557,6 +557,16 @@ evaluation:
       See [Using lm_eval](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/evaluation/using_lm_eval.html);
       use the same full checkpoint and serving configuration across backends (tutorial §7.2).
 
+      First-party results (2026-12-09/10, `vllm-ascend:v0.34.0rc1-a3`, four-node DP4/TP16/EP64,
+      AISBench chat API `VLLMCustomAPIChat`): GPQA `gpqa_gen_0_shot_str`, max_out_len 32768,
+      batch 64, sampling temperature 0.6 / top_p 0.95 / top_k 10 / repetition_penalty 1.03
+      (seed unset) — 93.43 (185/198); 2 outputs hit the 32768 cap (1 correct, 1 incorrect);
+      the 196 non-capped answers score 93.88. OCRBench (`ocrbench_v2_gen_0_shot_chat`) was
+      attempted twice and did not complete within the session window — 1308 items answered
+      on the first attempt; the re-run reached 4638 answered before the session ended, of
+      which 4506 were retained in the final snapshot; no score. No OCRBench number is
+      reported (10000-item full set).
+
 performance:
   benchmark: |-
       From a load generator in the serving network (same vLLM version and tokenizer files),
@@ -593,6 +603,14 @@ performance:
       revision, topology, graph mode, prefix-cache setting, lengths, concurrency, errors —
       report cold-prefix and prefix-hit workloads separately; with DSpark also record the
       draft and speculative-token count (tutorial §8.2).
+
+      First-party serving benchmark (2026-12-09/10, `vllm-ascend:v0.34.0rc1-a3`, reported
+      run = the cold-cache first round; a second warm-cache round was run and not adopted,
+      see PR description): `vllm bench serve` with 8 custom prompts of ~128K-token inputs /
+      1024-token outputs, concurrency 8, unlimited rate, temperature 0, seed 0, `--ignore-eos`
+      — 8/8 ok, duration 203.51 s, output throughput 40.25 tok/s, total 5146.74 tok/s, mean
+      TTFT 93.7 s, mean TPOT 89.16 ms; DSpark draft acceptance 27.86% (acceptance length
+      2.95). Functional-scale, single-run measurements — not a performance conclusion.
 
 tuning: |-
   Reference configuration (tutorial §9.1 — the validated baseline, not an optimality claim):

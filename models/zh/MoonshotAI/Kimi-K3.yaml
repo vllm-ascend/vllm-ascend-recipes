@@ -15,7 +15,7 @@ meta:
     - "moonshotai/Kimi-K2.6"
   performance_headline: "四台 Atlas 800 A3(每台 16 逻辑 NPU)DP4/TP16/EP64 部署完整 W4A8 检查点"
   hardware:
-    atlas_800_a3: verified   # 教程 §7/§10 载官方 A3 部署与 AISBench 精度(依 GLM-5/K2.6 等存量惯例;第一方复验待资源,见 PR 说明)
+    atlas_800_a3: verified   # 教程 §7/§10 载官方 A3 部署与 AISBench 精度(依 GLM-5/K2.6 等存量惯例);第一方验证已于 2026-12-09/10 在 vllm-ascend:v0.34.0rc1-a3 上完成——四节点 DP4/TP16/EP64 场景完成 GPQA 精度与压测实测(OCRBench 两次尝试未跑完,无分数);见 PR 说明
     atlas_800_a2: unsupported   # 本配方覆盖 A3 线;现版教程另有 950DT 与 A2 标签页(见教程对应章节)
 
 model:
@@ -543,6 +543,14 @@ evaluation:
       见[使用 lm_eval](https://docs.vllm.ai/projects/ascend/zh-cn/latest/developer_guide/evaluation/using_lm_eval.html);
       跨后端对比时使用相同完整检查点与服务配置(教程 §7.2)。
 
+      第一方实测(2026-12-09/10,`vllm-ascend:v0.34.0rc1-a3`,四节点 DP4/TP16/EP64,
+      AISBench 对话接口 `VLLMCustomAPIChat`):GPQA `gpqa_gen_0_shot_str`,max_out_len 32768,
+      batch 64,采样 temperature 0.6 / top_p 0.95 / top_k 10 / repetition_penalty 1.03
+      (种子未设)——93.43(185/198);2 条输出顶到 32768 上限(1 对 1 错);未顶上限的
+      196 条为 93.88。OCRBench(`ocrbench_v2_gen_0_shot_chat`)两次尝试均未在时间窗口内跑完
+      ——第一次已答 1308 条;补跑至 4638 条时时间窗口结束,末份抢拍留底 4506 条;无分数
+      ——不报告 OCRBench 分数(全集 10000 条)。
+
 performance:
   benchmark: |-
       在服务网络内的压测机上执行(相同 vLLM 版本与 tokenizer 文件),教程 §8.2:
@@ -576,6 +584,13 @@ performance:
       确认 100 条全部成功;从控制台与保存的 JSON 查看吞吐、TTFT、TPOT。记录检查点修订、
       拓扑、图模式、前缀缓存设置、长度、并发、错误数——冷前缀与前缀命中负载分开报告;
       使用 DSpark 时另记 draft 与投机 token 数(教程 §8.2)。
+
+      第一方压测(2026-12-09/10,`vllm-ascend:v0.34.0rc1-a3`,所报数据为缓存冷的第一轮;另有
+      一轮热缓存轮未采用,见 PR 说明):`vllm bench serve`,8 条自定义提示词(约 128K token
+      输入/1024 token 输出),并发 8,速率不限,温度 0,种子 0,`--ignore-eos`——8/8 全部
+      成功,用时 203.51 秒,输出吞吐 40.25 tok/s,总吞吐 5146.74 tok/s,平均 TTFT 93.7 秒,
+      平均 TPOT 89.16 ms;DSpark 草稿接受率 27.86%(接受长度 2.95)。功能规模单跑实测,
+      不构成性能结论。
 
 tuning: |-
   参考配置(教程 §9.1——已验证基线,非最优性声明):4 台 A3 节点、64 逻辑 NPU、
