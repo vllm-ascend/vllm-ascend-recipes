@@ -98,5 +98,10 @@ aliases:
   - model_id: mistralai/Mixtral-8x7B-Instruct-v0.1
     cache_dir: mistralai/Mixtral-8x7B-Instruct-v0.1
 
+  # Single-node A3 uses W8A8C8; the 950DT scenario requires MXFP4 weights.
+  - model_id: Eco-Tech/GLM-5.2-w8a8c8
+    cache_dir:
+      atlas_800_a3: Eco-Tech/GLM-5.2-w8a8c8
+
   - model_id: Tencent-Hunyuan/Hunyuan-A13B-Instruct
     cache_dir: Tencent-Hunyuan/Hunyuan-A13B-Instruct
