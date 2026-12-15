@@ -20,7 +20,8 @@ single_node:
       image: swr.cn-southwest-2.myhuaweicloud.com/base_image/ascend-ci/vllm-ascend:v0.23.0-a3
   a5:
     - models/en/DeepSeek/DeepSeek-V4-Flash.yaml
-    - models/en/THUDM/GLM-5.yaml
+    # GLM-5 documents A2/A3 checkpoints; the former GLM-5.1 A5 entry
+    # must not be scheduled as GLM-5.
     # Qwen3.5-27B / Qwen3.6-27B are intentionally absent here: the Ascend 950DT
     # paths are marked `experimental` in both recipes and have no verification
     # target, so a nightly run would produce a dot the page cannot attribute.
