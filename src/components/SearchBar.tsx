@@ -95,15 +95,21 @@ export default function SearchBar({ modelsEn, modelsZh }: SearchBarProps) {
     return models
       .map((m) => ({
         model: m,
-        match: bestFieldScore(query, {
-          title: m.title,
-          hf_id: m.hf_id,
-          provider: m.provider,
-          description: m.description,
-          architecture: m.architecture,
-          modality: m.modality,
-          npus: m.npus.join(' '),
-        }),
+        match: bestFieldScore(
+          query,
+          {
+            title: m.title,
+            hf_id: m.hf_id,
+            provider: m.provider,
+            description: m.description,
+            architecture: m.architecture,
+            modality: m.modality,
+            npus: m.npus.join(' '),
+          },
+          // Only identifier-like fields tolerate fuzzy (subsequence/typo)
+          // matches; free-text fields must match exactly to avoid noise.
+          ['title', 'hf_id', 'provider'],
+        ),
       }))
       .filter(({ model, match }) => Boolean(match) && applyFilters(model))
       .sort((a, b) => {

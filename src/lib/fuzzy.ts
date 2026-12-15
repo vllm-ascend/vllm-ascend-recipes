@@ -97,17 +97,34 @@ export function fuzzyScore(query: string, text: string): number {
   return typoScore(q, t);
 }
 
+/** Exact substring match; -1 when absent. Used for free-text fields. */
+export function exactScore(query: string, text: string): number {
+  const q = query.trim().toLowerCase();
+  const t = text.toLowerCase();
+  if (!q) return 0;
+  const idx = t.indexOf(q);
+  return idx === -1 ? NO_MATCH : 10000 - idx;
+}
+
 /**
- * Picks the field with the best fuzzy match. Field order breaks ties
+ * Picks the field with the best match. Field order breaks ties
  * (earlier fields win), so put the most meaningful fields first.
+ *
+ * `fuzzyFields` opt in to fuzzy matching (subsequence / typo tolerance),
+ * which is only meaningful for short identifier-like fields. Free-text
+ * fields such as descriptions must stay on exact substring matching,
+ * otherwise scattered characters in a long sentence produce noise
+ * (e.g. "flash" matching "GLM-5 ... Mixture-of-Experts ... models ...").
  */
 export function bestFieldScore(
   query: string,
   fields: Record<string, string>,
+  fuzzyFields?: string[],
 ): { field: string; score: number } | null {
+  const fuzzy = new Set(fuzzyFields ?? []);
   let best: { field: string; score: number } | null = null;
   for (const [field, text] of Object.entries(fields)) {
-    const score = fuzzyScore(query, text);
+    const score = fuzzy.has(field) ? fuzzyScore(query, text) : exactScore(query, text);
     if (score >= 0 && (!best || score > best.score)) {
       best = { field, score };
     }
