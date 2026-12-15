@@ -1,0 +1,23 @@
+{
+  "verification_scope": "single-node API smoke; not accuracy or full feature coverage",
+  "recipe_path": "models/en/mistralai/Mixtral-8x7B-Instruct-v0.1.yaml",
+  "model_id": "mistralai/Mixtral-8x7B-Instruct-v0.1",
+  "hw_key": "atlas_800_a3",
+  "head_sha": "d5b73212ee73105e72898db0ad629f1fec4bfb3e",
+  "workflow_run_id": "47035293675",
+  "trigger_type": "pr",
+  "image": "quay.nju.edu.cn/ascend/vllm-ascend:v0.23.0-a3",
+  "started_at": "2026-12-03T04:26:35Z",
+  "scenarios": [
+    {
+      "index": 0,
+      "npu": "Atlas 800I A3",
+      "precision": "bf16",
+      "deployment": "Single-Node",
+      "case": "Single Node TP4 EP (A3)",
+      "serve_cmd": "export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_USE_MODELSCOPE=True\n\nexport MODEL_PATH=/root/.cache/modelscope/hub/models/mistralai/Mixtral-8x7B-Instruct-v0.1\nvllm serve $MODEL_PATH \\\n  --trust-remote-code \\\n  --host 0.0.0.0 \\\n  --port 8000 \\\n  --served-model-name Mixtral \\\n  --tensor-parallel-size 4 \\\n  --enable-expert-parallel \\\n  --max-model-len 4096 \\\n  --dtype bfloat16 \\\n  --enforce-eager \\\n  --block-size 32 \\\n  --gpu-memory-utilization 0.7",
+      "verification_status": "pass",
+      "verification_reason": "Task API response validated"
+    }
+  ]
+}

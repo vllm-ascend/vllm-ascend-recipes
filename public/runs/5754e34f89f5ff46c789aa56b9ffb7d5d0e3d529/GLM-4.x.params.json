@@ -1,0 +1,11 @@
+{
+  "recipe_path": "models/en/THUDM/GLM-4.x.yaml",
+  "model_id": "",
+  "hw_key": "atlas_800_a3",
+  "head_sha": "5754e34f89f5ff46c789aa56b9ffb7d5d0e3d529",
+  "trigger_type": "pr",
+  "image": "swr.cn-southwest-2.myhuaweicloud.com/base_image/ascend-ci/vllm-ascend:v0.23.0-a3",
+  "started_at": "2026-12-10T13:54:39Z",
+  "scenarios": [],
+  "skip_reason": "镜像未预装该权重 (model_id=ZhipuAI/GLM-4.7, 目录=ZhipuAI/GLM-4.7, 已尝试 ['', 'Eco-Tech', 'vllm-ascend', 'models', '/root/.cache/'])"
+}

@@ -2944,6 +2944,218 @@
           "pr_author": null
         }
       ]
+    },
+    "qwen3-30b-a3b-a3-bf16-multi-card": {
+      "test_id": null,
+      "selector": {
+        "npu": "Atlas 800I A3",
+        "precision": "bf16",
+        "deployment": "Single-Node",
+        "case": "BF16 Multi Card"
+      },
+      "runner": "linux-aarch64-a3-800i-recipes-fed-16",
+      "mode": "single-node",
+      "last_pr_run": {
+        "kind": "pr",
+        "status": "fail",
+        "conclusion": "failure",
+        "head_sha": "915fa835da94e077b65bb38aa8570b2f062ddc3b",
+        "head_sha_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/commit/915fa835da94e077b65bb38aa8570b2f062ddc3b",
+        "workflow_run_id": 44276717474,
+        "workflow_run_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/actions/runs/44276717474",
+        "recipe_path": "models/en/Qwen/Qwen3-30B-A3B.yaml",
+        "recipe_yaml_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/blob/915fa835da94e077b65bb38aa8570b2f062ddc3b/models/en/Qwen/Qwen3-30B-A3B.yaml",
+        "params_url": "https://vllm-ascend.github.io/vllm-ascend-recipes/runs/915fa835da94e077b65bb38aa8570b2f062ddc3b/Qwen3-30B-A3B.params.json",
+        "started_at": "2026-11-18T09:31:24Z",
+        "finished_at": "2026-11-19T06:52:22Z",
+        "pr_number": null,
+        "pr_url": null,
+        "pr_title": null,
+        "pr_author": null,
+        "verification_note": "Task response validation failed"
+      },
+      "last_nightly_run": null,
+      "last_manual_run": null,
+      "history": [
+        {
+          "kind": "pr",
+          "status": "fail",
+          "conclusion": "failure",
+          "head_sha": "915fa835da94e077b65bb38aa8570b2f062ddc3b",
+          "head_sha_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/commit/915fa835da94e077b65bb38aa8570b2f062ddc3b",
+          "workflow_run_id": 44276717474,
+          "workflow_run_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/actions/runs/44276717474",
+          "recipe_path": "models/en/Qwen/Qwen3-30B-A3B.yaml",
+          "recipe_yaml_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/blob/915fa835da94e077b65bb38aa8570b2f062ddc3b/models/en/Qwen/Qwen3-30B-A3B.yaml",
+          "params_url": "https://vllm-ascend.github.io/vllm-ascend-recipes/runs/915fa835da94e077b65bb38aa8570b2f062ddc3b/Qwen3-30B-A3B.params.json",
+          "started_at": "2026-11-18T09:31:24Z",
+          "finished_at": "2026-11-19T06:52:22Z",
+          "pr_number": null,
+          "pr_url": null,
+          "pr_title": null,
+          "pr_author": null,
+          "verification_note": "Task response validation failed"
+        }
+      ]
+    },
+    "qwen3-30b-a3b-a3-low-latency": {
+      "test_id": null,
+      "selector": {
+        "npu": "Atlas 800I A3",
+        "precision": "W8A8",
+        "deployment": "Single-Node",
+        "case": "Low Latency"
+      },
+      "runner": "linux-aarch64-a3-800i-recipes-fed-16",
+      "mode": "single-node",
+      "last_pr_run": {
+        "kind": "pr",
+        "status": "fail",
+        "conclusion": "failure",
+        "head_sha": "915fa835da94e077b65bb38aa8570b2f062ddc3b",
+        "head_sha_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/commit/915fa835da94e077b65bb38aa8570b2f062ddc3b",
+        "workflow_run_id": 44276717474,
+        "workflow_run_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/actions/runs/44276717474",
+        "recipe_path": "models/en/Qwen/Qwen3-30B-A3B.yaml",
+        "recipe_yaml_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/blob/915fa835da94e077b65bb38aa8570b2f062ddc3b/models/en/Qwen/Qwen3-30B-A3B.yaml",
+        "params_url": "https://vllm-ascend.github.io/vllm-ascend-recipes/runs/915fa835da94e077b65bb38aa8570b2f062ddc3b/Qwen3-30B-A3B.params.json",
+        "started_at": "2026-11-18T09:31:24Z",
+        "finished_at": "2026-11-19T06:52:22Z",
+        "pr_number": null,
+        "pr_url": null,
+        "pr_title": null,
+        "pr_author": null,
+        "verification_note": "Task response validation failed"
+      },
+      "last_nightly_run": null,
+      "last_manual_run": null,
+      "history": [
+        {
+          "kind": "pr",
+          "status": "fail",
+          "conclusion": "failure",
+          "head_sha": "915fa835da94e077b65bb38aa8570b2f062ddc3b",
+          "head_sha_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/commit/915fa835da94e077b65bb38aa8570b2f062ddc3b",
+          "workflow_run_id": 44276717474,
+          "workflow_run_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/actions/runs/44276717474",
+          "recipe_path": "models/en/Qwen/Qwen3-30B-A3B.yaml",
+          "recipe_yaml_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/blob/915fa835da94e077b65bb38aa8570b2f062ddc3b/models/en/Qwen/Qwen3-30B-A3B.yaml",
+          "params_url": "https://vllm-ascend.github.io/vllm-ascend-recipes/runs/915fa835da94e077b65bb38aa8570b2f062ddc3b/Qwen3-30B-A3B.params.json",
+          "started_at": "2026-11-18T09:31:24Z",
+          "finished_at": "2026-11-19T06:52:22Z",
+          "pr_number": null,
+          "pr_url": null,
+          "pr_title": null,
+          "pr_author": null,
+          "verification_note": "Task response validation failed"
+        }
+      ]
+    },
+    "qwen3-30b-a3b-a3-high-throughput": {
+      "test_id": null,
+      "selector": {
+        "npu": "Atlas 800I A3",
+        "precision": "W8A8",
+        "deployment": "Single-Node",
+        "case": "High Throughput"
+      },
+      "runner": "linux-aarch64-a3-800i-recipes-fed-16",
+      "mode": "single-node",
+      "last_pr_run": {
+        "kind": "pr",
+        "status": "fail",
+        "conclusion": "failure",
+        "head_sha": "915fa835da94e077b65bb38aa8570b2f062ddc3b",
+        "head_sha_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/commit/915fa835da94e077b65bb38aa8570b2f062ddc3b",
+        "workflow_run_id": 44276717474,
+        "workflow_run_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/actions/runs/44276717474",
+        "recipe_path": "models/en/Qwen/Qwen3-30B-A3B.yaml",
+        "recipe_yaml_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/blob/915fa835da94e077b65bb38aa8570b2f062ddc3b/models/en/Qwen/Qwen3-30B-A3B.yaml",
+        "params_url": "https://vllm-ascend.github.io/vllm-ascend-recipes/runs/915fa835da94e077b65bb38aa8570b2f062ddc3b/Qwen3-30B-A3B.params.json",
+        "started_at": "2026-11-18T09:31:24Z",
+        "finished_at": "2026-11-19T06:52:22Z",
+        "pr_number": null,
+        "pr_url": null,
+        "pr_title": null,
+        "pr_author": null,
+        "verification_note": "Task response validation failed"
+      },
+      "last_nightly_run": null,
+      "last_manual_run": null,
+      "history": [
+        {
+          "kind": "pr",
+          "status": "fail",
+          "conclusion": "failure",
+          "head_sha": "915fa835da94e077b65bb38aa8570b2f062ddc3b",
+          "head_sha_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/commit/915fa835da94e077b65bb38aa8570b2f062ddc3b",
+          "workflow_run_id": 44276717474,
+          "workflow_run_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/actions/runs/44276717474",
+          "recipe_path": "models/en/Qwen/Qwen3-30B-A3B.yaml",
+          "recipe_yaml_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/blob/915fa835da94e077b65bb38aa8570b2f062ddc3b/models/en/Qwen/Qwen3-30B-A3B.yaml",
+          "params_url": "https://vllm-ascend.github.io/vllm-ascend-recipes/runs/915fa835da94e077b65bb38aa8570b2f062ddc3b/Qwen3-30B-A3B.params.json",
+          "started_at": "2026-11-18T09:31:24Z",
+          "finished_at": "2026-11-19T06:52:22Z",
+          "pr_number": null,
+          "pr_url": null,
+          "pr_title": null,
+          "pr_author": null,
+          "verification_note": "Task response validation failed"
+        }
+      ]
+    },
+    "qwen3-30b-a3b-a3-long-context": {
+      "test_id": null,
+      "selector": {
+        "npu": "Atlas 800I A3",
+        "precision": "W8A8",
+        "deployment": "Single-Node",
+        "case": "Long Context"
+      },
+      "runner": "linux-aarch64-a3-800i-recipes-fed-16",
+      "mode": "single-node",
+      "last_pr_run": {
+        "kind": "pr",
+        "status": "fail",
+        "conclusion": "failure",
+        "head_sha": "915fa835da94e077b65bb38aa8570b2f062ddc3b",
+        "head_sha_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/commit/915fa835da94e077b65bb38aa8570b2f062ddc3b",
+        "workflow_run_id": 44276717474,
+        "workflow_run_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/actions/runs/44276717474",
+        "recipe_path": "models/en/Qwen/Qwen3-30B-A3B.yaml",
+        "recipe_yaml_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/blob/915fa835da94e077b65bb38aa8570b2f062ddc3b/models/en/Qwen/Qwen3-30B-A3B.yaml",
+        "params_url": "https://vllm-ascend.github.io/vllm-ascend-recipes/runs/915fa835da94e077b65bb38aa8570b2f062ddc3b/Qwen3-30B-A3B.params.json",
+        "started_at": "2026-11-18T09:31:24Z",
+        "finished_at": "2026-11-19T06:52:22Z",
+        "pr_number": null,
+        "pr_url": null,
+        "pr_title": null,
+        "pr_author": null,
+        "verification_note": "Task response validation failed"
+      },
+      "last_nightly_run": null,
+      "last_manual_run": null,
+      "history": [
+        {
+          "kind": "pr",
+          "status": "fail",
+          "conclusion": "failure",
+          "head_sha": "915fa835da94e077b65bb38aa8570b2f062ddc3b",
+          "head_sha_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/commit/915fa835da94e077b65bb38aa8570b2f062ddc3b",
+          "workflow_run_id": 44276717474,
+          "workflow_run_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/actions/runs/44276717474",
+          "recipe_path": "models/en/Qwen/Qwen3-30B-A3B.yaml",
+          "recipe_yaml_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/blob/915fa835da94e077b65bb38aa8570b2f062ddc3b/models/en/Qwen/Qwen3-30B-A3B.yaml",
+          "params_url": "https://vllm-ascend.github.io/vllm-ascend-recipes/runs/915fa835da94e077b65bb38aa8570b2f062ddc3b/Qwen3-30B-A3B.params.json",
+          "started_at": "2026-11-18T09:31:24Z",
+          "finished_at": "2026-11-19T06:52:22Z",
+          "pr_number": null,
+          "pr_url": null,
+          "pr_title": null,
+          "pr_author": null,
+          "verification_note": "Task response validation failed"
+        }
+      ]
     }
   }
 }

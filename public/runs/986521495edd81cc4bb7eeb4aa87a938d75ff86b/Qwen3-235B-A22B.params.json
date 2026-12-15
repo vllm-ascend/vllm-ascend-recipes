@@ -1,0 +1,26 @@
+{
+  "recipe_path": "models/en/Qwen/Qwen3-235B-A22B.yaml",
+  "hw_key": "mixed",
+  "image": "mixed; see hardware_runs",
+  "scenarios": [],
+  "missing_reason": "selected hardware job did not provide results",
+  "hardware_runs": [
+    {
+      "recipe_path": "models/en/Qwen/Qwen3-235B-A22B.yaml",
+      "hw_key": "atlas_800_a2",
+      "image": "swr.cn-southwest-2.myhuaweicloud.com/base_image/ascend-ci/vllm-ascend:v0.23.0rc1",
+      "scenarios": [],
+      "missing_reason": "selected hardware job did not provide results",
+      "status": "unknown"
+    },
+    {
+      "recipe_path": "models/en/Qwen/Qwen3-235B-A22B.yaml",
+      "hw_key": "atlas_800_a3",
+      "image": "swr.cn-southwest-2.myhuaweicloud.com/base_image/ascend-ci/vllm-ascend:v0.23.0-a3",
+      "scenarios": [],
+      "missing_reason": "selected hardware job did not provide results",
+      "status": "unknown"
+    }
+  ],
+  "head_sha": "986521495edd81cc4bb7eeb4aa87a938d75ff86b"
+}

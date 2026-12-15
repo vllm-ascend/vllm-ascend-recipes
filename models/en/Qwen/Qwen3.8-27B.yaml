@@ -1,0 +1,330 @@
+meta:
+  title: "Qwen3.8-27B"
+  slug: "qwen3-8-27b"
+  provider: "Qwen"
+  description: "Qwen3.8-27B W8A8 on Ascend; recipe tracks the v0.30.0 tutorial/image line (A3 TP=2)."
+  date_added: "2026-10-29"
+  date_updated: "2026-12-03"
+  difficulty: intermediate
+  tasks:
+    - text
+  performance_headline: "Atlas 800I A3 W8A8 TP=2 smoke with vLLM Ascend 0.30.0 (tutorial A3 TP=2)"
+  related_recipes: []
+  hardware:
+    atlas_800_a3: experimental
+    atlas_800_a2: experimental
+
+model:
+  model_id: "Eco-Tech/Qwen3.8-27B-w8a8"
+  min_vllm_version: "0.30.0"
+  architecture: dense
+  parameter_count: "27B"
+  active_parameters: null
+  context_length: 262144
+  modality: text
+  base_args:
+    - "--trust-remote-code"
+  base_env:
+    PYTORCH_NPU_ALLOC_CONF: "expandable_segments:True"
+    HCCL_BUFFSIZE: "512"
+    VLLM_USE_MODELSCOPE: "True"
+  docker_image:
+    atlas_800_a3: "quay.io/ascend/vllm-ascend:v0.30.0-a3"
+    atlas_800_a2: "quay.io/ascend/vllm-ascend:v0.30.0"
+  nightly_required: false
+  install:
+    pip: false
+    docker:
+      command: "docker run --rm --name vllm-ascend --shm-size=1g --net=host --device /dev/davinci0 --device /dev/davinci1 --device /dev/davinci_manager --device /dev/devmm_svm --device /dev/hisi_hdc -v /root/.cache:/root/.cache -it quay.io/ascend/vllm-ascend:v0.30.0-a3 bash"
+      note: "Pinned v0.30.0-a3 image; full device/driver mounts are in env_setup.container."
+
+features:
+  spec_decoding:
+    label: "MTP Spec Decoding"
+    description: "MTP speculative decoding (qwen3_5_mtp, 3 tokens); Qwen3.8-27B shares the Qwen3.5 MTP head"
+    args: ["--speculative-config", '{"method": "qwen3_5_mtp", "num_speculative_tokens": 3}']
+  compilation_config:
+    label: "Compilation Config"
+    description: "Full ACL graph execution in decode (--compilation-config cudagraph_mode=FULL_DECODE_ONLY)"
+    args: ["--compilation-config", '{"cudagraph_mode":"FULL_DECODE_ONLY"}']
+  prefix_caching:
+    label: "Prefix Caching"
+    description: "KV-cache prefix caching (--enable-prefix-caching / --no-enable-prefix-caching)"
+    args: ["--enable-prefix-caching"]
+    flag_when_false: "--no-enable-prefix-caching"
+  cpu_binding:
+    label: "CPU Binding"
+    description: "Pin Ascend worker threads and NPU IRQs to the CPU ranges closest to the driven NPU"
+    args: ["--additional-config", '{"enable_cpu_binding":true}']
+
+opt_in_features: []
+
+variants:
+  default:
+    model_id: "Eco-Tech/Qwen3.8-27B-w8a8"
+    precision: W8A8
+    label: "W8A8"
+    vram_minimum_gb: 64
+    description: "ModelSlim W8A8 (Eco-Tech). Requires --quantization ascend. Verified on Atlas 800I A3 with TP=2."
+
+compatible_strategies:
+  - single_node_A3
+  - single_node_A2
+
+hardware_overrides: {}
+strategy_overrides: {}
+
+dependencies: []
+
+guide: ""
+
+config_params:
+  max_model_len:
+    default: 262144
+    type: number
+    description: "Tutorial A3 baseline uses 262144; lower on shared/small-HBM containers."
+  max_num_seqs:
+    default: 32
+    type: number
+    description: "Tutorial A3 baseline uses 32 concurrent sequences per DP group."
+  gpu_memory_utilization:
+    default: 0.85
+    type: number
+    description: "Tutorial A3 baseline; lower if residual HBM or OOM during profile run."
+
+overview: |-
+  Qwen3.8-27B is the 27B dense member of Qwen3.8 with hybrid attention (16/64 full attention layers) and a native MTP head. This Ascend recipe covers W8A8 text serving on Atlas 800 A3 / A2 on the **vLLM Ascend 0.30.0** tutorial/image line (the versioned Qwen3.8-27B tutorial ships from v0.30.0; the v0.23.0 docs tag has no such page). The default rendered command mirrors the Atlas 800I A3 tutorial: TP=2, `--quantization ascend`, MTP, `FULL_DECODE_ONLY`, and `--reasoning-parser qwen3`.
+
+weight_download:
+  - weight_version: W8A8
+    sources:
+      - source: ModelScope
+        url: https://www.modelscope.cn/models/Eco-Tech/Qwen3.8-27B-w8a8
+        command: |-
+          ```bash
+          pip install modelscope
+          modelscope download --model Eco-Tech/Qwen3.8-27B-w8a8
+          ```
+      - source: HuggingFace
+        url: ""
+        command: ""
+      - source: Modelers
+        url: ""
+        command: ""
+      - source: GitCode
+        url: ""
+        command: ""
+  - weight_version: BF16
+    sources:
+      - source: ModelScope
+        url: https://www.modelscope.cn/models/Qwen/Qwen3.8-27B
+        command: |-
+          ```bash
+          pip install modelscope
+          modelscope download --model Qwen/Qwen3.8-27B
+          ```
+      - source: HuggingFace
+        url: ""
+        command: ""
+      - source: Modelers
+        url: ""
+        command: ""
+      - source: GitCode
+        url: ""
+        command: ""
+
+quantization:
+  content: |-
+    The verified path uses the pre-quantized ModelSlim W8A8 checkpoint `Eco-Tech/Qwen3.8-27B-w8a8` with `--quantization ascend`. Remove that flag only when serving BF16 weights, and expect a larger HBM footprint.
+
+prerequisites:
+  - title: Model Weight
+    content: |-
+      | Weight Version | Hardware Requirements | Download Links |
+      |----------------|------------------------|----------------|
+      | W8A8 | Atlas 800 A3 (64GB×16) or Atlas 800 A2 (64GB×8); lab smoke uses 2 Ascend910 dies with TP=2 | [ModelScope](https://www.modelscope.cn/models/Eco-Tech/Qwen3.8-27B-w8a8) |
+      | BF16 | Larger HBM footprint; see tutorial | [ModelScope](https://www.modelscope.cn/models/Qwen/Qwen3.8-27B) |
+
+      > Record the local path and pass the same directory to `vllm serve`, or pass the ModelScope id with `VLLM_USE_MODELSCOPE=True`.
+  - title: Version floor
+    content: |-
+      `min_vllm_version` is `0.30.0`. The versioned Qwen3.8-27B tutorial ships from `v0.30.0` (the `v0.23.0` docs tag has no Qwen3.8-27B page). This recipe pins the `v0.30.0-a3` image line and mirrors the Atlas 800I A3 tutorial command.
+  - title: Driver and Firmware
+    content: |-
+      Install Ascend driver and firmware on the host before starting the container. Follow the Ascend HDK install guide for your device.
+
+env_setup:
+  container:
+    A3:
+      content: |-
+        Use the pinned v0.30.0-a3 image for this recipe.
+
+        ```bash
+        export IMAGE=quay.io/ascend/vllm-ascend:v0.30.0-a3
+        export NAME=vllm-ascend
+
+        docker run --rm \
+            --name $NAME \
+            --net=host \
+            --shm-size=1g \
+            --device /dev/davinci0 \
+            --device /dev/davinci1 \
+            --device /dev/davinci_manager \
+            --device /dev/devmm_svm \
+            --device /dev/hisi_hdc \
+            -v /usr/local/dcmi:/usr/local/dcmi \
+            -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \
+            -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \
+            -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info \
+            -v /etc/ascend_install.info:/etc/ascend_install.info \
+            -v /root/.cache:/root/.cache \
+            -it $IMAGE bash
+        ```
+
+        > Prefer `v0.30.0-a3` (or the A3 variant wheel `…-aarch64-a3.whl`, rename for plain pip).
+    A2:
+      content: |-
+        **Status: experimental.** Same TP=2 command shape as A3; use the A2 image / A2 variant wheel and confirm free HBM before raising `--max-model-len`.
+
+        ```bash
+        export IMAGE=quay.io/ascend/vllm-ascend:v0.30.0
+        export NAME=vllm-ascend
+
+        docker run --rm \
+            --name $NAME \
+            --net=host \
+            --shm-size=1g \
+            --device /dev/davinci0 \
+            --device /dev/davinci1 \
+            --device /dev/davinci_manager \
+            --device /dev/devmm_svm \
+            --device /dev/hisi_hdc \
+            -v /usr/local/dcmi:/usr/local/dcmi \
+            -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \
+            -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \
+            -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info \
+            -v /etc/ascend_install.info:/etc/ascend_install.info \
+            -v /root/.cache:/root/.cache \
+            -it $IMAGE bash
+        ```
+  pip:
+    content: |-
+      There is no Ascend wheel on PyPI for this line. Prefer the pinned image above, or install matching Ascend torch / torch_npu 2.10 with `vllm==0.30.0` and the A3/A2 variant `vllm-ascend==0.30.0` wheel from Huawei WheelNext (`…-a3.whl` / `…-910b.whl`). Rename the variant suffix before `pip install` if using plain pip.
+
+scenarios:
+  - npu: Atlas 800I A3
+    precision: W8A8
+    deployment: Single-Node
+    case: Multi Card
+    tags: [a3-single]
+    strategy: single_node_A3
+    steps:
+      - title: Start the server
+        content: |-
+          **Status: experimental.** Atlas 800I A3 tutorial layout (TP=2) on the v0.30.0 image line. Defaults mirror the upstream Qwen3.8-27B A3 example; lower `--max-model-len` / `--gpu-memory-utilization` on shared 2-die containers.
+
+          ```bash
+          #!/bin/sh
+          export MODEL_PATH=Eco-Tech/Qwen3.8-27B-w8a8
+          export ASCEND_RT_VISIBLE_DEVICES=0,1
+          export VLLM_USE_MODELSCOPE=True
+          export HCCL_BUFFSIZE=512
+          export HCCL_OP_EXPANSION_MODE="AIV"
+          export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+
+          vllm serve $MODEL_PATH \
+              --host 0.0.0.0 \
+              --port 8000 \
+              --data-parallel-size 1 \
+              --tensor-parallel-size 2 \
+              --quantization ascend \
+              --served-model-name qwen3.8 \
+              --max-num-seqs {{max_num_seqs}} \
+              --max-model-len {{max_model_len}} \
+              --max-num-batched-tokens 16384 \
+              --trust-remote-code \
+              --allowed-local-media-path / \
+              --dtype bfloat16 \
+              --reasoning-parser qwen3 \
+              --mm-processor-cache-gb 0 \
+              --mm-encoder-tp-mode data \
+              --mm-processor-cache-type shm \
+              --gpu-memory-utilization {{gpu_memory_utilization}} \
+              {{prefix_caching}} \
+              {{spec_decoding}} \
+              {{compilation_config}} \
+              {{cpu_binding}}
+          ```
+
+          > - `--quantization ascend` is required for the W8A8 checkpoint.
+          > - `--speculative-config` uses `qwen3_5_mtp` because Qwen3.8-27B shares the Qwen3.5 MTP head.
+          > - Toggle Prefix Caching / MTP / Compilation / CPU Binding above; defaults follow the v0.30.0 tutorial.
+      - title: Verify the service
+        content: |-
+          Replace `<port>` with the port from the `vllm serve` command (8000 above).
+
+          ```bash
+          curl http://localhost:<port>/v1/chat/completions \
+            -H "Content-Type: application/json" \
+            -d '{
+              "model": "qwen3.8",
+              "messages": [{"role":"user","content":"Say hello in one short sentence."}],
+              "max_tokens": 64,
+              "temperature": 0
+            }'
+          ```
+
+          Expected result: HTTP 200 with a non-empty `choices` array.
+
+verification: |-
+  After the service starts, send a chat request. Replace `<port>` with the port from the `vllm serve` command.
+
+  ```bash
+  curl http://localhost:<port>/v1/chat/completions \
+    -H "Content-Type: application/json" \
+    -d '{
+      "model": "qwen3.8",
+      "messages": [{"role":"user","content":"Say hello in one short sentence."}],
+      "max_tokens": 64,
+      "temperature": 0
+    }'
+  ```
+
+  Expected result: HTTP 200 with a JSON body containing a non-empty `choices` field. `/v1/models` should also return HTTP 200 with served id `qwen3.8`.
+
+evaluation:
+  accuracy:
+    content: |-
+      This recipe tracks the v0.30.0 tutorial/image line and the Atlas 800I A3 rendered command (MTP + `FULL_DECODE_ONLY` + `--reasoning-parser qwen3`). An earlier W8A8 TP=2 smoke existed on an older stack; re-verify on `v0.30.0-a3` with the defaults on this page before treating the path as production-ready. Hardware status is currently experimental.
+  performance:
+    content: |-
+      Weights ~14.1 GiB/die; free HBM ~61 GiB/die at startup on the verified A3 smoke path. No AISBench / `vllm bench serve` throughput numbers are published for this recipe yet.
+
+tuning: |-
+  ### Tuning guidelines
+
+  - Defaults follow the v0.30.0 tutorial with MTP and `FULL_DECODE_ONLY`; if graph capture fails, turn Compilation Config off.
+  - On shared 2-die containers, lower `--max-model-len` / `--max-num-seqs` / `--gpu-memory-utilization` first.
+  - Kill leftover `VLLMWorker_TP` processes before raising concurrency.
+  - Keep Prefix Caching on for long shared prefixes and measure the hit rate.
+
+faq: |-
+  **Why not eager by default?** The v0.30.0 A3 tutorial uses `FULL_DECODE_ONLY`. If graph capture still fails, disable the Compilation Config toggle.
+
+  **Why lower `--gpu-memory-utilization`?** Shared 2-die containers often retain residual HBM. Kill leftover `VLLMWorker_TP` processes before raising utilization toward 0.85.
+
+  **A2 wheel on A3?** `vllm_ascend._build_info.__device_type__` must be `A3`. Install the `…-a3.whl` variant (rename for plain pip).
+
+  **Worker fails with `libtbe_adapter.so` undefined symbol `Mki::Dl`?** Another `libmki.so` (for example under nnal/asdsip) is earlier on `LD_LIBRARY_PATH` than ATB `cxx_abi_1`. Keep `/usr/local/Ascend/nnal/atb/.../cxx_abi_1/lib` ahead of asdsip, or omit asdsip from the path when only ATB is needed.
+
+  For common environment and installation issues, see the [Public FAQs](https://github.com/vllm-project/vllm-ascend/blob/main/docs/source/faqs.md).
+
+references:
+  - title: vLLM Ascend tutorial Qwen3.8-27B
+    url: https://github.com/vllm-project/vllm-ascend/blob/main/docs/source/tutorials/models/Qwen3.8-27B.md
+  - title: ModelScope W8A8
+    url: https://www.modelscope.cn/models/Eco-Tech/Qwen3.8-27B-w8a8
+  - title: ModelScope BF16
+    url: https://www.modelscope.cn/models/Qwen/Qwen3.8-27B
+  - title: vLLM Ascend GitHub
+    url: https://github.com/vllm-project/vllm-ascend

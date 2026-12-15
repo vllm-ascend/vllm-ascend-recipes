@@ -1,0 +1,162 @@
+{
+  "meta.title": {
+    "en": "Qwen3.8-27B",
+    "zh": "Qwen3.8-27B"
+  },
+  "meta.description": {
+    "en": "Qwen3.8-27B W8A8 on Ascend; recipe tracks the v0.30.0 tutorial/image line (A3 TP=2).",
+    "zh": "Qwen3.8 系列 27B 稠密模型在昇腾上的文本推理。按 v0.30.0 教程/镜像线编写的 Qwen3.8-27B W8A8 Ascend recipe（A3 TP=2）。"
+  },
+  "meta.performance_headline": {
+    "en": "Atlas 800I A3 W8A8 TP=2 smoke with vLLM Ascend 0.30.0 (tutorial A3 TP=2)",
+    "zh": "Atlas 800I A3 W8A8 TP=2 冒烟（vLLM Ascend 0.30.0，对齐教程 A3 TP=2）"
+  },
+  "model.install.docker.note": {
+    "en": "Pinned v0.30.0-a3 image; full device/driver mounts are in env_setup.container.",
+    "zh": "固定 v0.30.0-a3 镜像；完整设备与驱动挂载见 env_setup.container。"
+  },
+  "features.spec_decoding.description": {
+    "en": "MTP speculative decoding (qwen3_5_mtp, 3 tokens); Qwen3.8-27B shares the Qwen3.5 MTP head",
+    "zh": "MTP 投机解码（qwen3_5_mtp，3 tokens）；Qwen3.8-27B 与 Qwen3.5 共用 MTP head"
+  },
+  "features.compilation_config.description": {
+    "en": "Full ACL graph execution in decode (--compilation-config cudagraph_mode=FULL_DECODE_ONLY)",
+    "zh": "Decode 侧 FULL_DECODE_ONLY ACL graph（--compilation-config）"
+  },
+  "features.prefix_caching.description": {
+    "en": "KV-cache prefix caching (--enable-prefix-caching / --no-enable-prefix-caching)",
+    "zh": "KV cache 前缀缓存（--enable-prefix-caching / --no-enable-prefix-caching）"
+  },
+  "features.cpu_binding.description": {
+    "en": "Pin Ascend worker threads and NPU IRQs to the CPU ranges closest to the driven NPU",
+    "zh": "将 Ascend worker 线程与 NPU IRQ 绑定到靠近 NPU 的 CPU 范围"
+  },
+  "variants.default.description": {
+    "en": "ModelSlim W8A8 (Eco-Tech). Requires --quantization ascend. Verified on Atlas 800I A3 with TP=2.",
+    "zh": "ModelSlim W8A8（Eco-Tech）。必须加 --quantization ascend。已在 Atlas 800I A3 TP=2 验证。"
+  },
+  "config_params.max_model_len.description": {
+    "en": "Tutorial A3 baseline uses 262144; lower on shared/small-HBM containers.",
+    "zh": "教程 A3 基线为 262144；共享/小显存容器请下调。"
+  },
+  "config_params.max_num_seqs.description": {
+    "en": "Tutorial A3 baseline uses 32 concurrent sequences per DP group.",
+    "zh": "教程 A3 基线为每 DP 组 32 并发。"
+  },
+  "config_params.gpu_memory_utilization.description": {
+    "en": "Tutorial A3 baseline; lower if residual HBM or OOM during profile run.",
+    "zh": "教程 A3 基线；profile/OOM 时再下调。"
+  },
+  "overview": {
+    "en": "Qwen3.8-27B is the 27B dense member of Qwen3.8 with hybrid attention (16/64 full attention layers) and a native MTP head. This Ascend recipe covers W8A8 text serving on Atlas 800 A3 / A2 on the **vLLM Ascend 0.30.0** tutorial/image line (the versioned Qwen3.8-27B tutorial ships from v0.30.0; the v0.23.0 docs tag has no such page). The default rendered command mirrors the Atlas 800I A3 tutorial: TP=2, `--quantization ascend`, MTP, `FULL_DECODE_ONLY`, and `--reasoning-parser qwen3`.",
+    "zh": "Qwen3.8-27B 是 Qwen3.8 系列 27B 稠密模型，混合注意力（64 层中 16 层全注意力）并带原生 MTP。本昇腾 recipe 覆盖 Atlas 800 A3/A2 上 W8A8 文本服务，并按 **vLLM Ascend 0.30.0** 教程线编写（版本化文档从 v0.30.0 起提供 Qwen3.8-27B）。默认渲染命令对齐 Atlas 800I A3 教程：TP=2、`--quantization ascend`、MTP、`FULL_DECODE_ONLY`、`--reasoning-parser qwen3`。"
+  },
+  "weight_download[0].weight_version": {
+    "en": "W8A8",
+    "zh": "W8A8"
+  },
+  "weight_download[1].weight_version": {
+    "en": "BF16",
+    "zh": "BF16"
+  },
+  "quantization.content": {
+    "en": "The verified path uses the pre-quantized ModelSlim W8A8 checkpoint `Eco-Tech/Qwen3.8-27B-w8a8` with `--quantization ascend`. Remove that flag only when serving BF16 weights, and expect a larger HBM footprint.",
+    "zh": "已验证路径使用预量化 ModelSlim W8A8 权重 `Eco-Tech/Qwen3.8-27B-w8a8`，并配合 `--quantization ascend`。仅在服务 BF16 权重时去掉该参数，并预留更大显存。"
+  },
+  "prerequisites[0].title": {
+    "en": "Model Weight",
+    "zh": "模型权重"
+  },
+  "prerequisites[0].content": {
+    "en": "| Weight Version | Hardware Requirements | Download Links |\n|----------------|------------------------|----------------|\n| W8A8 | Atlas 800 A3 (64GB×16) or Atlas 800 A2 (64GB×8); lab smoke uses 2 Ascend910 dies with TP=2 | [ModelScope](https://www.modelscope.cn/models/Eco-Tech/Qwen3.8-27B-w8a8) |\n| BF16 | Larger HBM footprint; see tutorial | [ModelScope](https://www.modelscope.cn/models/Qwen/Qwen3.8-27B) |\n\n> Record the local path and pass the same directory to `vllm serve`, or pass the ModelScope id with `VLLM_USE_MODELSCOPE=True`.",
+    "zh": "| 权重版本 | 硬件要求 | 下载 |\n|----------|----------|------|\n| W8A8 | Atlas 800 A3（64GB×16）或 Atlas 800 A2（64GB×8）；实验室冒烟为 2×Ascend910 + TP=2 | [ModelScope](https://www.modelscope.cn/models/Eco-Tech/Qwen3.8-27B-w8a8) |\n| BF16 | 显存需求更大，见教程 | [ModelScope](https://www.modelscope.cn/models/Qwen/Qwen3.8-27B) |\n\n> 记录本地下载目录，并在 `vllm serve` 中使用同一路径；或配合 `VLLM_USE_MODELSCOPE=True` 直接传 ModelScope 模型 ID。"
+  },
+  "prerequisites[1].title": {
+    "en": "Version floor",
+    "zh": "版本下限"
+  },
+  "prerequisites[1].content": {
+    "en": "`min_vllm_version` is `0.30.0`. The versioned Qwen3.8-27B tutorial ships from `v0.30.0` (the `v0.23.0` docs tag has no Qwen3.8-27B page). This recipe pins the `v0.30.0-a3` image line and mirrors the Atlas 800I A3 tutorial command.",
+    "zh": "`min_vllm_version` 为 `0.30.0`。带版本号的 Qwen3.8-27B 教程从 `v0.30.0` 才出现（`v0.23.0` 文档标签下没有该页）。本 recipe 固定 `v0.30.0-a3` 镜像线，并对齐 Atlas 800I A3 教程命令。"
+  },
+  "prerequisites[2].title": {
+    "en": "Driver and Firmware",
+    "zh": "驱动与固件"
+  },
+  "prerequisites[2].content": {
+    "en": "Install Ascend driver and firmware on the host before starting the container. Follow the Ascend HDK install guide for your device.",
+    "zh": "启动容器前需在宿主机安装昇腾驱动与固件，版本请参考 Ascend HDK 安装文档。"
+  },
+  "env_setup.container.A3.content": {
+    "en": "Use the pinned v0.30.0-a3 image for this recipe.\n\n```bash\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.30.0-a3\nexport NAME=vllm-ascend\n\ndocker run --rm \\\n    --name $NAME \\\n    --net=host \\\n    --shm-size=1g \\\n    --device /dev/davinci0 \\\n    --device /dev/davinci1 \\\n    --device /dev/davinci_manager \\\n    --device /dev/devmm_svm \\\n    --device /dev/hisi_hdc \\\n    -v /usr/local/dcmi:/usr/local/dcmi \\\n    -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n    -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \\\n    -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info \\\n    -v /etc/ascend_install.info:/etc/ascend_install.info \\\n    -v /root/.cache:/root/.cache \\\n    -it $IMAGE bash\n```\n\n> Prefer `v0.30.0-a3` (or the A3 variant wheel `…-aarch64-a3.whl`, rename for plain pip).",
+    "zh": "使用本 recipe 固定的 v0.30.0-a3 镜像。\n\n```bash\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.30.0-a3\nexport NAME=vllm-ascend\n\ndocker run --rm \\\n    --name $NAME \\\n    --net=host \\\n    --shm-size=1g \\\n    --device /dev/davinci0 \\\n    --device /dev/davinci1 \\\n    --device /dev/davinci_manager \\\n    --device /dev/devmm_svm \\\n    --device /dev/hisi_hdc \\\n    -v /usr/local/dcmi:/usr/local/dcmi \\\n    -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n    -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \\\n    -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info \\\n    -v /etc/ascend_install.info:/etc/ascend_install.info \\\n    -v /root/.cache:/root/.cache \\\n    -it $IMAGE bash\n```\n\n> 优先使用 `v0.30.0-a3`（或 A3 变体 wheel `…-aarch64-a3.whl`，plain pip 需改名）。"
+  },
+  "env_setup.container.A2.content": {
+    "en": "**Status: experimental.** Same TP=2 command shape as A3; use the A2 image / A2 variant wheel and confirm free HBM before raising `--max-model-len`.\n\n```bash\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.30.0\nexport NAME=vllm-ascend\n\ndocker run --rm \\\n    --name $NAME \\\n    --net=host \\\n    --shm-size=1g \\\n    --device /dev/davinci0 \\\n    --device /dev/davinci1 \\\n    --device /dev/davinci_manager \\\n    --device /dev/devmm_svm \\\n    --device /dev/hisi_hdc \\\n    -v /usr/local/dcmi:/usr/local/dcmi \\\n    -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n    -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \\\n    -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info \\\n    -v /etc/ascend_install.info:/etc/ascend_install.info \\\n    -v /root/.cache:/root/.cache \\\n    -it $IMAGE bash\n```",
+    "zh": "**状态：experimental。** 命令形态与 A3 的 TP=2 冒烟一致；请使用 A2 镜像 / A2 变体 wheel，并在提高 `--max-model-len` 前确认空闲 HBM。\n\n```bash\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.30.0\nexport NAME=vllm-ascend\n\ndocker run --rm \\\n    --name $NAME \\\n    --net=host \\\n    --shm-size=1g \\\n    --device /dev/davinci0 \\\n    --device /dev/davinci1 \\\n    --device /dev/davinci_manager \\\n    --device /dev/devmm_svm \\\n    --device /dev/hisi_hdc \\\n    -v /usr/local/dcmi:/usr/local/dcmi \\\n    -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n    -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \\\n    -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info \\\n    -v /etc/ascend_install.info:/etc/ascend_install.info \\\n    -v /root/.cache:/root/.cache \\\n    -it $IMAGE bash\n```"
+  },
+  "env_setup.pip.content": {
+    "en": "There is no Ascend wheel on PyPI for this line. Prefer the pinned image above, or install matching Ascend torch / torch_npu 2.10 with `vllm==0.30.0` and the A3/A2 variant `vllm-ascend==0.30.0` wheel from Huawei WheelNext (`…-a3.whl` / `…-910b.whl`). Rename the variant suffix before `pip install` if using plain pip.",
+    "zh": "该线路没有 PyPI 上的 Ascend wheel。优先使用上方镜像；或安装匹配的 Ascend torch / torch_npu 2.10 与 `vllm==0.30.0`，再从华为 WheelNext 安装 A3/A2 变体 `vllm-ascend==0.30.0`（`…-a3.whl` / `…-910b.whl`）。若用 plain pip，先去掉变体后缀再安装。"
+  },
+  "scenarios[0].deployment": {
+    "en": "Single-Node",
+    "zh": "Single-Node"
+  },
+  "scenarios[0].case": {
+    "en": "Multi Card",
+    "zh": "Multi Card"
+  },
+  "scenarios[0].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[0].steps[0].content": {
+    "en": "**Status: experimental.** Atlas 800I A3 tutorial layout (TP=2) on the v0.30.0 image line. Defaults mirror the upstream Qwen3.8-27B A3 example; lower `--max-model-len` / `--gpu-memory-utilization` on shared 2-die containers.\n\n```bash\n#!/bin/sh\nexport MODEL_PATH=Eco-Tech/Qwen3.8-27B-w8a8\nexport ASCEND_RT_VISIBLE_DEVICES=0,1\nexport VLLM_USE_MODELSCOPE=True\nexport HCCL_BUFFSIZE=512\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\n\nvllm serve $MODEL_PATH \\\n    --host 0.0.0.0 \\\n    --port 8000 \\\n    --data-parallel-size 1 \\\n    --tensor-parallel-size 2 \\\n    --quantization ascend \\\n    --served-model-name qwen3.8 \\\n    --max-num-seqs {{max_num_seqs}} \\\n    --max-model-len {{max_model_len}} \\\n    --max-num-batched-tokens 16384 \\\n    --trust-remote-code \\\n    --allowed-local-media-path / \\\n    --dtype bfloat16 \\\n    --reasoning-parser qwen3 \\\n    --mm-processor-cache-gb 0 \\\n    --mm-encoder-tp-mode data \\\n    --mm-processor-cache-type shm \\\n    --gpu-memory-utilization {{gpu_memory_utilization}} \\\n    {{prefix_caching}} \\\n    {{spec_decoding}} \\\n    {{compilation_config}} \\\n    {{cpu_binding}}\n```\n\n> - `--quantization ascend` is required for the W8A8 checkpoint.\n> - `--speculative-config` uses `qwen3_5_mtp` because Qwen3.8-27B shares the Qwen3.5 MTP head.\n> - Toggle Prefix Caching / MTP / Compilation / CPU Binding above; defaults follow the v0.30.0 tutorial.",
+    "zh": "**状态：experimental。** Atlas 800I A3 教程布局（TP=2），对齐 v0.30.0 镜像线。默认参数跟随上游 Qwen3.8-27B A3 示例；共享双芯容器请下调 `--max-model-len` / `--gpu-memory-utilization`。\n\n```bash\n#!/bin/sh\nexport MODEL_PATH=Eco-Tech/Qwen3.8-27B-w8a8\nexport ASCEND_RT_VISIBLE_DEVICES=0,1\nexport VLLM_USE_MODELSCOPE=True\nexport HCCL_BUFFSIZE=512\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\n\nvllm serve $MODEL_PATH \\\n    --host 0.0.0.0 \\\n    --port 8000 \\\n    --data-parallel-size 1 \\\n    --tensor-parallel-size 2 \\\n    --quantization ascend \\\n    --served-model-name qwen3.8 \\\n    --max-num-seqs {{max_num_seqs}} \\\n    --max-model-len {{max_model_len}} \\\n    --max-num-batched-tokens 16384 \\\n    --trust-remote-code \\\n    --allowed-local-media-path / \\\n    --dtype bfloat16 \\\n    --reasoning-parser qwen3 \\\n    --mm-processor-cache-gb 0 \\\n    --mm-encoder-tp-mode data \\\n    --mm-processor-cache-type shm \\\n    --gpu-memory-utilization {{gpu_memory_utilization}} \\\n    {{prefix_caching}} \\\n    {{spec_decoding}} \\\n    {{compilation_config}} \\\n    {{cpu_binding}}\n```\n\n> - W8A8 权重必须保留 `--quantization ascend`。\n> - `--speculative-config` 使用 `qwen3_5_mtp`（与 Qwen3.5 MTP head 相同）。\n> - 上方可开关 Prefix Caching / MTP / Compilation / CPU Binding；默认跟随 v0.30.0 教程。"
+  },
+  "scenarios[0].steps[1].title": {
+    "en": "Verify the service",
+    "zh": "验证服务"
+  },
+  "scenarios[0].steps[1].content": {
+    "en": "Replace `<port>` with the port from the `vllm serve` command (8000 above).\n\n```bash\ncurl http://localhost:<port>/v1/chat/completions \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n    \"model\": \"qwen3.8\",\n    \"messages\": [{\"role\":\"user\",\"content\":\"Say hello in one short sentence.\"}],\n    \"max_tokens\": 64,\n    \"temperature\": 0\n  }'\n```\n\nExpected result: HTTP 200 with a non-empty `choices` array.",
+    "zh": "将 `<port>` 替换为 `vllm serve` 中的端口（上方为 8000）。\n\n```bash\ncurl http://localhost:<port>/v1/chat/completions \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n    \"model\": \"qwen3.8\",\n    \"messages\": [{\"role\":\"user\",\"content\":\"用一句短话打招呼。\"}],\n    \"max_tokens\": 64,\n    \"temperature\": 0\n  }'\n```\n\n预期结果：HTTP 200，且 `choices` 非空。"
+  },
+  "verification": {
+    "en": "After the service starts, send a chat request. Replace `<port>` with the port from the `vllm serve` command.\n\n```bash\ncurl http://localhost:<port>/v1/chat/completions \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n    \"model\": \"qwen3.8\",\n    \"messages\": [{\"role\":\"user\",\"content\":\"Say hello in one short sentence.\"}],\n    \"max_tokens\": 64,\n    \"temperature\": 0\n  }'\n```\n\nExpected result: HTTP 200 with a JSON body containing a non-empty `choices` field. `/v1/models` should also return HTTP 200 with served id `qwen3.8`.",
+    "zh": "服务启动后发送一次 chat 请求。将 `<port>` 替换为 `vllm serve` 中的端口。\n\n```bash\ncurl http://localhost:<port>/v1/chat/completions \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n    \"model\": \"qwen3.8\",\n    \"messages\": [{\"role\":\"user\",\"content\":\"用一句短话打招呼。\"}],\n    \"max_tokens\": 64,\n    \"temperature\": 0\n  }'\n```\n\n预期结果：HTTP 200，响应体含非空 `choices`。`/v1/models` 也应返回 HTTP 200，served id 为 `qwen3.8`。"
+  },
+  "evaluation.accuracy.content": {
+    "en": "This recipe tracks the v0.30.0 tutorial/image line and the Atlas 800I A3 rendered command (MTP + `FULL_DECODE_ONLY` + `--reasoning-parser qwen3`). An earlier W8A8 TP=2 smoke existed on an older stack; re-verify on `v0.30.0-a3` with the defaults on this page before treating the path as production-ready. Hardware status is currently experimental.",
+    "zh": "本 recipe 对齐 v0.30.0 教程/镜像线与 A3 TP=2 渲染命令（含 MTP、`FULL_DECODE_ONLY`、`--reasoning-parser qwen3`）。此前曾在更早栈上做过 W8A8 TP=2 冒烟；合并前建议在 `v0.30.0-a3` 上按本页默认命令复测。当前硬件状态标为 experimental。"
+  },
+  "evaluation.performance.content": {
+    "en": "Weights ~14.1 GiB/die; free HBM ~61 GiB/die at startup on the verified A3 smoke path. No AISBench / `vllm bench serve` throughput numbers are published for this recipe yet.",
+    "zh": "权重约 14.1 GiB/die，启动时空闲 HBM 约 61 GiB/die。本 recipe 暂未发布 AISBench / `vllm bench serve` 吞吐数据。"
+  },
+  "tuning": {
+    "en": "### Tuning guidelines\n\n- Defaults follow the v0.30.0 tutorial with MTP and `FULL_DECODE_ONLY`; if graph capture fails, turn Compilation Config off.\n- On shared 2-die containers, lower `--max-model-len` / `--max-num-seqs` / `--gpu-memory-utilization` first.\n- Kill leftover `VLLMWorker_TP` processes before raising concurrency.\n- Keep Prefix Caching on for long shared prefixes and measure the hit rate.",
+    "zh": "### 调优建议\n\n- 默认跟随 v0.30.0 教程打开 MTP 与 `FULL_DECODE_ONLY`；若 graph 捕获失败再临时关掉 Compilation。\n- 共享双芯或残余 HBM 时，先降 `--max-model-len` / `--max-num-seqs` / `--gpu-memory-utilization`。\n- 清理残留 `VLLMWorker_TP` 后再拉高并发。\n- 有长共享前缀时再依赖 Prefix Caching，并观察命中率。"
+  },
+  "faq": {
+    "en": "**Why not eager by default?** The v0.30.0 A3 tutorial uses `FULL_DECODE_ONLY`. If graph capture still fails, disable the Compilation Config toggle.\n\n**Why lower `--gpu-memory-utilization`?** Shared 2-die containers often retain residual HBM. Kill leftover `VLLMWorker_TP` processes before raising utilization toward 0.85.\n\n**A2 wheel on A3?** `vllm_ascend._build_info.__device_type__` must be `A3`. Install the `…-a3.whl` variant (rename for plain pip).\n\n**Worker fails with `libtbe_adapter.so` undefined symbol `Mki::Dl`?** Another `libmki.so` (for example under nnal/asdsip) is earlier on `LD_LIBRARY_PATH` than ATB `cxx_abi_1`. Keep `/usr/local/Ascend/nnal/atb/.../cxx_abi_1/lib` ahead of asdsip, or omit asdsip from the path when only ATB is needed.\n\nFor common environment and installation issues, see the [Public FAQs](https://github.com/vllm-project/vllm-ascend/blob/main/docs/source/faqs.md).",
+    "zh": "**为什么默认不是 eager？** v0.30.0 教程 A3 示例使用 `FULL_DECODE_ONLY`；若仍遇到图捕获问题，可关闭 Compilation Config 开关。\n\n**为什么可能要降低 `--gpu-memory-utilization`？** 共享双芯容器常有残余 HBM。先清理残留 `VLLMWorker_TP`，再向 0.85 提高。\n\n**A2 wheel 装到 A3 上？** `vllm_ascend._build_info.__device_type__` 必须为 `A3`。请安装 `…-a3.whl` 变体（plain pip 需改名）。\n\n**Worker 报 `libtbe_adapter.so` undefined symbol `Mki::Dl`？** `LD_LIBRARY_PATH` 里另有一份 `libmki.so`（常见于 nnal/asdsip）排在 ATB `cxx_abi_1` 前面。请把 `/usr/local/Ascend/nnal/atb/.../cxx_abi_1/lib` 放在 asdsip 之前，或仅跑 ATB 时不要把 asdsip 加进路径。\n\n更多环境与安装问题见 [Public FAQs](https://github.com/vllm-project/vllm-ascend/blob/main/docs/source/faqs.md)。"
+  },
+  "references[0].title": {
+    "en": "vLLM Ascend tutorial Qwen3.8-27B",
+    "zh": "vLLM Ascend 教程 Qwen3.8-27B"
+  },
+  "references[1].title": {
+    "en": "ModelScope W8A8",
+    "zh": "ModelScope W8A8"
+  },
+  "references[2].title": {
+    "en": "ModelScope BF16",
+    "zh": "ModelScope BF16"
+  },
+  "references[3].title": {
+    "en": "vLLM Ascend GitHub",
+    "zh": "vLLM Ascend GitHub"
+  }
+}

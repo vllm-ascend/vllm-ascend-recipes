@@ -1,0 +1,23 @@
+{
+  "verification_scope": "single-node API smoke; not accuracy or full feature coverage",
+  "recipe_path": "models/en/tencent/Hy3-preview.yaml",
+  "model_id": "Tencent-Hunyuan/Hy3-preview",
+  "hw_key": "atlas_800_a3",
+  "head_sha": "ddfb8d5f2ea132b701f64ca0106a7e0d51b3b018",
+  "workflow_run_id": "47040425690",
+  "trigger_type": "pr",
+  "image": "quay.nju.edu.cn/ascend/vllm-ascend:v0.30.0-a3-openeuler",
+  "started_at": "2026-12-03T05:08:48Z",
+  "scenarios": [
+    {
+      "index": 0,
+      "npu": "Atlas 800I A3",
+      "precision": "BF16",
+      "deployment": "Single-Node",
+      "case": "TP16 EP MTP",
+      "serve_cmd": "export VLLM_USE_RUST_FRONTEND=0\nexport HCCL_OP_EXPANSION_MODE=AIV\nMODEL_PATH=/root/.cache/modelscope/hub/models/Tencent-Hunyuan/Hy3-preview\ncase \"$MODEL_PATH\" in\n  /*) ;;\n  *) MODEL_PATH=\"/models/$MODEL_PATH\" ;;\nesac\nvllm serve \"$MODEL_PATH\" \\\n  --served-model-name hy3-preview \\\n  --tensor-parallel-size 16 \\\n  --enable-expert-parallel \\\n  --enable-ep-weight-filter \\\n  --tool-call-parser hy_v3 \\\n  --reasoning-parser hy_v3 \\\n  --enable-auto-tool-choice \\\n  --max-model-len 32768 \\\n  --max-num-seqs 8 \\\n  --host 127.0.0.1 \\\n  --port 8000",
+      "verification_status": "pass",
+      "verification_reason": "Task API response validated"
+    }
+  ]
+}
