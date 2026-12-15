@@ -30,6 +30,7 @@ jobs:
             src:
               - 'src/**'
               - 'test/unit/configuration-status.test.ts'
+              - 'test/unit/fuzzy-search.test.ts'
             workflows:
               - '.github/workflows/**'
             multi_node:
@@ -101,6 +102,9 @@ jobs:
 
       - name: Verification status unit tests
         run: pnpm exec tsx --test test/unit/configuration-status.test.ts
+
+      - name: Fuzzy search unit tests
+        run: pnpm exec tsx --test test/unit/fuzzy-search.test.ts
 
       - name: ESLint
         run: pnpm lint

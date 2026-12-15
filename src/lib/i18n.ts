@@ -31,7 +31,7 @@ export const translations = {
 
     browseTitle: 'Browse all recipes',
     browseDescription: 'Filter by NPU type, architecture, modality, or search by model name.',
-    searchPlaceholder: 'Search by model name, provider...',
+    searchPlaceholder: 'Search by model name, provider... (fuzzy)',
     filterAllNpu: 'All NPUs',
     filterAllArch: 'All architectures',
     filterAllModality: 'All modalities',
@@ -115,7 +115,7 @@ export const translations = {
 
     browseTitle: '浏览全部模型',
     browseDescription: '按 NPU 型号、架构、模态筛选，或搜索模型名称。',
-    searchPlaceholder: '搜索模型名称、提供商...',
+    searchPlaceholder: '搜索模型名称、提供商...（模糊匹配）',
     filterAllNpu: '所有 NPU',
     filterAllArch: '所有架构',
     filterAllModality: '所有模态',
