@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLang } from '../lib/useLang';
 import { modelCardKey } from '../lib/model-card-key';
+import { bestFieldScore } from '../lib/fuzzy';
 import {
   fetchModelStatus,
   summarizeModelVerification,
@@ -80,23 +81,45 @@ export default function SearchBar({ modelsEn, modelsZh }: SearchBarProps) {
   }, [models]);
 
   const filtered = useMemo(() => {
-    return models.filter((m) => {
-      if (query) {
-        const q = query.toLowerCase();
-        if (
-          !m.title.toLowerCase().includes(q) &&
-          !m.hf_id.toLowerCase().includes(q) &&
-          !m.provider.toLowerCase().includes(q) &&
-          !m.description.toLowerCase().includes(q)
-        ) {
-          return false;
-        }
-      }
+    const applyFilters = (m: ModelItem) => {
       if (filterNpu && !m.npus.includes(filterNpu)) return false;
       if (filterArch && m.architecture !== filterArch) return false;
       if (filterModality && m.modality !== filterModality) return false;
       return true;
-    });
+    };
+
+    if (!query.trim()) {
+      return models.filter(applyFilters);
+    }
+
+    return models
+      .map((m) => ({
+        model: m,
+        match: bestFieldScore(
+          query,
+          {
+            title: m.title,
+            hf_id: m.hf_id,
+            provider: m.provider,
+            description: m.description,
+            architecture: m.architecture,
+            modality: m.modality,
+            npus: m.npus.join(' '),
+          },
+          // Only identifier-like fields tolerate fuzzy (subsequence/typo)
+          // matches; free-text fields must match exactly to avoid noise.
+          ['title', 'hf_id', 'provider'],
+        ),
+      }))
+      .filter(({ model, match }) => Boolean(match) && applyFilters(model))
+      .sort((a, b) => {
+        // Templates stay in their own group at the end of the grid.
+        if (a.model._is_template !== b.model._is_template) {
+          return a.model._is_template ? 1 : -1;
+        }
+        return (b.match?.score ?? 0) - (a.match?.score ?? 0);
+      })
+      .map(({ model }) => model);
   }, [models, query, filterNpu, filterArch, filterModality]);
 
   const selectClass =
