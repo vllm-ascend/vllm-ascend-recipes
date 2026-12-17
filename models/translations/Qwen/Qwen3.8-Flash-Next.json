@@ -1,0 +1,122 @@
+{
+  "meta.title": {
+    "en": "Qwen3.8-Flash-Next",
+    "zh": "Qwen3.8-Flash-Next"
+  },
+  "meta.description": {
+    "en": "Qwen4-architecture preview MoE (176B total / 6B active) with multimodal support. Ascend Atlas 800 A3 recipe for W8A8-MTP DP1×TP8 verified on vLLM Ascend 0.32.0rc1.",
+    "zh": "Qwen4 架构预览 MoE（总参 176B / 激活 6B），支持多模态。昇腾 Atlas 800 A3 上 W8A8-MTP DP1×TP8，已在 vLLM Ascend 0.32.0rc1 验证。"
+  },
+  "meta.performance_headline": {
+    "en": "A3 DP1×TP8 W8A8-MTP; ACLGraph FULL_DECODE_ONLY PASS on v0.32.0rc1-a3; AISBench GSM8K 96.51",
+    "zh": "A3 DP1×TP8 W8A8-MTP；v0.32.0rc1-a3 上 ACLGraph FULL_DECODE_ONLY 通过；AISBench GSM8K 96.51"
+  },
+  "model.install.docker.note": {
+    "en": "Needs eight Ascend dies for DP1×TP8; full driver mounts follow env_setup.container.",
+    "zh": "Needs eight Ascend dies for DP1×TP8; full driver mounts follow env_setup.container."
+  },
+  "features.speculative_decoding.description": {
+    "en": "Multi-Token Prediction (MTP) with 3 speculative tokens",
+    "zh": "Multi-Token Prediction (MTP) with 3 speculative tokens"
+  },
+  "features.enforce_eager_fallback.description": {
+    "en": "Disable ACLGraph capture on older images that hit Conv2D capture failures",
+    "zh": "Disable ACLGraph capture on older images that hit Conv2D capture failures"
+  },
+  "variants.default.description": {
+    "en": "Ascend W8A8-MTP checkpoint for A3 DP1×TP8 (verified on v0.32.0rc1-a3)",
+    "zh": "Ascend W8A8-MTP checkpoint for A3 DP1×TP8 (verified on v0.32.0rc1-a3)"
+  },
+  "config_params.max_model_len.description": {
+    "en": "Verified smoke/AIS used 8192; raise carefully with KV headroom.",
+    "zh": "Verified smoke/AIS used 8192; raise carefully with KV headroom."
+  },
+  "config_params.gpu_memory_utilization.description": {
+    "en": "Tutorial-style 0.90 on 8×64 GiB HBM.",
+    "zh": "Tutorial-style 0.90 on 8×64 GiB HBM."
+  },
+  "overview": {
+    "en": "Qwen3.8-Flash-Next is a Qwen4-architecture preview MoE with multimodal capability.\nThis Ascend recipe migrates the official vLLM Ascend A3 tutorial path (DP1×TP8 W8A8)\nand records verification on Atlas 800 A3 with `v0.32.0rc1-a3` plus Eco-Tech W8A8-MTP weights.\nOn this stack, tutorial `FULL_DECODE_ONLY` ACLGraph serve + text chat PASS; multimodal\nimage OCR PASS; AISBench GSM8K accuracy 96.51.",
+    "zh": "Qwen3.8-Flash-Next is a Qwen4-architecture preview MoE with multimodal capability.\nThis Ascend recipe migrates the official vLLM Ascend A3 tutorial path (DP1×TP8 W8A8)\nand records verification on Atlas 800 A3 with `v0.32.0rc1-a3` plus Eco-Tech W8A8-MTP weights.\nOn this stack, tutorial `FULL_DECODE_ONLY` ACLGraph serve + text chat PASS; multimodal\nimage OCR PASS; AISBench GSM8K accuracy 96.51."
+  },
+  "weight_download[0].weight_version": {
+    "en": "W8A8-MTP",
+    "zh": "W8A8-MTP"
+  },
+  "prerequisites[0].title": {
+    "en": "Model Weight",
+    "zh": "Model Weight"
+  },
+  "prerequisites[0].content": {
+    "en": "| Weight Version | Hardware Requirements | Download Links |\n|----------------|------------------------|----------------|\n| W8A8-MTP | Atlas 800 A3 with ≥8 Ascend910 dies (DP1×TP8) | [ModelScope Eco-Tech W8A8-MTP](https://www.modelscope.cn/models/Eco-Tech/Qwen3.8-Flash-Next-w8a8-mtp) |\n\n> Record the local path and pass it to `vllm serve`. Public tutorial also documents a W4A8 line; this recipe verifies the available W8A8-MTP checkpoint on v0.32.0rc1-a3.",
+    "zh": "| Weight Version | Hardware Requirements | Download Links |\n|----------------|------------------------|----------------|\n| W8A8-MTP | Atlas 800 A3 with ≥8 Ascend910 dies (DP1×TP8) | [ModelScope Eco-Tech W8A8-MTP](https://www.modelscope.cn/models/Eco-Tech/Qwen3.8-Flash-Next-w8a8-mtp) |\n\n> Record the local path and pass it to `vllm serve`. Public tutorial also documents a W4A8 line; this recipe verifies the available W8A8-MTP checkpoint on v0.32.0rc1-a3."
+  },
+  "env_setup.container.A3.content": {
+    "en": "```bash\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.32.0rc1-a3\nexport NAME=vllm-ascend-flash\n\ndocker run --rm \\\n    --name $NAME \\\n    --net=host \\\n    --shm-size=1g \\\n    --device /dev/davinci0 \\\n    --device /dev/davinci1 \\\n    --device /dev/davinci2 \\\n    --device /dev/davinci3 \\\n    --device /dev/davinci4 \\\n    --device /dev/davinci5 \\\n    --device /dev/davinci6 \\\n    --device /dev/davinci7 \\\n    --device /dev/davinci_manager \\\n    --device /dev/devmm_svm \\\n    --device /dev/hisi_hdc \\\n    -v /usr/local/dcmi:/usr/local/dcmi \\\n    -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n    -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \\\n    -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info \\\n    -v /etc/ascend_install.info:/etc/ascend_install.info \\\n    -v /root/.cache:/root/.cache \\\n    -p 8088:8088 \\\n    -it $IMAGE bash\n```",
+    "zh": "```bash\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.32.0rc1-a3\nexport NAME=vllm-ascend-flash\n\ndocker run --rm \\\n    --name $NAME \\\n    --net=host \\\n    --shm-size=1g \\\n    --device /dev/davinci0 \\\n    --device /dev/davinci1 \\\n    --device /dev/davinci2 \\\n    --device /dev/davinci3 \\\n    --device /dev/davinci4 \\\n    --device /dev/davinci5 \\\n    --device /dev/davinci6 \\\n    --device /dev/davinci7 \\\n    --device /dev/davinci_manager \\\n    --device /dev/devmm_svm \\\n    --device /dev/hisi_hdc \\\n    -v /usr/local/dcmi:/usr/local/dcmi \\\n    -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n    -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \\\n    -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info \\\n    -v /etc/ascend_install.info:/etc/ascend_install.info \\\n    -v /root/.cache:/root/.cache \\\n    -p 8088:8088 \\\n    -it $IMAGE bash\n```"
+  },
+  "env_setup.pip.content": {
+    "en": "Prefer the official A3 container image `v0.32.0rc1-a3`. Matching torch / torch_npu / vllm / vllm-ascend wheels are required if installing outside Docker.",
+    "zh": "Prefer the official A3 container image `v0.32.0rc1-a3`. Matching torch / torch_npu / vllm / vllm-ascend wheels are required if installing outside Docker."
+  },
+  "scenarios[0].deployment": {
+    "en": "Single-Node",
+    "zh": "Single-Node"
+  },
+  "scenarios[0].case": {
+    "en": "DP1xTP8 ACLGraph (verified)",
+    "zh": "DP1xTP8 ACLGraph (verified)"
+  },
+  "scenarios[0].steps[0].title": {
+    "en": "Start the server",
+    "zh": "Start the server"
+  },
+  "scenarios[0].steps[0].content": {
+    "en": "Atlas 800 A3 DP1×TP8 W8A8-MTP with tutorial-style FULL_DECODE_ONLY ACLGraph.\nVerified on `v0.32.0rc1-a3`.\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7\nexport VLLM_ASCEND_ENABLE_QSA_LIGHTNING_INDEXER=1\nexport VLLM_ASCEND_ENABLE_QSA_E3V=1\nexport VLLM_USE_V2_MODEL_RUNNER=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport MODEL_PATH=Eco-Tech/Qwen3.8-Flash-Next-w8a8-mtp\n\nvllm serve ${MODEL_PATH} \\\n    --trust-remote-code \\\n    --quantization ascend \\\n    --served-model-name qwen3.8-flash-next \\\n    --tensor-parallel-size 8 \\\n    --data-parallel-size 1 \\\n    --enable-expert-parallel \\\n    --max-model-len {{max_model_len}} \\\n    --gpu-memory-utilization {{gpu_memory_utilization}} \\\n    --compilation-config '{\"cudagraph_mode\":\"FULL_DECODE_ONLY\"}' \\\n    --speculative-config '{\"method\":\"qwen3_5_mtp\",\"num_speculative_tokens\":3,\"method_extra\":{\"enforce_eager\":false}}' \\\n    --host 0.0.0.0 \\\n    --port 8088\n```",
+    "zh": "Atlas 800 A3 DP1×TP8 W8A8-MTP with tutorial-style FULL_DECODE_ONLY ACLGraph.\nVerified on `v0.32.0rc1-a3`.\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7\nexport VLLM_ASCEND_ENABLE_QSA_LIGHTNING_INDEXER=1\nexport VLLM_ASCEND_ENABLE_QSA_E3V=1\nexport VLLM_USE_V2_MODEL_RUNNER=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport MODEL_PATH=Eco-Tech/Qwen3.8-Flash-Next-w8a8-mtp\n\nvllm serve ${MODEL_PATH} \\\n    --trust-remote-code \\\n    --quantization ascend \\\n    --served-model-name qwen3.8-flash-next \\\n    --tensor-parallel-size 8 \\\n    --data-parallel-size 1 \\\n    --enable-expert-parallel \\\n    --max-model-len {{max_model_len}} \\\n    --gpu-memory-utilization {{gpu_memory_utilization}} \\\n    --compilation-config '{\"cudagraph_mode\":\"FULL_DECODE_ONLY\"}' \\\n    --speculative-config '{\"method\":\"qwen3_5_mtp\",\"num_speculative_tokens\":3,\"method_extra\":{\"enforce_eager\":false}}' \\\n    --host 0.0.0.0 \\\n    --port 8088\n```"
+  },
+  "scenarios[0].steps[1].title": {
+    "en": "Service Verification",
+    "zh": "Service Verification"
+  },
+  "scenarios[0].steps[1].content": {
+    "en": "```bash\ncurl http://127.0.0.1:8088/v1/chat/completions \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n    \"model\": \"qwen3.8-flash-next\",\n    \"messages\": [{\"role\":\"user\",\"content\":\"Who are you?\"}],\n    \"max_tokens\": 128,\n    \"temperature\": 0\n  }'\n```\n\nMultimodal OCR smoke:\n\n```bash\ncurl http://127.0.0.1:8088/v1/chat/completions \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n    \"model\": \"qwen3.8-flash-next\",\n    \"messages\": [{\"role\":\"user\",\"content\":[\n      {\"type\":\"text\",\"text\":\"Read the text in the image.\"},\n      {\"type\":\"image_url\",\"image_url\":{\"url\":\"https://modelscope.oss-cn-beijing.aliyuncs.com/resource/qwen.png\"}}\n    ]}],\n    \"max_tokens\": 128,\n    \"temperature\": 0\n  }'\n```",
+    "zh": "```bash\ncurl http://127.0.0.1:8088/v1/chat/completions \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n    \"model\": \"qwen3.8-flash-next\",\n    \"messages\": [{\"role\":\"user\",\"content\":\"Who are you?\"}],\n    \"max_tokens\": 128,\n    \"temperature\": 0\n  }'\n```\n\nMultimodal OCR smoke:\n\n```bash\ncurl http://127.0.0.1:8088/v1/chat/completions \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n    \"model\": \"qwen3.8-flash-next\",\n    \"messages\": [{\"role\":\"user\",\"content\":[\n      {\"type\":\"text\",\"text\":\"Read the text in the image.\"},\n      {\"type\":\"image_url\",\"image_url\":{\"url\":\"https://modelscope.oss-cn-beijing.aliyuncs.com/resource/qwen.png\"}}\n    ]}],\n    \"max_tokens\": 128,\n    \"temperature\": 0\n  }'\n```"
+  },
+  "verification": {
+    "en": "Expect `/v1/models` HTTP 200 and ACL graph replay active in the serve log on `v0.32.0rc1-a3`.\nText chat should identify as Qwen. Multimodal OCR on the sample logo returns `TONGYI` / `Qwen`.",
+    "zh": "Expect `/v1/models` HTTP 200 and ACL graph replay active in the serve log on `v0.32.0rc1-a3`.\nText chat should identify as Qwen. Multimodal OCR on the sample logo returns `TONGYI` / `Qwen`."
+  },
+  "evaluation.accuracy.content": {
+    "en": "Lab result on Atlas 800 A3 DP1×TP8 W8A8-MTP: AISBench GSM8K accuracy **96.51**.",
+    "zh": "Lab result on Atlas 800 A3 DP1×TP8 W8A8-MTP: AISBench GSM8K accuracy **96.51**."
+  },
+  "performance.accuracy": {
+    "en": "AISBench GSM8K ACC 96.51 on Atlas 800 A3 with `v0.32.0rc1-a3` + Eco-Tech W8A8-MTP.",
+    "zh": "AISBench GSM8K ACC 96.51 on Atlas 800 A3 with `v0.32.0rc1-a3` + Eco-Tech W8A8-MTP."
+  },
+  "performance.benchmark": {
+    "en": "Formal PERF gsm8k MaxConc=8 PASS in lab salvage runs. Prefer ACLGraph path on v0.32; older images may need `--enforce-eager`.",
+    "zh": "Formal PERF gsm8k MaxConc=8 PASS in lab salvage runs. Prefer ACLGraph path on v0.32; older images may need `--enforce-eager`."
+  },
+  "tuning": {
+    "en": "On older images such as `qwen3.8-next-a3` / `v0.30.0-a3`, default ACLGraph may fail Conv2D capture.\nAdd `--enforce-eager` (and adjust MTP) as a workaround, or upgrade to `v0.32.0rc1-a3`.",
+    "zh": "On older images such as `qwen3.8-next-a3` / `v0.30.0-a3`, default ACLGraph may fail Conv2D capture.\nAdd `--enforce-eager` (and adjust MTP) as a workaround, or upgrade to `v0.32.0rc1-a3`."
+  },
+  "faq": {
+    "en": "For common environment and installation issues, see the [Public FAQs](https://github.com/vllm-project/vllm-ascend/blob/main/docs/source/faqs.md).\n\n### Why v0.32.0rc1-a3 instead of qwen3.8-next-a3?\n\n**Cause:** Older images hit Conv2D ACLGraph capture failure on the tutorial FULL_DECODE_ONLY path.\n\n**Solution:** Use `v0.32.0rc1-a3` (verified ACLGraph PASS for W8A8-MTP), or add `--enforce-eager` as a fallback.\n\n### Is language-model-only required?\n\n**Answer:** No. Multimodal image chat PASS was verified with vision enabled.\n\n### W8A8-MTP vs W4A8?\n\n**Answer:** This recipe verifies Eco-Tech W8A8-MTP available in lab. Follow the public tutorial if you standardize on W4A8 weights.",
+    "zh": "For common environment and installation issues, see the [Public FAQs](https://github.com/vllm-project/vllm-ascend/blob/main/docs/source/faqs.md).\n\n### Why v0.32.0rc1-a3 instead of qwen3.8-next-a3?\n\n**Cause:** Older images hit Conv2D ACLGraph capture failure on the tutorial FULL_DECODE_ONLY path.\n\n**Solution:** Use `v0.32.0rc1-a3` (verified ACLGraph PASS for W8A8-MTP), or add `--enforce-eager` as a fallback.\n\n### Is language-model-only required?\n\n**Answer:** No. Multimodal image chat PASS was verified with vision enabled.\n\n### W8A8-MTP vs W4A8?\n\n**Answer:** This recipe verifies Eco-Tech W8A8-MTP available in lab. Follow the public tutorial if you standardize on W4A8 weights."
+  },
+  "references[0].title": {
+    "en": "vLLM Ascend documentation",
+    "zh": "vLLM Ascend documentation"
+  },
+  "references[1].title": {
+    "en": "ModelScope Eco-Tech W8A8-MTP",
+    "zh": "ModelScope Eco-Tech W8A8-MTP"
+  },
+  "references[2].title": {
+    "en": "Upstream NVIDIA/AMD recipe",
+    "zh": "Upstream NVIDIA/AMD recipe"
+  }
+}
