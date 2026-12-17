@@ -1,0 +1,22 @@
+{
+  "model": "Kimi-K3",
+  "last_pr_run": null,
+  "last_nightly_run": {
+    "kind": "nightly",
+    "status": "skip",
+    "reason": "atlas_800_a2: unsupported",
+    "head_sha": "7e9e928b3bcf9eea443c6c3712068faea24d2987",
+    "head_sha_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/commit/7e9e928b3bcf9eea443c6c3712068faea24d2987",
+    "workflow_run_id": null,
+    "workflow_run_url": null,
+    "recipe_path": "models/en/MoonshotAI/Kimi-K3.yaml",
+    "recipe_yaml_url": "https://github.com/vllm-ascend/vllm-ascend-recipes/blob/7e9e928b3bcf9eea443c6c3712068faea24d2987/models/en/MoonshotAI/Kimi-K3.yaml",
+    "params_url": null,
+    "started_at": null,
+    "finished_at": null,
+    "pr_number": null,
+    "pr_url": null,
+    "pr_title": null,
+    "pr_author": null
+  }
+}
