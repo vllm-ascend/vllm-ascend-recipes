@@ -189,10 +189,12 @@ def build_plan(root: Path, trigger: str, *, changed_files: list[str] | None = No
                      or recipe_image(recipes[name], family, trigger))
             if not isinstance(image, str) or re.search(r"\s", image) or not re.search(r"[:@]", image):
                 raise ValueError(f"invalid or unpinned container image for {name}: {image!r}")
-            # Apply CI transport policy after all overrides, before grouping.
-            # Preserve the repository, tag/digest and hardware-specific suffix.
-            if image.startswith("quay.io/"):
-                image = "quay.nju.edu.cn/" + image.removeprefix("quay.io/")
+            # Apply CI transport policy after all overrides, before grouping:
+            # pull Ascend recipe images from the SWR mirror instead of quay.io,
+            # preserving the tag/digest and the hardware-specific suffix.
+            if image.startswith("quay.io/ascend/"):
+                image = ("swr.cn-southwest-2.myhuaweicloud.com/base_image/ascend-ci/"
+                         + image.removeprefix("quay.io/ascend/"))
             runner = pick_runner(family, required_cards(recipes[name], key))
             image_groups.setdefault((image, runner), []).append(name)
         if hardware_filter not in {"all", family}:
