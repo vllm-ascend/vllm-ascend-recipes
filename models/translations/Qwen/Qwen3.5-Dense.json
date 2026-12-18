@@ -1,0 +1,226 @@
+{
+  "meta.title": {
+    "en": "Qwen3.5-Dense (Qwen3.5-2B/4B/9B)",
+    "zh": "Qwen3.5-Dense (Qwen3.5-2B/4B/9B)"
+  },
+  "meta.description": {
+    "en": "Qwen3.5-2B, Qwen3.5-4B, and Qwen3.5-9B are dense hybrid Mamba-Transformer language models in the Qwen3.5 family. They share the same hybrid attention design (GDN + full attention) and the same deployment pattern on Ascend 310P inference products, suitable for general-purpose text generation tasks such as dialogue, content creation, and code generation.",
+    "zh": "Qwen3.5-2B、Qwen3.5-4B、Qwen3.5-9B 是 Qwen3.5 系列的稠密混合 Mamba-Transformer 语言模型，共享相同的混合注意力设计（GDN + 全注意力），在昇腾 310P 推理产品上部署方式一致，适用于对话、内容创作、代码生成等通用文本生成任务。"
+  },
+  "meta.performance_headline": {
+    "en": "Single-node deployment on Atlas 300I DUO / Atlas 200I Pro (310P) with TP=1 / TP=2",
+    "zh": "Atlas 300I DUO / Atlas 200I Pro（310P）单节点部署，支持 TP=1 / TP=2"
+  },
+  "model.install.docker.note": {
+    "en": "Official Ascend image; full device/driver mounts are covered in env_setup.container.",
+    "zh": "昇腾官方镜像；完整设备/驱动挂载见 env_setup.container。"
+  },
+  "features.spec_decoding.description": {
+    "en": "MTP speculative decoding for Qwen3.5 Dense models with an MTP head (qwen3_5_mtp); num_speculative_tokens 1 is recommended",
+    "zh": "Qwen3.5 Dense 系列带 MTP 头的投机解码（qwen3_5_mtp），推荐 num_speculative_tokens 为 1"
+  },
+  "features.compilation_config.description": {
+    "en": "ACL-graph execution in decode (--compilation-config cudagraph_mode=FULL_DECODE_ONLY); capture sizes n * (num_speculative_tokens + 1)",
+    "zh": "decode 阶段 ACL 图执行（--compilation-config cudagraph_mode=FULL_DECODE_ONLY）；capture size 按 n * (num_speculative_tokens + 1) 推导"
+  },
+  "variants.default.description": {
+    "en": "FP16 weights (Qwen/Qwen3.5-9B); the 2B and 4B checkpoints need ~5 GB and ~10 GB respectively",
+    "zh": "FP16 权重（Qwen/Qwen3.5-9B）；2B 与 4B 检查点分别约需 5 GB/10 GB"
+  },
+  "variants.fp16_2b.description": {
+    "en": "FP16 weights of Qwen3.5-2B",
+    "zh": "Qwen3.5-2B 的 FP16 权重"
+  },
+  "variants.fp16_4b.description": {
+    "en": "FP16 weights of Qwen3.5-4B",
+    "zh": "Qwen3.5-4B 的 FP16 权重"
+  },
+  "variants.w8a8_310p_2b.description": {
+    "en": "INT8 (W8A8) weights of Qwen3.5-2B targeting the 310P execution path",
+    "zh": "Qwen3.5-2B 的 INT8（W8A8）权重，面向 310P 执行路径"
+  },
+  "variants.w8a8_310p_4b.description": {
+    "en": "INT8 (W8A8) weights of Qwen3.5-4B targeting the 310P execution path",
+    "zh": "Qwen3.5-4B 的 INT8（W8A8）权重，面向 310P 执行路径"
+  },
+  "variants.w8a8_310p_9b.description": {
+    "en": "INT8 (W8A8) weights of Qwen3.5-9B targeting the 310P execution path",
+    "zh": "Qwen3.5-9B 的 INT8（W8A8）权重，面向 310P 执行路径"
+  },
+  "config_params.model_path.description": {
+    "en": "Model weight id or local directory: Qwen/Qwen3.5-2B / 4B / 9B (or the Eco-Tech W8A8-310P checkpoints); must match the directory recorded during download",
+    "zh": "权重路径或 ModelScope 模型 ID：Qwen/Qwen3.5-2B / 4B / 9B（或 Eco-Tech 的 W8A8-310P 权重）；需与下载时记录的目录一致"
+  },
+  "config_params.tensor_parallel_size.description": {
+    "en": "Tensor parallel size: TP=1 or TP=2 on Atlas 300I DUO; TP=1 on Atlas 200I Pro",
+    "zh": "张量并行大小：Atlas 300I DUO 上 TP=1 或 TP=2；Atlas 200I Pro 上 TP=1"
+  },
+  "config_params.max_model_len.description": {
+    "en": "Maximum context length (input + output tokens); set according to actual device memory — too high may cause OOM",
+    "zh": "最大上下文长度（单请求输入+输出 token 数之和）；按显存实际情况配置，设置过高可能导致 OOM"
+  },
+  "config_params.max_num_seqs.description": {
+    "en": "Maximum number of concurrent sequences; set according to actual device memory — too high may cause OOM",
+    "zh": "并发序列最大数量；按显存实际情况配置，设置过高可能导致 OOM"
+  },
+  "config_params.gpu_memory_utilization.description": {
+    "en": "Fraction of HBM used for actual inference; set according to actual device memory — too high may cause OOM",
+    "zh": "vLLM 实际推理使用的 HBM 显存比例；按显存实际情况配置，设置过高可能导致 OOM"
+  },
+  "overview": {
+    "en": "Qwen3.5-2B, Qwen3.5-4B, and Qwen3.5-9B are dense hybrid Mamba-Transformer language models in the Qwen3.5 family. They share the same hybrid attention design (GDN + full attention) and are suitable for general-purpose text generation tasks such as dialogue, content creation, and code generation.",
+    "zh": "Qwen3.5-2B、Qwen3.5-4B、Qwen3.5-9B 是 Qwen3.5 系列的稠密混合 Mamba-Transformer 语言模型，共享相同的混合注意力设计（GDN + 全注意力），适用于对话、内容创作、代码生成等通用文本生成任务。"
+  },
+  "weight_download[0].weight_version": {
+    "en": "Qwen3.5-2B FP16",
+    "zh": "Qwen3.5-2B FP16"
+  },
+  "weight_download[1].weight_version": {
+    "en": "Qwen3.5-4B FP16",
+    "zh": "Qwen3.5-4B FP16"
+  },
+  "weight_download[2].weight_version": {
+    "en": "Qwen3.5-9B FP16",
+    "zh": "Qwen3.5-9B FP16"
+  },
+  "weight_download[3].weight_version": {
+    "en": "Qwen3.5-2B-W8A8-310P INT8",
+    "zh": "Qwen3.5-2B-W8A8-310P INT8"
+  },
+  "weight_download[4].weight_version": {
+    "en": "Qwen3.5-4B-W8A8-310P INT8",
+    "zh": "Qwen3.5-4B-W8A8-310P INT8"
+  },
+  "weight_download[5].weight_version": {
+    "en": "Qwen3.5-9B-W8A8-310P INT8",
+    "zh": "Qwen3.5-9B-W8A8-310P INT8"
+  },
+  "prerequisites[0].title": {
+    "en": "Hardware",
+    "zh": "Hardware"
+  },
+  "prerequisites[0].content": {
+    "en": "- **Atlas 300I DUO**: single-node only; TP scenario supported (TP=1 or TP=2 according to available devices).\n- **Atlas 200I Pro**: single-node only; with a single visible NPU use TP=1.\n- min_version requirement: support for Qwen3.5-2B/4B/9B on Atlas 300I DUO and Atlas 200I Pro starts from `vllm-ascend:v0.23.0rc1`. It is strongly recommended to use the latest release candidate (rc) or the latest official version.",
+    "zh": "- **Atlas 300I DUO**：仅支持单节点部署，支持 TP 场景（按可用设备选择 TP=1 或 TP=2）。\n- **Atlas 200I Pro**：仅支持单节点部署；单个可见 NPU 使用 TP=1。\n- 最低版本要求：Atlas 300I DUO 和 Atlas 200I Pro 对 Qwen3.5-2B/4B/9B 的支持从 `vllm-ascend:v0.23.0rc1` 开始。强烈建议使用最新 rc 版本或最新正式版本。"
+  },
+  "prerequisites[1].title": {
+    "en": "Model weight path",
+    "zh": "模型权重路径"
+  },
+  "prerequisites[1].content": {
+    "en": "Download the model weights to a local directory such as `/root/.cache/` or `/home/data/` and record the path. Ensure the model path in the subsequent deployment command matches this directory.",
+    "zh": "将模型权重下载到本地目录（如 `/root/.cache/` 或 `/home/data/`）并记录该路径。确保后续部署命令中的模型路径与该目录一致。"
+  },
+  "env_setup.pip.content": {
+    "en": "```bash\ngit clone https://github.com/vllm-project/vllm-ascend.git\ncd vllm-ascend\npip install -e .\n```\n\nVerify:\n```bash\npip show vllm-ascend\n```\n\n> **On Atlas 300I DUO and Atlas 200I Pro**, you may need to uninstall `triton-ascend` and `triton` to avoid dependency conflicts.\n\n```bash\npip uninstall -y triton-ascend triton\n```",
+    "zh": "```bash\ngit clone https://github.com/vllm-project/vllm-ascend.git\ncd vllm-ascend\npip install -e .\n```\n\n验证：\n```bash\npip show vllm-ascend\n```\n\n> **在 Atlas 300I DUO 和 Atlas 200I Pro 上**，可能需要卸载 `triton-ascend` 和 `triton` 以避免依赖冲突。\n\n```bash\npip uninstall -y triton-ascend triton\n```"
+  },
+  "env_setup.container.Atlas 300I DUO.content": {
+    "en": "```bash\nexport IMAGE=m.daocloud.io/quay.io/ascend/vllm-ascend:v0.23.0rc1-310p\ndocker run --rm \\\n    --name vllm-ascend \\\n    --shm-size=10g \\\n    --device /dev/davinci0 \\\n    --device /dev/davinci1 \\\n    --device /dev/davinci2 \\\n    --device /dev/davinci3 \\\n    --device /dev/davinci4 \\\n    --device /dev/davinci5 \\\n    --device /dev/davinci6 \\\n    --device /dev/davinci7 \\\n    --device /dev/davinci_manager \\\n    --device /dev/devmm_svm \\\n    --device /dev/hisi_hdc \\\n    -v /usr/local/dcmi:/usr/local/dcmi \\\n    -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n    -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \\\n    -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info \\\n    -v /etc/ascend_install.info:/etc/ascend_install.info \\\n    -v /root/.cache:/root/.cache \\\n    -p 8080:8080 \\\n    -it $IMAGE bash\n```\n\nAfter a successful `docker run`, verify with `docker ps` — the container `vllm-ascend` should be listed with status `Up`.",
+    "zh": "```bash\nexport IMAGE=m.daocloud.io/quay.io/ascend/vllm-ascend:v0.23.0rc1-310p\ndocker run --rm \\\n    --name vllm-ascend \\\n    --shm-size=10g \\\n    --device /dev/davinci0 \\\n    --device /dev/davinci1 \\\n    --device /dev/davinci2 \\\n    --device /dev/davinci3 \\\n    --device /dev/davinci4 \\\n    --device /dev/davinci5 \\\n    --device /dev/davinci6 \\\n    --device /dev/davinci7 \\\n    --device /dev/davinci_manager \\\n    --device /dev/devmm_svm \\\n    --device /dev/hisi_hdc \\\n    -v /usr/local/dcmi:/usr/local/dcmi \\\n    -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n    -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \\\n    -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info \\\n    -v /etc/ascend_install.info:/etc/ascend_install.info \\\n    -v /root/.cache:/root/.cache \\\n    -p 8080:8080 \\\n    -it $IMAGE bash\n```\n\n`docker run` 成功后，使用 `docker ps` 验证：容器 `vllm-ascend` 处于 `Up` 状态即表示安装成功。"
+  },
+  "env_setup.container.Atlas 200I Pro.content": {
+    "en": "Adjust `--device=/dev/davinci0` according to the NPU ID you want to use.\n\n**Ubuntu 24.04:**\n```bash\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.23.0rc1-310p\n\ndocker run --rm \\\n--privileged \\\n--name vllm-ascend \\\n--shm-size=10g \\\n--device=/dev/davinci0:/dev/davinci0 \\\n--device=/dev/davinci_manager \\\n--device=/dev/ascend_manager \\\n--device=/dev/user_config \\\n-v /etc/sys_version.conf:/etc/sys_version.conf \\\n-v /etc/ld.so.conf.d/mind_so.conf:/etc/ld.so.conf.d/mind_so.conf \\\n-v /etc/hdcBasic.cfg:/etc/hdcBasic.cfg \\\n-v /var/dmp_daemon:/var/dmp_daemon \\\n-v /usr/lib64/libmmpa.so:/usr/lib64/libmmpa.so \\\n-v /usr/lib64/libcrypto.so.1.1:/usr/lib64/libcrypto.so.1.1 \\\n-v /usr/local/sbin/npu-smi:/usr/local/sbin/npu-smi \\\n-v /usr/lib64/libstackcore.so:/usr/lib64/libstackcore.so \\\n-v /usr/lib/aarch64-linux-gnu/libyaml-0.so.2:/usr/lib64/libyaml-0.so.2 \\\n-v /etc/slog.conf:/etc/slog.conf \\\n-v /var/slogd:/var/slogd \\\n-v /usr/local/Ascend/driver/lib64:/usr/local/Ascend/driver/lib64 \\\n-v /usr/lib64/libtensorflow.so:/usr/lib64/libtensorflow.so \\\n-v /root/.cache:/root/.cache \\\n-p 8080:8080 \\\n-it $IMAGE bash\n```\n\n**openEuler 24.03:** use the matching `-310p-openeuler` image.\n```bash\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.23.0rc1-310p-openeuler\n\ndocker run --rm \\\n--privileged \\\n--name vllm-ascend \\\n--shm-size=10g \\\n--device=/dev/davinci0:/dev/davinci0 \\\n--device=/dev/davinci_manager \\\n--device=/dev/ascend_manager \\\n--device=/dev/user_config \\\n-v /etc/sys_version.conf:/etc/sys_version.conf \\\n-v /etc/ld.so.conf.d/mind_so.conf:/etc/ld.so.conf.d/mind_so.conf \\\n-v /etc/hdcBasic.cfg:/etc/hdcBasic.cfg \\\n-v /var/dmp_daemon:/var/dmp_daemon \\\n-v /usr/lib64/libsemanage.so.2:/usr/lib64/libsemanage.so.2 \\\n-v /usr/lib64/libmmpa.so:/usr/lib64/libmmpa.so \\\n-v /usr/lib64/libcrypto.so.1.1:/usr/lib64/libcrypto.so.1.1 \\\n-v /usr/lib64/libyaml-0.so.2.0.9:/usr/lib64/libyaml-0.so.2 \\\n-v /usr/local/sbin/npu-smi:/usr/local/sbin/npu-smi \\\n-v /usr/lib64/libstackcore.so:/usr/lib64/libstackcore.so \\\n-v /etc/slog.conf:/etc/slog.conf \\\n-v /var/slogd:/var/slogd \\\n-v /usr/local/Ascend/driver/lib64:/usr/local/Ascend/driver/lib64 \\\n-v /usr/lib64/libtensorflow.so:/usr/lib64/libtensorflow.so \\\n-v /root/.cache:/root/.cache \\\n-p 8080:8080 \\\n-it $IMAGE bash\n```",
+    "zh": "根据 NPU ID 调整 `--device=/dev/davinci0`。\n\n**Ubuntu 24.04：**\n```bash\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.23.0rc1-310p\n\ndocker run --rm \\\n--privileged \\\n--name vllm-ascend \\\n--shm-size=10g \\\n--device=/dev/davinci0:/dev/davinci0 \\\n--device=/dev/davinci_manager \\\n--device=/dev/ascend_manager \\\n--device=/dev/user_config \\\n-v /etc/sys_version.conf:/etc/sys_version.conf \\\n-v /etc/ld.so.conf.d/mind_so.conf:/etc/ld.so.conf.d/mind_so.conf \\\n-v /etc/hdcBasic.cfg:/etc/hdcBasic.cfg \\\n-v /var/dmp_daemon:/var/dmp_daemon \\\n-v /usr/lib64/libmmpa.so:/usr/lib64/libmmpa.so \\\n-v /usr/lib64/libcrypto.so.1.1:/usr/lib64/libcrypto.so.1.1 \\\n-v /usr/local/sbin/npu-smi:/usr/local/sbin/npu-smi \\\n-v /usr/lib64/libstackcore.so:/usr/lib64/libstackcore.so \\\n-v /usr/lib/aarch64-linux-gnu/libyaml-0.so.2:/usr/lib64/libyaml-0.so.2 \\\n-v /etc/slog.conf:/etc/slog.conf \\\n-v /var/slogd:/var/slogd \\\n-v /usr/local/Ascend/driver/lib64:/usr/local/Ascend/driver/lib64 \\\n-v /usr/lib64/libtensorflow.so:/usr/lib64/libtensorflow.so \\\n-v /root/.cache:/root/.cache \\\n-p 8080:8080 \\\n-it $IMAGE bash\n```\n\n**openEuler 24.03：** 使用匹配的 `-310p-openeuler` 镜像。\n```bash\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.23.0rc1-310p-openeuler\n\ndocker run --rm \\\n--privileged \\\n--name vllm-ascend \\\n--shm-size=10g \\\n--device=/dev/davinci0:/dev/davinci0 \\\n--device=/dev/davinci_manager \\\n--device=/dev/ascend_manager \\\n--device=/dev/user_config \\\n-v /etc/sys_version.conf:/etc/sys_version.conf \\\n-v /etc/ld.so.conf.d/mind_so.conf:/etc/ld.so.conf.d/mind_so.conf \\\n-v /etc/hdcBasic.cfg:/etc/hdcBasic.cfg \\\n-v /var/dmp_daemon:/var/dmp_daemon \\\n-v /usr/lib64/libsemanage.so.2:/usr/lib64/libsemanage.so.2 \\\n-v /usr/lib64/libmmpa.so:/usr/lib64/libmmpa.so \\\n-v /usr/lib64/libcrypto.so.1.1:/usr/lib64/libcrypto.so.1.1 \\\n-v /usr/lib64/libyaml-0.so.2.0.9:/usr/lib64/libyaml-0.so.2 \\\n-v /usr/local/sbin/npu-smi:/usr/local/sbin/npu-smi \\\n-v /usr/lib64/libstackcore.so:/usr/lib64/libstackcore.so \\\n-v /etc/slog.conf:/etc/slog.conf \\\n-v /var/slogd:/var/slogd \\\n-v /usr/local/Ascend/driver/lib64:/usr/local/Ascend/driver/lib64 \\\n-v /usr/lib64/libtensorflow.so:/usr/lib64/libtensorflow.so \\\n-v /root/.cache:/root/.cache \\\n-p 8080:8080 \\\n-it $IMAGE bash\n```"
+  },
+  "scenarios[0].deployment": {
+    "en": "Single-Node",
+    "zh": "单节点"
+  },
+  "scenarios[0].case": {
+    "en": "TP (1~2 Cards)",
+    "zh": "TP（1~2 卡）"
+  },
+  "scenarios[0].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[0].steps[0].content": {
+    "en": "Single-node deployment completes both Prefill and Decode within the same node. The platform currently supports the **TP** scenario — choose **TP=1** or **TP=2** according to the available devices.\n\n```bash\n#!/bin/sh\n# Load model from ModelScope to speed up download\nexport VLLM_USE_MODELSCOPE=True\n\n# Model weight path; can be a ModelScope model id or a local directory path\n# Ensure the model path matches the directory recorded during download\nexport MODEL_PATH={{model_path}}\n\nvllm serve $MODEL_PATH \\\n--host 127.0.0.1 \\\n--port 8080 \\\n--tensor-parallel-size {{tensor_parallel_size}} \\\n--served-model-name qwen3.5 \\\n--max-num-seqs {{max_num_seqs}} \\\n--max-model-len {{max_model_len}} \\\n--trust-remote-code \\\n--gpu-memory-utilization {{gpu_memory_utilization}} \\\n--mamba-ssm-cache-dtype float16 \\\n--dtype float16 \\\n--speculative-config '{\"method\": \"qwen3_5_mtp\",\"num_speculative_tokens\":1}' \\\n--compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\", \"cudagraph_capture_sizes\": [2,16]}' \\\n--additional-config '{\"ascend_compilation_config\": {\"enable_npugraph_ex\": false}}'\n```\n\n> - `--dtype float16` is required on Atlas 300I DUO and Atlas 200I Pro — these devices only support the FP16 data type.\n> - `--mamba-ssm-cache-dtype float16` — only `float16` is supported for the Mamba SSM cache on these platforms.\n> - `--max-model-len`, `--max-num-seqs`, `--gpu-memory-utilization` — set according to actual device memory; setting them too high may cause OOM.\n> - `--compilation-config`: with TP, hardware event-id constraints allow at most two capture sizes. With MTP, each capture size is `n * (num_speculative_tokens + 1)` — e.g. non-MTP `[1,2,4,8]` becomes `[2,4,8,16]` for `num_speculative_tokens: 1`.\n> - `--additional-config '{\"ascend_compilation_config\": {\"enable_npugraph_ex\": false}}'` is required because `enable_npugraph_ex` is not supported on these platforms.",
+    "zh": "单节点部署在一个节点内完成 Prefill 与 Decode。当前平台支持 **TP** 场景——按可用设备选择 **TP=1** 或 **TP=2**。\n\n```bash\n#!/bin/sh\n# 从 ModelScope 加载模型以加速下载\nexport VLLM_USE_MODELSCOPE=True\n\n# 模型权重路径；可以是 ModelScope 模型 ID 或本地目录路径\n# 确保模型路径与下载时记录的目录一致\nexport MODEL_PATH={{model_path}}\n\nvllm serve $MODEL_PATH \\\n--host 127.0.0.1 \\\n--port 8080 \\\n--tensor-parallel-size {{tensor_parallel_size}} \\\n--served-model-name qwen3.5 \\\n--max-num-seqs {{max_num_seqs}} \\\n--max-model-len {{max_model_len}} \\\n--trust-remote-code \\\n--gpu-memory-utilization {{gpu_memory_utilization}} \\\n--mamba-ssm-cache-dtype float16 \\\n--dtype float16 \\\n--speculative-config '{\"method\": \"qwen3_5_mtp\",\"num_speculative_tokens\":1}' \\\n--compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\", \"cudagraph_capture_sizes\": [2,16]}' \\\n--additional-config '{\"ascend_compilation_config\": {\"enable_npugraph_ex\": false}}'\n```\n\n> - `--dtype float16` 在 Atlas 300I DUO 与 Atlas 200I Pro 上必须设置——这些设备仅支持 FP16 数据类型。\n> - `--mamba-ssm-cache-dtype float16`——这些平台仅支持 `float16`。\n> - `--max-model-len`、`--max-num-seqs`、`--gpu-memory-utilization`——按显存实际情况配置，设置过高可能导致 OOM。\n> - `--compilation-config`：开启 TP 时，硬件 event-id 约束最多允许两个 capture sizes。带 MTP 时每个 capture size 按 `n * (num_speculative_tokens + 1)` 推导——如无 MTP 的 `[1,2,4,8]` 在 `num_speculative_tokens: 1` 时变为 `[2,4,8,16]`。\n> - 必须配置 `--additional-config '{\"ascend_compilation_config\": {\"enable_npugraph_ex\": false}}'`，因为这些平台不支持 `enable_npugraph_ex`。"
+  },
+  "scenarios[0].steps[1].title": {
+    "en": "Service verification",
+    "zh": "服务验证"
+  },
+  "scenarios[0].steps[1].content": {
+    "en": "If the service starts successfully, the startup log shows:\n```text\n(APIServer pid=<pid>) INFO:     Application startup complete.\n```\n\nThen verify with a real request — see the verification section below.",
+    "zh": "服务启动成功后，启动日志显示：\n```text\n(APIServer pid=<pid>) INFO:     Application startup complete.\n```\n\n然后发送真实请求验证——参见下方功能验证部分。"
+  },
+  "scenarios[1].deployment": {
+    "en": "Single-Node",
+    "zh": "单节点"
+  },
+  "scenarios[1].case": {
+    "en": "Single Card (TP=1)",
+    "zh": "单卡（TP=1）"
+  },
+  "scenarios[1].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[1].steps[0].content": {
+    "en": "With a single visible NPU on Atlas 200I Pro, use **TP=1**. The same command baseline as Atlas 300I DUO applies:\n\n```bash\n#!/bin/sh\nexport VLLM_USE_MODELSCOPE=True\nexport MODEL_PATH={{model_path}}\n\nvllm serve $MODEL_PATH \\\n--host 127.0.0.1 \\\n--port 8080 \\\n--tensor-parallel-size 1 \\\n--served-model-name qwen3.5 \\\n--max-num-seqs {{max_num_seqs}} \\\n--max-model-len {{max_model_len}} \\\n--trust-remote-code \\\n--gpu-memory-utilization {{gpu_memory_utilization}} \\\n--mamba-ssm-cache-dtype float16 \\\n--dtype float16 \\\n--speculative-config '{\"method\": \"qwen3_5_mtp\",\"num_speculative_tokens\":1}' \\\n--compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\", \"cudagraph_capture_sizes\": [2,16]}' \\\n--additional-config '{\"ascend_compilation_config\": {\"enable_npugraph_ex\": false}}'\n```",
+    "zh": "Atlas 200I Pro 上单个可见 NPU 使用 **TP=1**。启动命令基线与 Atlas 300I DUO 相同：\n\n```bash\n#!/bin/sh\nexport VLLM_USE_MODELSCOPE=True\nexport MODEL_PATH={{model_path}}\n\nvllm serve $MODEL_PATH \\\n--host 127.0.0.1 \\\n--port 8080 \\\n--tensor-parallel-size 1 \\\n--served-model-name qwen3.5 \\\n--max-num-seqs {{max_num_seqs}} \\\n--max-model-len {{max_model_len}} \\\n--trust-remote-code \\\n--gpu-memory-utilization {{gpu_memory_utilization}} \\\n--mamba-ssm-cache-dtype float16 \\\n--dtype float16 \\\n--speculative-config '{\"method\": \"qwen3_5_mtp\",\"num_speculative_tokens\":1}' \\\n--compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\", \"cudagraph_capture_sizes\": [2,16]}' \\\n--additional-config '{\"ascend_compilation_config\": {\"enable_npugraph_ex\": false}}'\n```"
+  },
+  "scenarios[1].steps[1].title": {
+    "en": "Service verification",
+    "zh": "服务验证"
+  },
+  "scenarios[1].steps[1].content": {
+    "en": "Same as the Atlas 300I DUO scenario — verify via the logs and a real request as described in the verification section below.",
+    "zh": "与 Atlas 300I DUO 场景相同——按下方功能验证部分的说明，通过日志和真实请求进行验证。"
+  },
+  "verification": {
+    "en": "After the service is started, the model can be invoked by sending a prompt. Two API interfaces are supported: `completions` and `chat.completions`. Use the `--served-model-name` you configured (`qwen3.5`). If you used `--port 8080` or `-p 8080:8080`, adjust the URL accordingly.\n\n**Completions API:**\n```bash\ncurl http://127.0.0.1:<port>/v1/completions \\\n    -H \"Content-Type: application/json\" \\\n    -d '{\n        \"model\": \"qwen3.5\",\n        \"prompt\": \"The future of AI is\",\n        \"max_completion_tokens\": 50,\n        \"temperature\": 0\n    }'\n```\n\n**Chat Completions API:**\n```bash\ncurl http://127.0.0.1:<port>/v1/chat/completions \\\n    -H \"Content-Type: application/json\" \\\n    -d '{\n        \"model\": \"qwen3.5\",\n        \"messages\": [\n            {\"role\": \"user\", \"content\": \"The future of AI is\"}\n        ],\n        \"max_completion_tokens\": 1024,\n        \"temperature\": 0.7,\n        \"top_p\": 0.95\n    }'\n```\n\nExpected: HTTP 200 OK. The JSON response contains the `choices` field with generated text.",
+    "zh": "服务启动后，可以通过发送 prompt 调用模型。支持 `completions` 和 `chat.completions` 两种 API。使用配置的 `--served-model-name`（即 `qwen3.5`）。如使用了 `--port 8080` 或 `-p 8080:8080`，请相应调整 URL。\n\n**Completions API：**\n```bash\ncurl http://127.0.0.1:<port>/v1/completions \\\n    -H \"Content-Type: application/json\" \\\n    -d '{\n        \"model\": \"qwen3.5\",\n        \"prompt\": \"The future of AI is\",\n        \"max_completion_tokens\": 50,\n        \"temperature\": 0\n    }'\n```\n\n**Chat Completions API：**\n```bash\ncurl http://127.0.0.1:<port>/v1/chat/completions \\\n    -H \"Content-Type: application/json\" \\\n    -d '{\n        \"model\": \"qwen3.5\",\n        \"messages\": [\n            {\"role\": \"user\", \"content\": \"The future of AI is\"}\n        ],\n        \"max_completion_tokens\": 1024,\n        \"temperature\": 0.7,\n        \"top_p\": 0.95\n    }'\n```\n\n预期结果：返回 HTTP 200 OK，JSON 响应包含带有生成文本的 `choices` 字段。"
+  },
+  "performance.accuracy": {
+    "en": "### Using AISBench\n\nRefer to the vllm-ascend AISBench guide for details. After execution, you get the accuracy result. Here are the accuracy results of `Qwen3.5-2B`, `Qwen3.5-4B`, and `Qwen3.5-9B` on Atlas 300I DUO for reference only.\n\nConfig file: `benchmarks/ais_bench/benchmark/configs/models/vllm_api/vllm_api_general_chat.py`\n```python\nfrom ais_bench.benchmark.models import VLLMCustomAPIChat\nfrom ais_bench.benchmark.utils.model_postprocessors import extract_non_reasoning_content\n\nmodels = [\n    dict(\n        attr=\"service\",\n        type=VLLMCustomAPIChat,\n        abbr=\"vllm-api-general-chat\",\n        path=\"your_model_path\",\n        model=\"qwen3.5\",\n        request_rate=0,\n        retry=2,\n        host_ip=\"127.0.0.1\",\n        host_port=8080,\n        max_out_len=4096,\n        batch_size=16,\n        trust_remote_code=False,\n        generation_kwargs=dict(\n            temperature=0.0,\n            ignore_eos=False,\n            chat_template_kwargs = {\"enable_thinking\": False},\n        ),\n        pred_postprocessor=dict(type=extract_non_reasoning_content)\n    )\n]\n```\n\n| Model | dataset | version | metric | mode | vllm-api-general-chat |\n|-------|---------|---------|--------|------|------------------------|\n| Qwen3.5-2B | gsm8k | - | accuracy | gen | 77.71 |\n| Qwen3.5-2B | textvqa | - | accuracy | gen | 76.09 |\n| Qwen3.5-4B | gsm8k | - | accuracy | gen | 93.18 |\n| Qwen3.5-4B | textvqa | - | accuracy | gen | 79.08 |\n| Qwen3.5-9B | gsm8k | - | accuracy | gen | 95.30 |\n| Qwen3.5-9B | textvqa | - | accuracy | gen | 82.33 |",
+    "zh": "### 使用 AISBench\n\n参见 vllm-ascend AISBench 使用指南。执行后可获得精度结果。以下为 `Qwen3.5-2B`、`Qwen3.5-4B`、`Qwen3.5-9B` 在 Atlas 300I DUO 上的精度结果，仅供参考。\n\n配置文件：`benchmarks/ais_bench/benchmark/configs/models/vllm_api/vllm_api_general_chat.py`\n```python\nfrom ais_bench.benchmark.models import VLLMCustomAPIChat\nfrom ais_bench.benchmark.utils.model_postprocessors import extract_non_reasoning_content\n\nmodels = [\n    dict(\n        attr=\"service\",\n        type=VLLMCustomAPIChat,\n        abbr=\"vllm-api-general-chat\",\n        path=\"your_model_path\",\n        model=\"qwen3.5\",\n        request_rate=0,\n        retry=2,\n        host_ip=\"127.0.0.1\",\n        host_port=8080,\n        max_out_len=4096,\n        batch_size=16,\n        trust_remote_code=False,\n        generation_kwargs=dict(\n            temperature=0.0,\n            ignore_eos=False,\n            chat_template_kwargs = {\"enable_thinking\": False},\n        ),\n        pred_postprocessor=dict(type=extract_non_reasoning_content)\n    )\n]\n```\n\n| 模型 | dataset | version | metric | mode | vllm-api-general-chat |\n|-------|---------|---------|--------|------|------------------------|\n| Qwen3.5-2B | gsm8k | - | accuracy | gen | 77.71 |\n| Qwen3.5-2B | textvqa | - | accuracy | gen | 76.09 |\n| Qwen3.5-4B | gsm8k | - | accuracy | gen | 93.18 |\n| Qwen3.5-4B | textvqa | - | accuracy | gen | 79.08 |\n| Qwen3.5-9B | gsm8k | - | accuracy | gen | 95.30 |\n| Qwen3.5-9B | textvqa | - | accuracy | gen | 82.33 |"
+  },
+  "tuning": {
+    "en": "### Recommended configurations\n\n> The following configurations are for reference only. The optimal configuration depends on model size, maximum input/output length, and actual device memory.\n>\n> **Atlas 300I DUO / Atlas 200I Pro**: Currently only the TP scenario is supported. Prefer **TP=1** on Atlas 200I Pro. On Atlas 300I DUO, **TP=1** and **TP=2** are both supported; choose according to the available devices. Configure `--max-model-len`, `--max-num-seqs`, and `--gpu-memory-utilization` based on the actual device memory; setting them too high may cause OOM.\n\n### Key parameter descriptions\n\n- `--tensor-parallel-size`: prefer **TP=1** on Atlas 200I Pro; on Atlas 300I DUO, **TP=1** and **TP=2** are both supported — choose according to available devices.\n- `--max-model-len`: context length (input plus output for a single request); set according to actual device memory — too high may cause OOM.\n- `--max-num-seqs`: maximum number of requests processed concurrently; set according to actual device memory.\n- `--gpu-memory-utilization`: proportion of HBM used for actual inference (default `0.9`).\n- `--dtype float16` and `--mamba-ssm-cache-dtype float16`: only FP16 is supported on Atlas 300I DUO and Atlas 200I Pro.\n- `--speculative-config` with `qwen3_5_mtp`: for Qwen3.5 Dense models with an MTP head; `num_speculative_tokens: 1` recommended (values 1~5 trade latency vs. throughput/acceptance rate).\n- `--compilation-config`: `cudagraph_mode: FULL_DECODE_ONLY` recommended; with TP, at most two capture sizes are allowed (hardware event-id constraints); with MTP, compute sizes as `n * (num_speculative_tokens + 1)`.\n- `--additional-config '{\"ascend_compilation_config\": {\"enable_npugraph_ex\": false}}'`: required — `enable_npugraph_ex` is not supported on these platforms.\n\n### Tuning guidelines\n\nRefer to the vllm-ascend performance tuning documentation and feature matrix for detailed feature descriptions.",
+    "zh": "### 推荐配置\n\n> 以下配置仅供参考。最优配置取决于模型规格、最大输入/输出长度和实际显存大小。\n>\n> **Atlas 300I DUO / Atlas 200I Pro**：当前仅支持 TP 场景。Atlas 200I Pro 建议 **TP=1**；Atlas 300I DUO 支持 **TP=1** 和 **TP=2**，按可用设备选择。`--max-model-len`、`--max-num-seqs`、`--gpu-memory-utilization` 按实际显存配置，设置过高可能导致 OOM。\n\n### 关键参数说明\n\n- `--tensor-parallel-size`：Atlas 200I Pro 建议 **TP=1**；Atlas 300I DUO 支持 **TP=1** 和 **TP=2**，按可用设备选择。\n- `--max-model-len`：上下文长度（单请求输入+输出之和）；按实际显存配置，过高可能导致 OOM。\n- `--max-num-seqs`：可并发处理的最大请求数；按实际显存配置。\n- `--gpu-memory-utilization`：vLLM 实际推理使用的 HBM 显存比例（默认 `0.9`）。\n- `--dtype float16` 和 `--mamba-ssm-cache-dtype float16`：Atlas 300I DUO 与 Atlas 200I Pro 仅支持 FP16。\n- `--speculative-config` 使用 `qwen3_5_mtp`：面向带 MTP 头的 Qwen3.5 Dense 模型；推荐 `num_speculative_tokens: 1`（1~5 之间在时延与吞吐/接受率之间权衡）。\n- `--compilation-config`：推荐 `cudagraph_mode: FULL_DECODE_ONLY`；开启 TP 时最多允许两个 capture sizes（硬件 event-id 约束）；带 MTP 时按 `n * (num_speculative_tokens + 1)` 推导。\n- `--additional-config '{\"ascend_compilation_config\": {\"enable_npugraph_ex\": false}}'`：必须设置——这些平台不支持 `enable_npugraph_ex`。\n\n### 调优指南\n\n参见 vllm-ascend 性能调优文档与功能矩阵，获取更详细的功能说明。"
+  },
+  "faq": {
+    "en": "For common environment, installation, and general parameter issues, please refer to the vLLM-Ascend Public FAQs:\nhttps://docs.vllm.ai/projects/ascend/en/latest/faqs.html",
+    "zh": "常见环境、安装及通用参数问题，请参考 vLLM-Ascend 公共 FAQ：\nhttps://docs.vllm.ai/projects/ascend/en/latest/faqs.html"
+  },
+  "references[0].title": {
+    "en": "Qwen3.5-Dense tutorial (vllm-ascend v0.23.0)",
+    "zh": "Qwen3.5-Dense tutorial（vllm-ascend v0.23.0）"
+  },
+  "references[1].title": {
+    "en": "Qwen/Qwen3.5-2B (ModelScope)",
+    "zh": "Qwen/Qwen3.5-2B（ModelScope）"
+  },
+  "references[2].title": {
+    "en": "Qwen/Qwen3.5-4B (ModelScope)",
+    "zh": "Qwen/Qwen3.5-4B（ModelScope）"
+  },
+  "references[3].title": {
+    "en": "Qwen/Qwen3.5-9B (ModelScope)",
+    "zh": "Qwen/Qwen3.5-9B（ModelScope）"
+  },
+  "references[4].title": {
+    "en": "Eco-Tech/Qwen3.5-2B-W8A8-310P (ModelScope)",
+    "zh": "Eco-Tech/Qwen3.5-2B-W8A8-310P（ModelScope）"
+  },
+  "references[5].title": {
+    "en": "Eco-Tech/Qwen3.5-4B-W8A8-310P (ModelScope)",
+    "zh": "Eco-Tech/Qwen3.5-4B-W8A8-310P（ModelScope）"
+  },
+  "references[6].title": {
+    "en": "Eco-Tech/Qwen3.5-9B-W8A8-310P (ModelScope)",
+    "zh": "Eco-Tech/Qwen3.5-9B-W8A8-310P（ModelScope）"
+  },
+  "references[7].title": {
+    "en": "Supported models (vllm-ascend)",
+    "zh": "支持模型列表（vllm-ascend）"
+  },
+  "references[8].title": {
+    "en": "vLLM-Ascend Public FAQ",
+    "zh": "vLLM-Ascend 公共 FAQ"
+  }
+}
