@@ -1,0 +1,258 @@
+{
+  "meta.title": {
+    "en": "DeepSeek-V3.2",
+    "zh": "DeepSeek-V3.2"
+  },
+  "meta.description": {
+    "en": "Mixture-of-Experts model from DeepSeek that adopts DeepSeek Sparse Attention (DSA) on the DeepSeek-V3.1 architecture for long-context training and inference efficiency.",
+    "zh": "DeepSeek 推出的混合专家模型,在 DeepSeek-V3.1 架构上引入 DeepSeek 稀疏注意力(DSA),提升长上下文训练与推理效率。"
+  },
+  "meta.performance_headline": {
+    "en": "1P1D on 4x Atlas 800 A3 (prefill DP2+TP16, decode DP8+TP4): 533 tps at 64k/3k, TPOT 32ms (AISBench, tutorial §8)",
+    "zh": "4 台 Atlas 800 A3 上的 1P1D(prefill DP2+TP16,decode DP8+TP4):64k/3k 达 533 tps,TPOT 32ms(AISBench,教程 §8)"
+  },
+  "model.install.docker.note": {
+    "en": "Simplified form; run the full device-mount command in env_setup.container (tutorial §4.1) for real deployments.",
+    "zh": "精简示意;实际部署请使用 env_setup.container 中的完整设备挂载命令(教程 §4.1)。"
+  },
+  "features.expert_parallel.description": {
+    "en": "MoE expert parallelism across NPUs (tutorial §5.1)",
+    "zh": "MoE 专家并行(教程 §5.1)"
+  },
+  "features.spec_decoding.description": {
+    "en": "deepseek_mtp speculative decoding with 3 tokens in the validated baselines (tutorial §5.1/§5.2); PD deployment uses 1 token on prefill and 2 on decode (§5.3)",
+    "zh": "deepseek_mtp 投机解码,已验证基线为 3 token(教程 §5.1/§5.2);PD 部署 prefill 用 1、decode 用 2(§5.3)"
+  },
+  "features.flashcomm1.description": {
+    "en": "FlashComm communication optimization, enabled in the validated baselines (tutorial §5.1/§5.2)",
+    "zh": "FlashComm 通信优化,已验证基线启用(教程 §5.1/§5.2)"
+  },
+  "features.mlapo.description": {
+    "en": "MLAPO fusion operator for decode, enabled in the validated baselines (tutorial §5.1/§5.2)",
+    "zh": "MLAPO 融合算子,已验证基线启用(教程 §5.1/§5.2)"
+  },
+  "features.prefix_caching.description": {
+    "en": "KV-cache prefix caching; disabled via --no-enable-prefix-caching in all validated baselines (tutorial §5.1/§5.2/§5.3)",
+    "zh": "KV 前缀缓存;全部已验证基线通过 --no-enable-prefix-caching 关闭(教程 §5.1/§5.2/§5.3)"
+  },
+  "variants.default.description": {
+    "en": "W8A8 quantized weights for single-node and multi-node DP deployments (tutorial §5.1/§5.2)",
+    "zh": "W8A8 量化权重,用于单机与多机 DP 部署(教程 §5.1/§5.2)"
+  },
+  "variants.exp.description": {
+    "en": "Experimental W8A8 build listed alongside the stable one (tutorial §3.1)",
+    "zh": "与稳定版并列列出的实验版 W8A8(教程 §3.1)"
+  },
+  "variants.pd_quarot.description": {
+    "en": "QuaRot MTP weights used by the tutorial §5.3 PD-disaggregation deployment",
+    "zh": "教程 §5.3 PD 分离部署所用的 QuaRot MTP 权重"
+  },
+  "overview": {
+    "en": "DeepSeek-V3.2 is a sparse-attention Mixture-of-Experts model from DeepSeek; its architecture\nfollows DeepSeek-V3.1 with DeepSeek Sparse Attention (DSA) for long-context efficiency\n(tutorial §1). This recipe covers the tutorial's four validated deployment lanes: single-node\non 1x Atlas 800 A3 (dp2 tp8, §5.1), two-node data-parallel on 2x Atlas 800 A3 (dp2 tp16, §5.2),\nthe tutorial's A2 dual-node lane (dp2 tp8, §5.2, also included below), and 1P1D prefill-decode disaggregation on\n4x Atlas 800 A3 (prefill DP2+TP16 on 2 nodes, decode DP8+TP4 on 2 nodes, MooncakeConnectorV1\nKV transfer, §5.3). Reference performance on the PD deployment: 533 tok/s at 64k/3k with\nTPOT 32 ms on A3-752T (§8). For DeepSeek-V3.2's Sparse Flash Attention (SFA) backend, Decode\nContext Parallelism (DCP) must be enabled on both the prefill and decode sides, or on\nneither (§5.3 warning).",
+    "zh": "DeepSeek-V3.2 是 DeepSeek 推出的稀疏注意力混合专家模型;架构承自 DeepSeek-V3.1,\n以 DeepSeek 稀疏注意力(DSA)提升长上下文效率(教程 §1)。本 recipe 覆盖教程的四个\n已验证部署通道:单台 Atlas 800 A3(dp2 tp8,§5.1)、两台 Atlas 800 A3 数据并行\n(dp2 tp16,§5.2)、教程的 A2 双机通道(dp2 tp8,§5.2,亦收录于下方场景)、以及 4 台 Atlas 800 A3 上的 1P1D\nprefill-decode 分离(prefill DP2+TP16 两节点、decode DP8+TP4 两节点,\nMooncakeConnectorV1 KV 传输,§5.3)。PD 部署参考性能:A3-752T 上 64k/3k 达\n533 tps、TPOT 32ms(§8)。DeepSeek-V3.2 稀疏 Flash 注意力(SFA)后端在 PD 分离中\n使用 DCP 时,必须在 prefill 与 decode 两侧同时启用或同时关闭(§5.3 警告)。"
+  },
+  "weight_download[0].weight_version": {
+    "en": "W8A8",
+    "zh": "W8A8"
+  },
+  "weight_download[1].weight_version": {
+    "en": "Exp W8A8",
+    "zh": "Exp W8A8"
+  },
+  "weight_download[2].weight_version": {
+    "en": "W8A8 MTP QuaRot (PD deployment, tutorial §5.3)",
+    "zh": "W8A8 MTP QuaRot(PD 部署,教程 §5.3)"
+  },
+  "prerequisites[0].title": {
+    "en": "Model Weight",
+    "zh": "模型权重"
+  },
+  "prerequisites[0].content": {
+    "en": "- `DeepSeek-V3.2-Exp-W8A8` (quantized): requires 1 Atlas 800 A3 (64G x 16) node or 2 Atlas 800\n  A2 (64G x 8) nodes. [Download](https://www.modelscope.cn/models/vllm-ascend/DeepSeek-V3.2-Exp-W8A8)\n- `DeepSeek-V3.2-w8a8` (quantized): requires 1 Atlas 800 A3 (64G x 16) node or 2 Atlas 800 A2\n  (64G x 8) nodes. [Download](https://www.modelscope.cn/models/vllm-ascend/DeepSeek-V3.2-W8A8)\n\nIt is recommended to download the model weight to the shared directory of multiple nodes,\nsuch as `/root/.cache/` (tutorial §3.1).",
+    "zh": "- `DeepSeek-V3.2-Exp-W8A8`(量化版):需要 1 台 Atlas 800 A3(64G x 16)节点或 2 台\n  Atlas 800 A2(64G x 8)节点。[下载](https://www.modelscope.cn/models/vllm-ascend/DeepSeek-V3.2-Exp-W8A8)\n- `DeepSeek-V3.2-w8a8`(量化版):需要 1 台 Atlas 800 A3(64G x 16)节点或 2 台\n  Atlas 800 A2(64G x 8)节点。[下载](https://www.modelscope.cn/models/vllm-ascend/DeepSeek-V3.2-W8A8)\n\n建议将模型权重下载到多节点共享目录,如 `/root/.cache/`(教程 §3.1)。"
+  },
+  "prerequisites[1].title": {
+    "en": "Verify Multi-node Communication (Optional)",
+    "zh": "多节点通信验证(可选)"
+  },
+  "prerequisites[1].content": {
+    "en": "If you want to deploy a multi-node environment, verify multi-node communication per\n[verify multi-node communication environment](https://docs.vllm.ai/projects/ascend/en/latest/installation.html#verify-multi-node-communication)\n(tutorial §3.2).",
+    "zh": "如需多节点部署,按[多节点通信环境验证](https://docs.vllm.ai/projects/ascend/en/latest/installation.html#verify-multi-node-communication)\n完成验证(教程 §3.2)。"
+  },
+  "env_setup.container.A3.content": {
+    "en": "Use the official docker image (tutorial §4.1):\n\n```shell\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.23.0.post1-a3\n\ndocker run --rm \\\n    --name vllm-ascend \\\n    --privileged=true \\\n    --shm-size=1g \\\n    --net=host \\\n    --device /dev/davinci0 \\\n    --device /dev/davinci1 \\\n    --device /dev/davinci2 \\\n    --device /dev/davinci3 \\\n    --device /dev/davinci4 \\\n    --device /dev/davinci5 \\\n    --device /dev/davinci6 \\\n    --device /dev/davinci7 \\\n    --device /dev/davinci8 \\\n    --device /dev/davinci9 \\\n    --device /dev/davinci10 \\\n    --device /dev/davinci11 \\\n    --device /dev/davinci12 \\\n    --device /dev/davinci13 \\\n    --device /dev/davinci14 \\\n    --device /dev/davinci15 \\\n    --device /dev/davinci_manager \\\n    --device /dev/devmm_svm \\\n    --device /dev/hisi_hdc \\\n    -v /usr/local/dcmi:/usr/local/dcmi \\\n    -v /usr/local/Ascend/driver/tools/hccn_tool:/usr/local/Ascend/driver/tools/hccn_tool \\\n    -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n    -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \\\n    -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info \\\n    -v /etc/ascend_install.info:/etc/ascend_install.info \\\n    -v /root/.cache:/root/.cache \\\n    -it $IMAGE bash\n```",
+    "zh": "直接使用官方 docker 镜像运行 DeepSeek-V3.2(教程 §4.1):\n\n```shell\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.23.0.post1-a3\n\ndocker run --rm \\\n    --name vllm-ascend \\\n    --privileged=true \\\n    --shm-size=1g \\\n    --net=host \\\n    --device /dev/davinci0 \\\n    --device /dev/davinci1 \\\n    --device /dev/davinci2 \\\n    --device /dev/davinci3 \\\n    --device /dev/davinci4 \\\n    --device /dev/davinci5 \\\n    --device /dev/davinci6 \\\n    --device /dev/davinci7 \\\n    --device /dev/davinci8 \\\n    --device /dev/davinci9 \\\n    --device /dev/davinci10 \\\n    --device /dev/davinci11 \\\n    --device /dev/davinci12 \\\n    --device /dev/davinci13 \\\n    --device /dev/davinci14 \\\n    --device /dev/davinci15 \\\n    --device /dev/davinci_manager \\\n    --device /dev/devmm_svm \\\n    --device /dev/hisi_hdc \\\n    -v /usr/local/dcmi:/usr/local/dcmi \\\n    -v /usr/local/Ascend/driver/tools/hccn_tool:/usr/local/Ascend/driver/tools/hccn_tool \\\n    -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n    -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \\\n    -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info \\\n    -v /etc/ascend_install.info:/etc/ascend_install.info \\\n    -v /root/.cache:/root/.cache \\\n    -it $IMAGE bash\n```"
+  },
+  "env_setup.container.A2.content": {
+    "en": "The A2 image has no `-a3` suffix and exposes 8 devices (tutorial §4.1):\n\n```shell\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.23.0.post1\n\ndocker run --rm \\\n    --name vllm-ascend \\\n    --privileged=true \\\n    --shm-size=1g \\\n    --net=host \\\n    --device /dev/davinci0 \\\n    --device /dev/davinci1 \\\n    --device /dev/davinci2 \\\n    --device /dev/davinci3 \\\n    --device /dev/davinci4 \\\n    --device /dev/davinci5 \\\n    --device /dev/davinci6 \\\n    --device /dev/davinci7 \\\n    --device /dev/davinci_manager \\\n    --device /dev/devmm_svm \\\n    --device /dev/hisi_hdc \\\n    -v /usr/local/dcmi:/usr/local/dcmi \\\n    -v /usr/local/Ascend/driver/tools/hccn_tool:/usr/local/Ascend/driver/tools/hccn_tool \\\n    -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n    -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \\\n    -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info \\\n    -v /etc/ascend_install.info:/etc/ascend_install.info \\\n    -v /root/.cache:/root/.cache \\\n    -it $IMAGE bash\n```",
+    "zh": "A2 镜像无 `-a3` 后缀,暴露 8 个设备(教程 §4.1):\n\n```shell\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.23.0.post1\n\ndocker run --rm \\\n    --name vllm-ascend \\\n    --privileged=true \\\n    --shm-size=1g \\\n    --net=host \\\n    --device /dev/davinci0 \\\n    --device /dev/davinci1 \\\n    --device /dev/davinci2 \\\n    --device /dev/davinci3 \\\n    --device /dev/davinci4 \\\n    --device /dev/davinci5 \\\n    --device /dev/davinci6 \\\n    --device /dev/davinci7 \\\n    --device /dev/davinci_manager \\\n    --device /dev/devmm_svm \\\n    --device /dev/hisi_hdc \\\n    -v /usr/local/dcmi:/usr/local/dcmi \\\n    -v /usr/local/Ascend/driver/tools/hccn_tool:/usr/local/Ascend/driver/tools/hccn_tool \\\n    -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n    -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \\\n    -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info \\\n    -v /etc/ascend_install.info:/etc/ascend_install.info \\\n    -v /root/.cache:/root/.cache \\\n    -it $IMAGE bash\n```"
+  },
+  "scenarios[0].deployment": {
+    "en": "Single-Node",
+    "zh": "单节点-多卡"
+  },
+  "scenarios[0].case": {
+    "en": "Baseline serving",
+    "zh": "基线服务"
+  },
+  "scenarios[0].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[0].steps[0].content": {
+    "en": "The quantized `DeepSeek-V3.2-w8a8` deploys on 1 Atlas 800 A3 (64G x 16) (tutorial §5.1).\nThe tutorial assumes weights under `/root/.cache/`:\n\n```bash\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=10\nexport VLLM_USE_V1=1\nexport HCCL_BUFFSIZE=200\nexport VLLM_ASCEND_ENABLE_MLAPO=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_ASCEND_ENABLE_FLASHCOMM1=1\n\nvllm serve your_model_path \\\n--host 0.0.0.0 \\\n--port 8000 \\\n--data-parallel-size 2 \\\n--tensor-parallel-size 8 \\\n--quantization ascend \\\n--seed 1024 \\\n--served-model-name deepseek_v3_2 \\\n--enable-expert-parallel \\\n--max-num-seqs 16 \\\n--max-model-len 8192 \\\n--max-num-batched-tokens 4096 \\\n--trust-remote-code \\\n--no-enable-prefix-caching \\\n--gpu-memory-utilization 0.92 \\\n--compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\"}' \\\n--speculative-config '{\"num_speculative_tokens\": 3, \"method\": \"deepseek_mtp\"}'\n```\n\nThe server registers the model as `deepseek_v3_2` via `--served-model-name`.",
+    "zh": "量化版 `DeepSeek-V3.2-w8a8` 可部署于 1 台 Atlas 800 A3(64G x 16)(教程 §5.1)。\n教程假定权重位于 `/root/.cache/`:\n\n```bash\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=10\nexport VLLM_USE_V1=1\nexport HCCL_BUFFSIZE=200\nexport VLLM_ASCEND_ENABLE_MLAPO=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_ASCEND_ENABLE_FLASHCOMM1=1\n\nvllm serve your_model_path \\\n--host 0.0.0.0 \\\n--port 8000 \\\n--data-parallel-size 2 \\\n--tensor-parallel-size 8 \\\n--quantization ascend \\\n--seed 1024 \\\n--served-model-name deepseek_v3_2 \\\n--enable-expert-parallel \\\n--max-num-seqs 16 \\\n--max-model-len 8192 \\\n--max-num-batched-tokens 4096 \\\n--trust-remote-code \\\n--no-enable-prefix-caching \\\n--gpu-memory-utilization 0.92 \\\n--compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\"}' \\\n--speculative-config '{\"num_speculative_tokens\": 3, \"method\": \"deepseek_mtp\"}'\n```\n\n服务经 `--served-model-name` 注册为 `deepseek_v3_2`。"
+  },
+  "scenarios[1].deployment": {
+    "en": "Multi-Node",
+    "zh": "多节点"
+  },
+  "scenarios[1].case": {
+    "en": "Data Parallel on 2 nodes (dp2 tp16)",
+    "zh": "两节点数据并行(dp2 tp16)"
+  },
+  "scenarios[1].steps[0].title": {
+    "en": "Start the server (node 0)",
+    "zh": "启动服务(节点 0)"
+  },
+  "scenarios[1].steps[0].content": {
+    "en": "`DeepSeek-V3.2-w8a8` multi-node deploys across 2 A3 nodes with dp2 tp16 (tutorial §5.2 A3 lane). `node0_ip` must match the master node's `local_ip`.\n\n```bash\n# this obtained through ifconfig\n# nic_name is the network interface name corresponding to local_ip of the current node\nnic_name=\"xxx\"\nlocal_ip=\"xxx\"\n\n# The value of node0_ip must be consistent with the value of local_ip set in node0 (master node)\nnode0_ip=\"xxxx\"\n\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\n\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=10\nexport VLLM_USE_V1=1\nexport HCCL_BUFFSIZE=200\nexport VLLM_ASCEND_ENABLE_MLAPO=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_ASCEND_ENABLE_FLASHCOMM1=1\n\nvllm serve your_model_path \\\n--host 0.0.0.0 \\\n--port 8077 \\\n--data-parallel-size 2 \\\n--data-parallel-size-local 1 \\\n--data-parallel-address $node0_ip \\\n--data-parallel-rpc-port 12890 \\\n--tensor-parallel-size 16 \\\n--quantization ascend \\\n--seed 1024 \\\n--served-model-name deepseek_v3_2 \\\n--enable-expert-parallel \\\n--max-num-seqs 16 \\\n--max-model-len 8192 \\\n--max-num-batched-tokens 4096 \\\n--trust-remote-code \\\n--no-enable-prefix-caching \\\n--gpu-memory-utilization 0.92 \\\n--compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\"}' \\\n--speculative-config '{\"num_speculative_tokens\": 3, \"method\": \"deepseek_mtp\"}'\n```",
+    "zh": "`DeepSeek-V3.2-w8a8` 多机部署在 A3 上跨 2 节点使用 dp2 tp16(教程 §5.2 A3 通道)。\n`node0_ip` 必须与主节点的 `local_ip` 一致。\n\n```bash\n# 通过 ifconfig 获取\n# nic_name 为本机 local_ip 对应的网卡名\nnic_name=\"xxx\"\nlocal_ip=\"xxx\"\n\n# node0_ip 必须与节点 0(主节点)的 local_ip 取值一致\nnode0_ip=\"xxxx\"\n\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\n\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=10\nexport VLLM_USE_V1=1\nexport HCCL_BUFFSIZE=200\nexport VLLM_ASCEND_ENABLE_MLAPO=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_ASCEND_ENABLE_FLASHCOMM1=1\n\nvllm serve your_model_path \\\n--host 0.0.0.0 \\\n--port 8077 \\\n--data-parallel-size 2 \\\n--data-parallel-size-local 1 \\\n--data-parallel-address $node0_ip \\\n--data-parallel-rpc-port 12890 \\\n--tensor-parallel-size 16 \\\n--quantization ascend \\\n--seed 1024 \\\n--served-model-name deepseek_v3_2 \\\n--enable-expert-parallel \\\n--max-num-seqs 16 \\\n--max-model-len 8192 \\\n--max-num-batched-tokens 4096 \\\n--trust-remote-code \\\n--no-enable-prefix-caching \\\n--gpu-memory-utilization 0.92 \\\n--compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\"}' \\\n--speculative-config '{\"num_speculative_tokens\": 3, \"method\": \"deepseek_mtp\"}'\n```"
+  },
+  "scenarios[1].steps[1].title": {
+    "en": "Start the server (node 1)",
+    "zh": "启动服务(节点 1)"
+  },
+  "scenarios[1].steps[1].content": {
+    "en": "Run on node 1 (tutorial §5.2 node 1 block). Node 1 adds `--headless` and `--data-parallel-start-rank 1`, keeping `--data-parallel-size-local 1` in place, and points `--data-parallel-address` at node 0:\n\n```bash\n# this obtained through ifconfig\n# nic_name is the network interface name corresponding to local_ip of the current node\nnic_name=\"xxx\"\nlocal_ip=\"xxx\"\n\n# The value of node0_ip must be consistent with the value of local_ip set in node0 (master node)\nnode0_ip=\"xxxx\"\n\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\n\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=10\nexport VLLM_USE_V1=1\nexport HCCL_BUFFSIZE=200\nexport VLLM_ASCEND_ENABLE_MLAPO=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_ASCEND_ENABLE_FLASHCOMM1=1\n\nvllm serve your_model_path \\\n--host 0.0.0.0 \\\n--port 8077 \\\n--headless \\\n--data-parallel-size 2 \\\n--data-parallel-size-local 1 \\\n--data-parallel-start-rank 1 \\\n--data-parallel-address $node0_ip \\\n--data-parallel-rpc-port 12890 \\\n--tensor-parallel-size 16 \\\n--quantization ascend \\\n--seed 1024 \\\n--served-model-name deepseek_v3_2 \\\n--enable-expert-parallel \\\n--max-num-seqs 16 \\\n--max-model-len 8192 \\\n--max-num-batched-tokens 4096 \\\n--trust-remote-code \\\n--no-enable-prefix-caching \\\n--gpu-memory-utilization 0.92 \\\n--compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\"}' \\\n--speculative-config '{\"num_speculative_tokens\": 3, \"method\": \"deepseek_mtp\"}'\n```",
+    "zh": "在节点 1 执行(教程 §5.2 节点 1 块)。节点 1 追加 `--headless` 与\n`--data-parallel-start-rank 1`,保留 `--data-parallel-size-local 1`,\n并将 `--data-parallel-address` 指向节点 0:\n\n```bash\n# 通过 ifconfig 获取\n# nic_name 为本机 local_ip 对应的网卡名\nnic_name=\"xxx\"\nlocal_ip=\"xxx\"\n\n# node0_ip 必须与节点 0(主节点)的 local_ip 取值一致\nnode0_ip=\"xxxx\"\n\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\n\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=10\nexport VLLM_USE_V1=1\nexport HCCL_BUFFSIZE=200\nexport VLLM_ASCEND_ENABLE_MLAPO=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_ASCEND_ENABLE_FLASHCOMM1=1\n\nvllm serve your_model_path \\\n--host 0.0.0.0 \\\n--port 8077 \\\n--headless \\\n--data-parallel-size 2 \\\n--data-parallel-size-local 1 \\\n--data-parallel-start-rank 1 \\\n--data-parallel-address $node0_ip \\\n--data-parallel-rpc-port 12890 \\\n--tensor-parallel-size 16 \\\n--quantization ascend \\\n--seed 1024 \\\n--served-model-name deepseek_v3_2 \\\n--enable-expert-parallel \\\n--max-num-seqs 16 \\\n--max-model-len 8192 \\\n--max-num-batched-tokens 4096 \\\n--trust-remote-code \\\n--no-enable-prefix-caching \\\n--gpu-memory-utilization 0.92 \\\n--compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\"}' \\\n--speculative-config '{\"num_speculative_tokens\": 3, \"method\": \"deepseek_mtp\"}'\n```"
+  },
+  "scenarios[2].deployment": {
+    "en": "Multi-Node",
+    "zh": "多节点"
+  },
+  "scenarios[2].case": {
+    "en": "A2 Dual Node (dp2 tp8)",
+    "zh": "A2 双机 (dp2 tp8)"
+  },
+  "scenarios[2].steps[0].title": {
+    "en": "Start the server (node 0)",
+    "zh": "启动服务(节点 0)"
+  },
+  "scenarios[2].steps[0].content": {
+    "en": "Dual-node deployment on 2 Atlas 800 A2 (64G × 8) nodes with dp2 tp8 (tutorial §5.2 A2 lane). `node0_ip` must match the master node's `local_ip`.\n\n```bash\n# this obtained through ifconfig\n# nic_name is the network interface name corresponding to local_ip of the current node\nnic_name=\"xxx\"\nlocal_ip=\"xxx\"\n\n# The value of node0_ip must be consistent with the value of local_ip set in node0 (master node)\nnode0_ip=\"xxxx\"\n\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\n\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=100\nexport VLLM_USE_V1=1\nexport HCCL_BUFFSIZE=200\nexport VLLM_ASCEND_ENABLE_MLAPO=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_ASCEND_ENABLE_FLASHCOMM1=1\nexport HCCL_CONNECT_TIMEOUT=120\nexport HCCL_INTRA_PCIE_ENABLE=1\nexport HCCL_INTRA_ROCE_ENABLE=0\n\nvllm serve your_model_path \\\n--host 0.0.0.0 \\\n--port 8077 \\\n--data-parallel-size 2 \\\n--data-parallel-size-local 1 \\\n--data-parallel-address $node0_ip \\\n--data-parallel-rpc-port 13389 \\\n--tensor-parallel-size 8 \\\n--quantization ascend \\\n--seed 1024 \\\n--served-model-name deepseek_v3_2 \\\n--enable-expert-parallel \\\n--max-num-seqs 16 \\\n--max-model-len 8192 \\\n--max-num-batched-tokens 4096 \\\n--trust-remote-code \\\n--no-enable-prefix-caching \\\n--gpu-memory-utilization 0.92 \\\n--compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\", \"cudagraph_capture_sizes\":[8, 16, 24, 32, 40, 48]}' \\\n--speculative-config '{\"num_speculative_tokens\": 3, \"method\": \"deepseek_mtp\"}'\n```",
+    "zh": "在 2 台 Atlas 800 A2(64G × 8)节点上做双机部署,dp2 tp8(教程 §5.2 A2 通道)。\n`node0_ip` 必须与主节点的 `local_ip` 一致。\n\n```bash\n# 通过 ifconfig 获取\n# nic_name 为本机 local_ip 对应的网卡名\nnic_name=\"xxx\"\nlocal_ip=\"xxx\"\n\n# node0_ip 必须与节点 0(主节点)的 local_ip 取值一致\nnode0_ip=\"xxxx\"\n\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\n\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=100\nexport VLLM_USE_V1=1\nexport HCCL_BUFFSIZE=200\nexport VLLM_ASCEND_ENABLE_MLAPO=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_ASCEND_ENABLE_FLASHCOMM1=1\nexport HCCL_CONNECT_TIMEOUT=120\nexport HCCL_INTRA_PCIE_ENABLE=1\nexport HCCL_INTRA_ROCE_ENABLE=0\n\nvllm serve your_model_path \\\n--host 0.0.0.0 \\\n--port 8077 \\\n--data-parallel-size 2 \\\n--data-parallel-size-local 1 \\\n--data-parallel-address $node0_ip \\\n--data-parallel-rpc-port 13389 \\\n--tensor-parallel-size 8 \\\n--quantization ascend \\\n--seed 1024 \\\n--served-model-name deepseek_v3_2 \\\n--enable-expert-parallel \\\n--max-num-seqs 16 \\\n--max-model-len 8192 \\\n--max-num-batched-tokens 4096 \\\n--trust-remote-code \\\n--no-enable-prefix-caching \\\n--gpu-memory-utilization 0.92 \\\n--compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\", \"cudagraph_capture_sizes\":[8, 16, 24, 32, 40, 48]}' \\\n--speculative-config '{\"num_speculative_tokens\": 3, \"method\": \"deepseek_mtp\"}'\n```"
+  },
+  "scenarios[2].steps[1].title": {
+    "en": "Start the server (node 1)",
+    "zh": "启动服务(节点 1)"
+  },
+  "scenarios[2].steps[1].content": {
+    "en": "Run on node 1 (tutorial §5.2 A2 node 1 block). Node 1 adds `--headless` and `--data-parallel-start-rank 1`, and points `--data-parallel-address` at node 0:\n\n```bash\n# this obtained through ifconfig\n# nic_name is the network interface name corresponding to local_ip of the current node\nnic_name=\"xxx\"\nlocal_ip=\"xxx\"\n\n# The value of node0_ip must be consistent with the value of local_ip set in node0 (master node)\nnode0_ip=\"xxxx\"\n\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\n\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=100\nexport VLLM_USE_V1=1\nexport HCCL_BUFFSIZE=200\nexport VLLM_ASCEND_ENABLE_MLAPO=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_ASCEND_ENABLE_FLASHCOMM1=1\nexport HCCL_CONNECT_TIMEOUT=120\nexport HCCL_INTRA_PCIE_ENABLE=1\nexport HCCL_INTRA_ROCE_ENABLE=0\n\nvllm serve your_model_path \\\n--host 0.0.0.0 \\\n--port 8077 \\\n--headless \\\n--data-parallel-size 2 \\\n--data-parallel-size-local 1 \\\n--data-parallel-start-rank 1 \\\n--data-parallel-address $node0_ip \\\n--data-parallel-rpc-port 13389 \\\n--tensor-parallel-size 8 \\\n--quantization ascend \\\n--seed 1024 \\\n--served-model-name deepseek_v3_2 \\\n--enable-expert-parallel \\\n--max-num-seqs 16 \\\n--max-model-len 8192 \\\n--max-num-batched-tokens 4096 \\\n--trust-remote-code \\\n--no-enable-prefix-caching \\\n--gpu-memory-utilization 0.92 \\\n--compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\", \"cudagraph_capture_sizes\":[8, 16, 24, 32, 40, 48]}' \\\n--speculative-config '{\"num_speculative_tokens\": 3, \"method\": \"deepseek_mtp\"}'\n```",
+    "zh": "在节点 1 执行(教程 §5.2 A2 节点 1 块)。节点 1 追加 `--headless` 与\n`--data-parallel-start-rank 1`,并将 `--data-parallel-address` 指向节点 0:\n\n```bash\n# 通过 ifconfig 获取\n# nic_name 为本机 local_ip 对应的网卡名\nnic_name=\"xxx\"\nlocal_ip=\"xxx\"\n\n# node0_ip 必须与节点 0(主节点)的 local_ip 取值一致\nnode0_ip=\"xxxx\"\n\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\n\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=100\nexport VLLM_USE_V1=1\nexport HCCL_BUFFSIZE=200\nexport VLLM_ASCEND_ENABLE_MLAPO=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_ASCEND_ENABLE_FLASHCOMM1=1\nexport HCCL_CONNECT_TIMEOUT=120\nexport HCCL_INTRA_PCIE_ENABLE=1\nexport HCCL_INTRA_ROCE_ENABLE=0\n\nvllm serve your_model_path \\\n--host 0.0.0.0 \\\n--port 8077 \\\n--headless \\\n--data-parallel-size 2 \\\n--data-parallel-size-local 1 \\\n--data-parallel-start-rank 1 \\\n--data-parallel-address $node0_ip \\\n--data-parallel-rpc-port 13389 \\\n--tensor-parallel-size 8 \\\n--quantization ascend \\\n--seed 1024 \\\n--served-model-name deepseek_v3_2 \\\n--enable-expert-parallel \\\n--max-num-seqs 16 \\\n--max-model-len 8192 \\\n--max-num-batched-tokens 4096 \\\n--trust-remote-code \\\n--no-enable-prefix-caching \\\n--gpu-memory-utilization 0.92 \\\n--compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\", \"cudagraph_capture_sizes\":[8, 16, 24, 32, 40, 48]}' \\\n--speculative-config '{\"num_speculative_tokens\": 3, \"method\": \"deepseek_mtp\"}'\n```"
+  },
+  "scenarios[2].steps[2].title": {
+    "en": "Service Verification",
+    "zh": "服务验证"
+  },
+  "scenarios[2].steps[2].content": {
+    "en": "After both nodes are started, send requests to node 0 (port 8077) with `\"model\": \"deepseek_v3_2\"`. See the Verification section below for the request format.\n\nQuick check:\n\n```shell\ncurl http://<node0_ip>:8077/v1/completions \\\n    -H \"Content-Type: application/json\" \\\n    -d '{\n        \"model\": \"deepseek_v3_2\",\n        \"prompt\": \"The future of AI is\",\n        \"max_completion_tokens\": 50,\n        \"temperature\": 0\n    }'\n```",
+    "zh": "两台节点均启动后,向节点 0(端口 8077)发送请求,`\"model\"` 使用 `deepseek_v3_2`。\n请求格式见下方\"功能验证\"小节。\n\n快速验证:\n\n```shell\ncurl http://<node0_ip>:8077/v1/completions \\\n    -H \"Content-Type: application/json\" \\\n    -d '{\n        \"model\": \"deepseek_v3_2\",\n        \"prompt\": \"The future of AI is\",\n        \"max_completion_tokens\": 50,\n        \"temperature\": 0\n    }'\n```"
+  },
+  "scenarios[3].deployment": {
+    "en": "Multi-Node PD Separation",
+    "zh": "多节点-PD分离"
+  },
+  "scenarios[3].case": {
+    "en": "PD Separation",
+    "zh": "PD 分离"
+  },
+  "scenarios[3].steps[0].title": {
+    "en": "Deploy launcher scripts and weights",
+    "zh": "部署启动脚本与权重"
+  },
+  "scenarios[3].steps[0].content": {
+    "en": "1P1D PD disaggregation for DeepSeek-V3.2 on 4x Atlas 800 A3 nodes: 2 prefill nodes\n(dp2 tp16) and 2 decode nodes (dp8 tp4), with MooncakeConnectorV1 KV transfer\n(tutorial §5.3). Weights: the PD tier uses the different quantized checkpoint\n`Eco-Tech/DeepSeek-V3.2-w8a8-mtp-QuaRot` (tutorial §5.3), placed under\n`/root/.cache/Eco-Tech/` in the tutorial commands below. Deploy `launch_online_dp.py`\n([example](https://github.com/vllm-project/vllm-ascend/blob/main/examples/external_online_dp/launch_online_dp.py))\nand `run_dp_template.sh` on each node, and the proxy on the prefill master node;\nthe per-node engine commands are shown verbatim in the steps below.\n**Warning (tutorial §5.3):** enable Decode Context Parallelism on both prefill and\ndecode sides, or on neither — one-sided DCP causes known accuracy issues.",
+    "zh": "DeepSeek-V3.2 在 4 台 Atlas 800 A3 节点上的 1P1D PD 分离:2 个 prefill 节点\n(dp2 tp16)、2 个 decode 节点(dp8 tp4),使用 MooncakeConnectorV1 KV 传输\n(教程 §5.3)。权重:PD 档使用另一套量化 checkpoint\n`Eco-Tech/DeepSeek-V3.2-w8a8-mtp-QuaRot`(教程 §5.3),位于下方命令中的\n`/root/.cache/Eco-Tech/`。每节点部署 `launch_online_dp.py`\n([示例](https://github.com/vllm-project/vllm-ascend/blob/main/examples/external_online_dp/launch_online_dp.py))\n与 `run_dp_template.sh`,并在 prefill 主节点部署代理;各节点引擎启动命令\n在下方步骤中原样给出。\n**警告(教程 §5.3):** Decode Context Parallelism 必须在 prefill 与\ndecode 两侧同时启用,或同时关闭——单侧启用会导致已知精度问题。"
+  },
+  "scenarios[3].steps[1].title": {
+    "en": "Configure prefill nodes",
+    "zh": "配置 prefill 节点"
+  },
+  "scenarios[3].steps[1].content": {
+    "en": "Prefill node 0 (tutorial §5.3):\n\n```bash\nnic_name=\"enp48s3u1u1\" # change to your own nic name\nlocal_ip=141.61.39.105 # change to your own ip\n\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\n\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\n\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=10\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_USE_V1=1\nexport HCCL_BUFFSIZE=256\n\nexport ASCEND_AGGREGATE_ENABLE=1\nexport ASCEND_TRANSPORT_PRINT=1\nexport ACL_OP_INIT_MODE=1\nexport ASCEND_A3_ENABLE=1\n# Timeout (in seconds) for automatically releasing the prefiller's KV cache for a particular request.\nexport VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480\n\nexport ASCEND_RT_VISIBLE_DEVICES=$1\n\nexport VLLM_ASCEND_ENABLE_FLASHCOMM1=1\n\nvllm serve /root/.cache/Eco-Tech/DeepSeek-V3.2-w8a8-mtp-QuaRot \\\n    --host 0.0.0.0 \\\n    --port $2 \\\n    --data-parallel-size $3 \\\n    --data-parallel-rank $4 \\\n    --data-parallel-address $5 \\\n    --data-parallel-rpc-port $6 \\\n    --tensor-parallel-size $7 \\\n    --enable-expert-parallel \\\n    --speculative-config '{\"num_speculative_tokens\": 1, \"method\":\"deepseek_mtp\"}' \\\n    --profiler-config \\\n    '{\"profiler\": \"torch\",\n    \"torch_profiler_dir\": \"./vllm_profile\",\n    \"torch_profiler_with_stack\": false}' \\\n    --seed 1024 \\\n    --served-model-name deepseek_v3.2 \\\n    --max-model-len 68000 \\\n    --max-num-batched-tokens 32560 \\\n    --trust-remote-code \\\n    --max-num-seqs 64 \\\n    --gpu-memory-utilization 0.82 \\\n    --quantization ascend \\\n    --enforce-eager \\\n    --no-enable-prefix-caching \\\n    --additional-config '{\"layer_sharding\": [\"q_b_proj\", \"o_proj\"], \"enable_dsa_cp\": true}' \\\n    --kv-transfer-config \\\n    '{\"kv_connector\": \"MooncakeConnectorV1\",\n    \"kv_role\": \"kv_producer\",\n    \"kv_port\": \"30000\",\n    \"kv_connector_extra_config\": {\n                \"prefill\": {\n                        \"dp_size\": 2,\n                        \"tp_size\": 16\n                },\n                \"decode\": {\n                        \"dp_size\": 8,\n                        \"tp_size\": 4\n                }\n        }\n    }'\n```\n\nPrefill node 1 uses the same command with its own `local_ip` (tutorial §5.3 node 1\nblock; the example IP there is 141.61.39.113). Both prefill nodes register engines\nwith `--served-model-name deepseek_v3.2`.",
+    "zh": "Prefill 节点 0(教程 §5.3):\n\n```bash\nnic_name=\"enp48s3u1u1\" # change to your own nic name\nlocal_ip=141.61.39.105 # change to your own ip\n\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\n\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\n\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=10\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_USE_V1=1\nexport HCCL_BUFFSIZE=256\n\nexport ASCEND_AGGREGATE_ENABLE=1\nexport ASCEND_TRANSPORT_PRINT=1\nexport ACL_OP_INIT_MODE=1\nexport ASCEND_A3_ENABLE=1\n# 自动释放某请求 prefill 侧 KV cache 的超时时间(秒)。\nexport VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480\n\nexport ASCEND_RT_VISIBLE_DEVICES=$1\n\nexport VLLM_ASCEND_ENABLE_FLASHCOMM1=1\n\nvllm serve /root/.cache/Eco-Tech/DeepSeek-V3.2-w8a8-mtp-QuaRot \\\n    --host 0.0.0.0 \\\n    --port $2 \\\n    --data-parallel-size $3 \\\n    --data-parallel-rank $4 \\\n    --data-parallel-address $5 \\\n    --data-parallel-rpc-port $6 \\\n    --tensor-parallel-size $7 \\\n    --enable-expert-parallel \\\n    --speculative-config '{\"num_speculative_tokens\": 1, \"method\":\"deepseek_mtp\"}' \\\n    --profiler-config \\\n    '{\"profiler\": \"torch\",\n    \"torch_profiler_dir\": \"./vllm_profile\",\n    \"torch_profiler_with_stack\": false}' \\\n    --seed 1024 \\\n    --served-model-name deepseek_v3.2 \\\n    --max-model-len 68000 \\\n    --max-num-batched-tokens 32560 \\\n    --trust-remote-code \\\n    --max-num-seqs 64 \\\n    --gpu-memory-utilization 0.82 \\\n    --quantization ascend \\\n    --enforce-eager \\\n    --no-enable-prefix-caching \\\n    --additional-config '{\"layer_sharding\": [\"q_b_proj\", \"o_proj\"], \"enable_dsa_cp\": true}' \\\n    --kv-transfer-config \\\n    '{\"kv_connector\": \"MooncakeConnectorV1\",\n    \"kv_role\": \"kv_producer\",\n    \"kv_port\": \"30000\",\n    \"kv_connector_extra_config\": {\n                \"prefill\": {\n                        \"dp_size\": 2,\n                        \"tp_size\": 16\n                },\n                \"decode\": {\n                        \"dp_size\": 8,\n                        \"tp_size\": 4\n                }\n        }\n    }'\n```\n\nPrefill 节点 1 使用相同命令,`local_ip` 改为本机取值(教程 §5.3 节点 1 块;\n该块示例 IP 为 141.61.39.113)。两台 prefill 节点的引擎均以\n`--served-model-name deepseek_v3.2` 注册。"
+  },
+  "scenarios[3].steps[2].title": {
+    "en": "Configure decode nodes",
+    "zh": "配置 decode 节点"
+  },
+  "scenarios[3].steps[2].content": {
+    "en": "Decode node 0 (tutorial §5.3):\n\n```bash\nnic_name=\"enp48s3u1u1\" # change to your own nic name\nlocal_ip=141.61.39.117 # change to your own ip\n\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\n\n#Mooncake\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=10\n\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_USE_V1=1\nexport HCCL_BUFFSIZE=256\n\nexport ASCEND_AGGREGATE_ENABLE=1\nexport ASCEND_TRANSPORT_PRINT=1\nexport ACL_OP_INIT_MODE=1\nexport ASCEND_A3_ENABLE=1\n# Timeout (in seconds) for automatically releasing the prefiller's KV cache for a particular request.\nexport VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480\n\nexport TASK_QUEUE_ENABLE=1\n\nexport ASCEND_RT_VISIBLE_DEVICES=$1\n\nvllm serve /root/.cache/Eco-Tech/DeepSeek-V3.2-w8a8-mtp-QuaRot \\\n    --host 0.0.0.0 \\\n    --port $2 \\\n    --data-parallel-size $3 \\\n    --data-parallel-rank $4 \\\n    --data-parallel-address $5 \\\n    --data-parallel-rpc-port $6 \\\n    --tensor-parallel-size $7 \\\n    --enable-expert-parallel \\\n    --speculative-config '{\"num_speculative_tokens\": 2, \"method\":\"deepseek_mtp\"}' \\\n    --profiler-config \\\n    '{\"profiler\": \"torch\",\n    \"torch_profiler_dir\": \"./vllm_profile\",\n    \"torch_profiler_with_stack\": false}' \\\n    --seed 1024 \\\n    --served-model-name deepseek_v3.2 \\\n    --max-model-len 68000 \\\n    --max-num-batched-tokens 12 \\\n    --compilation-config '{\"cudagraph_mode\":\"FULL_DECODE_ONLY\", \"cudagraph_capture_sizes\":[3, 6, 9, 12]}' \\\n    --trust-remote-code \\\n    --max-num-seqs 4 \\\n    --gpu-memory-utilization 0.95 \\\n    --no-enable-prefix-caching \\\n    --quantization ascend \\\n    --kv-transfer-config \\\n    '{\"kv_connector\": \"MooncakeConnectorV1\",\n    \"kv_role\": \"kv_consumer\",\n    \"kv_port\": \"30100\",\n    \"kv_connector_extra_config\": {\n                \"prefill\": {\n                        \"dp_size\": 2,\n                        \"tp_size\": 16\n                },\n                \"decode\": {\n                        \"dp_size\": 8,\n                        \"tp_size\": 4\n                }\n        }\n    }' \\\n    --additional-config '{\"recompute_scheduler_enable\" : true}'\n```\n\nDecode node 1 uses the same command with its own `local_ip` (tutorial §5.3 node 1\nblock; the example IP there is 141.61.39.181).",
+    "zh": "Decode 节点 0(教程 §5.3):\n\n```bash\nnic_name=\"enp48s3u1u1\" # change to your own nic name\nlocal_ip=141.61.39.117 # change to your own ip\n\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\n\n#Mooncake\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=10\n\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_USE_V1=1\nexport HCCL_BUFFSIZE=256\n\nexport ASCEND_AGGREGATE_ENABLE=1\nexport ASCEND_TRANSPORT_PRINT=1\nexport ACL_OP_INIT_MODE=1\nexport ASCEND_A3_ENABLE=1\n# 自动释放某请求 prefill 侧 KV cache 的超时时间(秒)。\nexport VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480\n\nexport TASK_QUEUE_ENABLE=1\n\nexport ASCEND_RT_VISIBLE_DEVICES=$1\n\nvllm serve /root/.cache/Eco-Tech/DeepSeek-V3.2-w8a8-mtp-QuaRot \\\n    --host 0.0.0.0 \\\n    --port $2 \\\n    --data-parallel-size $3 \\\n    --data-parallel-rank $4 \\\n    --data-parallel-address $5 \\\n    --data-parallel-rpc-port $6 \\\n    --tensor-parallel-size $7 \\\n    --enable-expert-parallel \\\n    --speculative-config '{\"num_speculative_tokens\": 2, \"method\":\"deepseek_mtp\"}' \\\n    --profiler-config \\\n    '{\"profiler\": \"torch\",\n    \"torch_profiler_dir\": \"./vllm_profile\",\n    \"torch_profiler_with_stack\": false}' \\\n    --seed 1024 \\\n    --served-model-name deepseek_v3.2 \\\n    --max-model-len 68000 \\\n    --max-num-batched-tokens 12 \\\n    --compilation-config '{\"cudagraph_mode\":\"FULL_DECODE_ONLY\", \"cudagraph_capture_sizes\":[3, 6, 9, 12]}' \\\n    --trust-remote-code \\\n    --max-num-seqs 4 \\\n    --gpu-memory-utilization 0.95 \\\n    --no-enable-prefix-caching \\\n    --quantization ascend \\\n    --kv-transfer-config \\\n    '{\"kv_connector\": \"MooncakeConnectorV1\",\n    \"kv_role\": \"kv_consumer\",\n    \"kv_port\": \"30100\",\n    \"kv_connector_extra_config\": {\n                \"prefill\": {\n                        \"dp_size\": 2,\n                        \"tp_size\": 16\n                },\n                \"decode\": {\n                        \"dp_size\": 8,\n                        \"tp_size\": 4\n                }\n        }\n    }' \\\n    --additional-config '{\"recompute_scheduler_enable\" : true}'\n```\n\nDecode 节点 1 使用相同命令,`local_ip` 改为本机取值(教程 §5.3 节点 1 块;\n该块示例 IP 为 141.61.39.181)。"
+  },
+  "scenarios[3].steps[3].title": {
+    "en": "Launch each node",
+    "zh": "启动各节点"
+  },
+  "scenarios[3].steps[3].content": {
+    "en": "Once the preparation is done, start the server with the following commands on each node (tutorial §5.3):\n\n```bash\n# p0\npython launch_online_dp.py --dp-size 2 --tp-size 16 --dp-size-local 1 --dp-rank-start 0 --dp-address <prefill_node_0_ip> --dp-rpc-port 12890 --vllm-start-port 9100\n# p1\npython launch_online_dp.py --dp-size 2 --tp-size 16 --dp-size-local 1 --dp-rank-start 1 --dp-address <prefill_node_0_ip> --dp-rpc-port 12890 --vllm-start-port 9100\n# d0\npython launch_online_dp.py --dp-size 8 --tp-size 4 --dp-size-local 4 --dp-rank-start 0 --dp-address <decode_node_0_ip> --dp-rpc-port 12777 --vllm-start-port 9100\n# d1\npython launch_online_dp.py --dp-size 8 --tp-size 4 --dp-size-local 4 --dp-rank-start 4 --dp-address <decode_node_0_ip> --dp-rpc-port 12777 --vllm-start-port 9100\n```\n\nReplace the placeholder IPs with your own node addresses.",
+    "zh": "准备就绪后,在各节点执行以下命令启动服务(教程 §5.3):\n\n```bash\n# p0\npython launch_online_dp.py --dp-size 2 --tp-size 16 --dp-size-local 1 --dp-rank-start 0 --dp-address <prefill_node_0_ip> --dp-rpc-port 12890 --vllm-start-port 9100\n# p1\npython launch_online_dp.py --dp-size 2 --tp-size 16 --dp-size-local 1 --dp-rank-start 1 --dp-address <prefill_node_0_ip> --dp-rpc-port 12890 --vllm-start-port 9100\n# d0\npython launch_online_dp.py --dp-size 8 --tp-size 4 --dp-size-local 4 --dp-rank-start 0 --dp-address <decode_node_0_ip> --dp-rpc-port 12777 --vllm-start-port 9100\n# d1\npython launch_online_dp.py --dp-size 8 --tp-size 4 --dp-size-local 4 --dp-rank-start 4 --dp-address <decode_node_0_ip> --dp-rpc-port 12777 --vllm-start-port 9100\n```\n\n将尖括号内的示例 IP 替换为自己的节点地址。"
+  },
+  "scenarios[3].steps[4].title": {
+    "en": "Request forwarding",
+    "zh": "请求转发"
+  },
+  "scenarios[3].steps[4].content": {
+    "en": "Run the proxy on the prefill master node (tutorial §5.3), using the repository example\n[load_balance_proxy_server_example.py](https://github.com/vllm-project/vllm-ascend/blob/main/examples/disaggregated_prefill_v1/load_balance_proxy_server_example.py)\n(or the `proxy.sh` flow from\n`vllm-ascend/examples/disaggregated_prefill_v1/`):\n\n```bash\nunset http_proxy\nunset https_proxy\n\npython load_balance_proxy_server_example.py \\\n    --port 8000 \\\n    --host <prefill_node_0_ip> \\\n    --prefiller-hosts \\\n    <prefill_node_0_ip> \\\n    <prefill_node_1_ip> \\\n    --prefiller-ports \\\n    9100 \\\n    9100 \\\n    --decoder-hosts \\\n    <decode_node_0_ip> \\\n    <decode_node_0_ip> \\\n    <decode_node_0_ip> \\\n    <decode_node_0_ip> \\\n    <decode_node_1_ip> \\\n    <decode_node_1_ip> \\\n    <decode_node_1_ip> \\\n    <decode_node_1_ip> \\\n    --decoder-ports \\\n    9100 9101 9102 9103 \\\n    9100 9101 9102 9103\n```",
+    "zh": "在 prefill 主节点运行代理(教程 §5.3),代理程序取自仓库示例\n[load_balance_proxy_server_example.py](https://github.com/vllm-project/vllm-ascend/blob/main/examples/disaggregated_prefill_v1/load_balance_proxy_server_example.py)\n(或 `vllm-ascend/examples/disaggregated_prefill_v1/` 的 `proxy.sh` 流程):\n\n```bash\nunset http_proxy\nunset https_proxy\n\npython load_balance_proxy_server_example.py \\\n    --port 8000 \\\n    --host <prefill_node_0_ip> \\\n    --prefiller-hosts \\\n    <prefill_node_0_ip> \\\n    <prefill_node_1_ip> \\\n    --prefiller-ports \\\n    9100 \\\n    9100 \\\n    --decoder-hosts \\\n    <decode_node_0_ip> \\\n    <decode_node_0_ip> \\\n    <decode_node_0_ip> \\\n    <decode_node_0_ip> \\\n    <decode_node_1_ip> \\\n    <decode_node_1_ip> \\\n    <decode_node_1_ip> \\\n    <decode_node_1_ip> \\\n    --decoder-ports \\\n    9100 9101 9102 9103 \\\n    9100 9101 9102 9103\n```"
+  },
+  "verification": {
+    "en": "Once your server is started, you can query the model with input prompts. `<node0_ip>` is the IP\nof the node running the server (e.g., localhost); for PD-separated deployment, use the host IP\nwhere the proxy script resides, and the proxy port (tutorial §6):\n\n```shell\ncurl http://<node0_ip>:<port>/v1/completions \\\n    -H \"Content-Type: application/json\" \\\n    -d '{\n        \"model\": \"deepseek_v3_2\",\n        \"prompt\": \"The future of AI is\",\n        \"max_completion_tokens\": 50,\n        \"temperature\": 0\n    }'\n```\n\nExpected Result:\n\nHTTP 200 with a `choices` field containing the generated text (tutorial §6 shows a sample\nresponse body). Note: the `model` field must match the active tier's `--served-model-name` —\n`deepseek_v3_2` for §5.1/§5.2, `deepseek_v3.2` for the PD proxy (the tutorial itself uses\nboth spellings).",
+    "zh": "服务启动后,可通过输入提示词查询模型。`<node0_ip>` 为服务所在节点的 IP(如 localhost);\nPD 分离部署使用代理脚本所在节点的主机 IP 与代理端口(教程 §6):\n\n```shell\ncurl http://<node0_ip>:<port>/v1/completions \\\n    -H \"Content-Type: application/json\" \\\n    -d '{\n        \"model\": \"deepseek_v3_2\",\n        \"prompt\": \"The future of AI is\",\n        \"max_completion_tokens\": 50,\n        \"temperature\": 0\n    }'\n```\n\n预期结果:\n\nHTTP 200 且 `choices` 字段包含生成文本(教程 §6 给出了响应体样例)。注意:`model` 字段\n必须匹配当前档位的 `--served-model-name`——单机/双机为 `deepseek_v3_2`,PD 代理为\n`deepseek_v3.2`(教程自身两种命名并存)。"
+  },
+  "evaluation.accuracy.content": {
+    "en": "### Using AISBench\n\nRefer to [Using AISBench](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/evaluation/using_ais_bench.html) for details; run and record your own results (tutorial §7 publishes no reference numbers).\n\nWe verified accuracy on our own deployment (2026-12-07, Atlas 800T A3,\nAISBench gsm8k, 1319 items, 4-shot CoT chat template via the chat\nendpoint, batch size 16, temperature 0.6, max_out_len 4096):\nsingle-node 96.66% (1275/1319), 2-node 95.83% (1264/1319), 4-node PD\ndisaggregation (prefill 2 nodes + decode 2 nodes behind the load-balance\nproxy) 95.91% (1265/1319); zero empty responses in all three runs. The PD\nleg uses the PD-tutorial quantized weights on\nquay.io/ascend/vllm-ascend:v0.23.0-a3, while the single/two-node legs\nuse the official checkpoint on\nquay.io/ascend/vllm-ascend:nightly-main-a3, so the spread across\ntopologies is not attributable to the deployment shape alone.\n\n### Using lm-eval\n\nInstall lm-eval per [Using lm_eval](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/evaluation/using_lm_eval.html), then run (tutorial §7):\n\n```shell\nlm_eval \\\n--model local-completions \\\n--model_args model=/root/.cache/Eco-Tech/DeepSeek-V3.2-w8a8-mtp-QuaRot,base_url=http://127.0.0.1:8000/v1/completions,tokenized_requests=False,trust_remote_code=True \\\n--tasks gsm8k \\\n--output_path ./\n```\n\nNote: the command above keeps the tutorial's checkpoint-path `model` verbatim; when\nevaluating against a running serve tier instead, use that tier's served name\n(`deepseek_v3_2` for single/two-node, `deepseek_v3.2` behind the PD proxy).",
+    "zh": "### 使用 AISBench\n\n详见[使用 AISBench](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/evaluation/using_ais_bench.html);自行运行并记录结果(教程 §7 未发布参考数字)。\n\n在自有 Atlas 800T A3 部署上实测(2026-12-07,AISBench gsm8k 1319 题、4-shot CoT 对话模板、对话接口,batch size 16、temperature 0.6、输出限长 4096):\n单机 96.66%(1275/1319)、2 机 95.83%(1264/1319)、4 机 PD 分离(prefill 2 节点+decode 2 节点经负载均衡代理)95.91%(1265/1319);\n三场均零空输出。PD 场使用 PD 教程指定量化权重(镜像 quay.io/ascend/vllm-ascend:v0.23.0-a3),\n单机/2 机使用官方仓权重(镜像 quay.io/ascend/vllm-ascend:nightly-main-a3),\n因此跨拓扑的分数差异不能单独归因于部署形态。\n\n### 使用 lm-eval\n\n按[使用 lm_eval](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/evaluation/using_lm_eval.html) 安装后执行(教程 §7):\n\n```shell\nlm_eval \\\n--model local-completions \\\n--model_args model=/root/.cache/Eco-Tech/DeepSeek-V3.2-w8a8-mtp-QuaRot,base_url=http://127.0.0.1:8000/v1/completions,tokenized_requests=False,trust_remote_code=True \\\n--tasks gsm8k \\\n--output_path ./\n```\n\n注意:上方命令保留教程原样的检查点路径作为 `model`;若对运行中的服务档位评测,\n请改用该档位的 served 名(单机/双机 `deepseek_v3_2`,PD 代理 `deepseek_v3.2`)。"
+  },
+  "performance.accuracy": {
+    "en": "Tutorial §7 provides no published accuracy numbers for this model — run AISBench or lm-eval\nas described in the evaluation section below and record your results.\n\nFirst-party accuracy results (2026-12-07: single-node 96.66% / 2-node 95.83% / 4-node PD\n95.91%, gsm8k 1319 items) are recorded in the Accuracy section below.",
+    "zh": "教程 §7 未发布本模型的精度参考数字——按下方 evaluation 一节运行 AISBench 或 lm-eval\n并记录结果。\n\n第一方精度结果(2026-12-07:单机 96.66% / 两机 95.83% / 四机 PD 95.91%,gsm8k 1319 题)\n已记录于下方精度(accuracy)小节。"
+  },
+  "performance.benchmark": {
+    "en": "AISBench performance reference (tutorial §8):\n\n  - **Hardware**: A3-752T, 4 nodes\n  - **Deployment**: 1P1D, Prefill node: DP2+TP16, Decode node: DP8+TP4\n  - **Input/Output**: 64k/3k\n  - **Performance**: 533 tps, TPOT 32ms\n\n  vllm bench serve example (tutorial §8):\n\n  ```shell\n  export VLLM_USE_MODELSCOPE=True\n  vllm bench serve --model /root/.cache/Eco-Tech/DeepSeek-V3.2-w8a8-mtp-QuaRot --dataset-name random --random-input 200 --num-prompts 200 --request-rate 1 --save-result --result-dir ./\n  ```",
+    "zh": "AISBench 性能参考(教程 §8):\n\n  - **硬件**:A3-752T,4 节点\n  - **部署**:1P1D,prefill 节点 DP2+TP16,decode 节点 DP8+TP4\n  - **输入/输出**:64k/3k\n  - **性能**:533 tps,TPOT 32ms\n\n  vllm bench serve 示例(教程 §8):\n\n  ```shell\n  export VLLM_USE_MODELSCOPE=True\n  vllm bench serve --model /root/.cache/Eco-Tech/DeepSeek-V3.2-w8a8-mtp-QuaRot --dataset-name random --random-input 200 --num-prompts 200 --request-rate 1 --save-result --result-dir ./\n  ```"
+  },
+  "tuning": {
+    "en": "Function call is supported from v0.13.0rc1 onwards; use the latest version. See the\n[DeepSeek-V3.2 Usage Guide](https://docs.vllm.ai/projects/recipes/en/latest/DeepSeek/DeepSeek-V3_2.html#tool-calling-example)\n(tutorial §9).\n\nGeneral tuning reference: [Public Performance Tuning Documentation](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/performance_and_debug/optimization_and_tuning.html)\nand the [Feature Guide](https://docs.vllm.ai/projects/ascend/en/latest/user_guide/support_matrix/feature_matrix.html).",
+    "zh": "函数调用自 v0.13.0rc1 起支持,请使用最新版本。详见\n[DeepSeek-V3.2 使用指南](https://docs.vllm.ai/projects/recipes/en/latest/DeepSeek/DeepSeek-V3_2.html#tool-calling-example)\n(教程 §9)。\n\n通用调优参考:[公共性能调优文档](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/performance_and_debug/optimization_and_tuning.html)\n与[特性指南](https://docs.vllm.ai/projects/ascend/en/latest/user_guide/support_matrix/feature_matrix.html)。"
+  },
+  "faq": {
+    "en": "For common environment, installation, and general parameter issues, refer to the\n[Public FAQ](https://docs.vllm.ai/projects/ascend/en/latest/faqs.html). For PD-separation\ndeployment issues specifically, the tutorial also points to the Public FAQ (tutorial §5.3/§10).",
+    "zh": "常见环境、安装与通用参数问题参见[公共 FAQ](https://docs.vllm.ai/projects/ascend/en/latest/faqs.html)。PD 分离部署问题,教程同样指向公共 FAQ(教程 §5.3/§10)。"
+  },
+  "references[0].title": {
+    "en": "Official tutorial",
+    "zh": "官方教程"
+  },
+  "references[1].title": {
+    "en": "Model weights W8A8 (ModelScope)",
+    "zh": "模型权重 W8A8(ModelScope)"
+  },
+  "references[2].title": {
+    "en": "PD Disaggregation Guide (Mooncake)",
+    "zh": "PD 分离指南(Mooncake)"
+  },
+  "references[3].title": {
+    "en": "Distributed DP Server With Large-Scale Expert Parallelism",
+    "zh": "大规模专家并行的分布式 DP 服务"
+  },
+  "references[4].title": {
+    "en": "PD launcher script",
+    "zh": "PD 启动脚本"
+  },
+  "references[5].title": {
+    "en": "PD load-balance proxy example",
+    "zh": "PD 负载均衡代理示例"
+  }
+}
