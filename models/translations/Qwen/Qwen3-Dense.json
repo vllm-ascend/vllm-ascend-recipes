@@ -1,0 +1,798 @@
+{
+  "meta.title": {
+    "en": "Qwen3 Dense",
+    "zh": "Qwen3 Dense"
+  },
+  "meta.description": {
+    "en": "Single-node Ascend deployment for Qwen3 Dense 0.6B, 1.7B, 4B, 8B, 14B and 32B.",
+    "zh": "Qwen3 Dense 0.6B、1.7B、4B、8B、14B 和 32B 的昇腾单机部署配方。"
+  },
+  "overview": {
+    "en": "Select hardware and precision, then select the model size and TP configuration. All six checkpoints share this deployment guide. The default scenario uses Qwen3-0.6B BF16 on one chip.\n\nThe legacy Dense W4A8 linear scheme was removed in [vLLM Ascend #13713](https://github.com/vllm-project/vllm-ascend/pull/13713). W8A8SC-310 remains a separate Atlas 300I DUO deployment option.",
+    "zh": "先选择硬件和精度，再选择模型规模与 TP 配置。六种模型共用本部署指南，默认场景为单卡 Qwen3-0.6B BF16。\n\n任务早期列出的 Dense W4A8 线性量化已在 [vLLM Ascend #13713](https://github.com/vllm-project/vllm-ascend/pull/13713) 中移除。W8A8SC-310 仍是独立的 Atlas 300I DUO 部署选项。"
+  },
+  "weight_download[0].weight_version": {
+    "en": "Qwen3-0.6B BF16",
+    "zh": "Qwen3-0.6B BF16"
+  },
+  "weight_download[1].weight_version": {
+    "en": "Qwen3-1.7B BF16",
+    "zh": "Qwen3-1.7B BF16"
+  },
+  "weight_download[2].weight_version": {
+    "en": "Qwen3-4B BF16",
+    "zh": "Qwen3-4B BF16"
+  },
+  "weight_download[3].weight_version": {
+    "en": "Qwen3-8B BF16",
+    "zh": "Qwen3-8B BF16"
+  },
+  "weight_download[4].weight_version": {
+    "en": "Qwen3-8B W8A8SC-310",
+    "zh": "Qwen3-8B W8A8SC-310"
+  },
+  "weight_download[5].weight_version": {
+    "en": "Qwen3-14B BF16",
+    "zh": "Qwen3-14B BF16"
+  },
+  "weight_download[6].weight_version": {
+    "en": "Qwen3-14B W8A8SC-310",
+    "zh": "Qwen3-14B W8A8SC-310"
+  },
+  "weight_download[7].weight_version": {
+    "en": "Qwen3-32B BF16",
+    "zh": "Qwen3-32B BF16"
+  },
+  "weight_download[8].weight_version": {
+    "en": "Qwen3-32B W8A8",
+    "zh": "Qwen3-32B W8A8"
+  },
+  "weight_download[9].weight_version": {
+    "en": "Qwen3-32B W4A4",
+    "zh": "Qwen3-32B W4A4"
+  },
+  "weight_download[10].weight_version": {
+    "en": "Qwen3-32B W8A8SC-310",
+    "zh": "Qwen3-32B W8A8SC-310"
+  },
+  "prerequisites[0].title": {
+    "en": "Weights and devices",
+    "zh": "权重与设备"
+  },
+  "prerequisites[0].content": {
+    "en": "Set MODEL_DIR to the parent directory of downloaded checkpoints. Set NPU_COUNT to the selected scenario TP size before starting Docker. It defaults to one chip. A2 and 310P support up to four mapped devices here, and A3 supports up to eight.",
+    "zh": "将 MODEL_DIR 设置为已下载权重的父目录。启动 Docker 前将 NPU_COUNT 设置为所选场景的 TP 数，默认映射一张卡。此处 A2 和 310P 最多映射四张卡，A3 最多映射八张卡。"
+  },
+  "env_setup.pip.content": {
+    "en": "See the [installation guide](https://docs.vllm.ai/projects/ascend/en/latest/installation.html) for source installation and driver compatibility. Replace `/weights` with the weight directory when running outside Docker. For a 310P source installation, uninstall `triton-ascend` and `triton` if they were installed as dependencies.",
+    "zh": "源码安装与驱动兼容性参见[安装指南](https://docs.vllm.ai/projects/ascend/en/latest/getting_started/installation.html)。在非容器环境执行命令时，将 `/weights` 替换为实际目录。 310P 源码安装若引入了 `triton-ascend` 或 `triton`，请在启动服务之前卸载它们。"
+  },
+  "env_setup.container.A2.content": {
+    "en": "```bash\nIMAGE=quay.io/ascend/vllm-ascend:nightly-main\nMODEL_DIR=\"${MODEL_DIR:?Set MODEL_DIR to the absolute parent directory of the downloaded weights}\"\nNPU_COUNT=\"${NPU_COUNT:-1}\"\ndevice_flags=(\n  --device /dev/davinci0\n  --device /dev/davinci1\n  --device /dev/davinci2\n  --device /dev/davinci3\n)\ndevices=(\"${device_flags[@]:0:2*NPU_COUNT}\")\ndocker pull \"$IMAGE\"\ndocker run --rm -it --name qwen3-${USER} --shm-size=10g --net=host \\\n  \"${devices[@]}\" --device /dev/davinci_manager --device /dev/devmm_svm \\\n  --device /dev/hisi_hdc -v /usr/local/dcmi:/usr/local/dcmi:ro \\\n  -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi:ro \\\n  -v /usr/local/Ascend/driver/lib64:/usr/local/Ascend/driver/lib64:ro \\\n  -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info:ro \\\n  -v /etc/ascend_install.info:/etc/ascend_install.info:ro \\\n  -v \"$MODEL_DIR:/weights:ro\" \"$IMAGE\" bash\n```",
+    "zh": "```bash\nIMAGE=quay.io/ascend/vllm-ascend:nightly-main\nMODEL_DIR=\"${MODEL_DIR:?Set MODEL_DIR to the absolute parent directory of the downloaded weights}\"\nNPU_COUNT=\"${NPU_COUNT:-1}\"\ndevice_flags=(\n  --device /dev/davinci0\n  --device /dev/davinci1\n  --device /dev/davinci2\n  --device /dev/davinci3\n)\ndevices=(\"${device_flags[@]:0:2*NPU_COUNT}\")\ndocker pull \"$IMAGE\"\ndocker run --rm -it --name qwen3-${USER} --shm-size=10g --net=host \\\n  \"${devices[@]}\" --device /dev/davinci_manager --device /dev/devmm_svm \\\n  --device /dev/hisi_hdc -v /usr/local/dcmi:/usr/local/dcmi:ro \\\n  -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi:ro \\\n  -v /usr/local/Ascend/driver/lib64:/usr/local/Ascend/driver/lib64:ro \\\n  -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info:ro \\\n  -v /etc/ascend_install.info:/etc/ascend_install.info:ro \\\n  -v \"$MODEL_DIR:/weights:ro\" \"$IMAGE\" bash\n```"
+  },
+  "env_setup.container.A3.content": {
+    "en": "```bash\nIMAGE=quay.io/ascend/vllm-ascend:nightly-main-a3\nMODEL_DIR=\"${MODEL_DIR:?Set MODEL_DIR to the absolute parent directory of the downloaded weights}\"\nNPU_COUNT=\"${NPU_COUNT:-1}\"\ndevice_flags=(\n  --device /dev/davinci0\n  --device /dev/davinci1\n  --device /dev/davinci2\n  --device /dev/davinci3\n  --device /dev/davinci4\n  --device /dev/davinci5\n  --device /dev/davinci6\n  --device /dev/davinci7\n)\ndevices=(\"${device_flags[@]:0:2*NPU_COUNT}\")\ndocker pull \"$IMAGE\"\ndocker run --rm -it --name qwen3-${USER} --shm-size=10g --net=host \\\n  \"${devices[@]}\" --device /dev/davinci_manager --device /dev/devmm_svm \\\n  --device /dev/hisi_hdc -v /usr/local/dcmi:/usr/local/dcmi:ro \\\n  -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi:ro \\\n  -v /usr/local/Ascend/driver/lib64:/usr/local/Ascend/driver/lib64:ro \\\n  -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info:ro \\\n  -v /etc/ascend_install.info:/etc/ascend_install.info:ro \\\n  -v \"$MODEL_DIR:/weights:ro\" \"$IMAGE\" bash\n```",
+    "zh": "```bash\nIMAGE=quay.io/ascend/vllm-ascend:nightly-main-a3\nMODEL_DIR=\"${MODEL_DIR:?Set MODEL_DIR to the absolute parent directory of the downloaded weights}\"\nNPU_COUNT=\"${NPU_COUNT:-1}\"\ndevice_flags=(\n  --device /dev/davinci0\n  --device /dev/davinci1\n  --device /dev/davinci2\n  --device /dev/davinci3\n  --device /dev/davinci4\n  --device /dev/davinci5\n  --device /dev/davinci6\n  --device /dev/davinci7\n)\ndevices=(\"${device_flags[@]:0:2*NPU_COUNT}\")\ndocker pull \"$IMAGE\"\ndocker run --rm -it --name qwen3-${USER} --shm-size=10g --net=host \\\n  \"${devices[@]}\" --device /dev/davinci_manager --device /dev/devmm_svm \\\n  --device /dev/hisi_hdc -v /usr/local/dcmi:/usr/local/dcmi:ro \\\n  -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi:ro \\\n  -v /usr/local/Ascend/driver/lib64:/usr/local/Ascend/driver/lib64:ro \\\n  -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info:ro \\\n  -v /etc/ascend_install.info:/etc/ascend_install.info:ro \\\n  -v \"$MODEL_DIR:/weights:ro\" \"$IMAGE\" bash\n```"
+  },
+  "env_setup.container.Atlas 300I DUO.content": {
+    "en": "```bash\nIMAGE=quay.io/ascend/vllm-ascend:nightly-main-310p\nMODEL_DIR=\"${MODEL_DIR:?Set MODEL_DIR to the absolute parent directory of the downloaded weights}\"\nNPU_COUNT=\"${NPU_COUNT:-1}\"\ndevice_flags=(\n  --device /dev/davinci0\n  --device /dev/davinci1\n  --device /dev/davinci2\n  --device /dev/davinci3\n)\ndevices=(\"${device_flags[@]:0:2*NPU_COUNT}\")\ndocker pull \"$IMAGE\"\ndocker run --rm -it --name qwen3-${USER} --shm-size=10g --net=host \\\n  \"${devices[@]}\" --device /dev/davinci_manager --device /dev/devmm_svm \\\n  --device /dev/hisi_hdc -v /usr/local/dcmi:/usr/local/dcmi:ro \\\n  -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi:ro \\\n  -v /usr/local/Ascend/driver/lib64:/usr/local/Ascend/driver/lib64:ro \\\n  -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info:ro \\\n  -v /etc/ascend_install.info:/etc/ascend_install.info:ro \\\n  -v \"$MODEL_DIR:/weights:ro\" \"$IMAGE\" bash\n```",
+    "zh": "```bash\nIMAGE=quay.io/ascend/vllm-ascend:nightly-main-310p\nMODEL_DIR=\"${MODEL_DIR:?Set MODEL_DIR to the absolute parent directory of the downloaded weights}\"\nNPU_COUNT=\"${NPU_COUNT:-1}\"\ndevice_flags=(\n  --device /dev/davinci0\n  --device /dev/davinci1\n  --device /dev/davinci2\n  --device /dev/davinci3\n)\ndevices=(\"${device_flags[@]:0:2*NPU_COUNT}\")\ndocker pull \"$IMAGE\"\ndocker run --rm -it --name qwen3-${USER} --shm-size=10g --net=host \\\n  \"${devices[@]}\" --device /dev/davinci_manager --device /dev/devmm_svm \\\n  --device /dev/hisi_hdc -v /usr/local/dcmi:/usr/local/dcmi:ro \\\n  -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi:ro \\\n  -v /usr/local/Ascend/driver/lib64:/usr/local/Ascend/driver/lib64:ro \\\n  -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info:ro \\\n  -v /etc/ascend_install.info:/etc/ascend_install.info:ro \\\n  -v \"$MODEL_DIR:/weights:ro\" \"$IMAGE\" bash\n```"
+  },
+  "scenarios[0].deployment": {
+    "en": "Single-Node",
+    "zh": "Single-Node"
+  },
+  "scenarios[0].case": {
+    "en": "Qwen3-0.6B / TP1",
+    "zh": "Qwen3-0.6B / TP1"
+  },
+  "scenarios[0].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[0].steps[0].content": {
+    "en": "Use the original BF16 weights. This adapts the official Qwen3 quick start with tensor parallelism sized for this checkpoint.\n\nThe default service port is `8000`.\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0\nMODEL_PATH=Qwen/Qwen3-0.6B\nif [[ -r /weights/Qwen3-0.6B/config.json ]]; then MODEL_PATH=/weights/Qwen3-0.6B; fi\nvllm serve \"$MODEL_PATH\" --served-model-name qwen3 --dtype bfloat16 --host 127.0.0.1 --port 8000 --tensor-parallel-size 1\n```",
+    "zh": "使用原始 BF16 权重。启动方式沿用官方 Qwen3 快速入门，并按模型大小分配张量并行芯片。\n\n默认端口为 `8000`。\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0\nMODEL_PATH=Qwen/Qwen3-0.6B\nif [[ -r /weights/Qwen3-0.6B/config.json ]]; then MODEL_PATH=/weights/Qwen3-0.6B; fi\nvllm serve \"$MODEL_PATH\" --served-model-name qwen3 --dtype bfloat16 --host 127.0.0.1 --port 8000 --tensor-parallel-size 1\n```"
+  },
+  "scenarios[0].steps[1].title": {
+    "en": "Check readiness",
+    "zh": "检查服务"
+  },
+  "scenarios[0].steps[1].content": {
+    "en": "After startup, use `127.0.0.1` for `<server_ip>` and the selected port. The model list should include `qwen3`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```",
+    "zh": "启动后，将 `<server_ip>` 替换为 `127.0.0.1`，并使用启动时的端口。模型列表应包含 `qwen3`。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```"
+  },
+  "scenarios[0].steps[2].title": {
+    "en": "Send an inference request",
+    "zh": "发送推理请求"
+  },
+  "scenarios[0].steps[2].content": {
+    "en": "Expect HTTP 200 and nonempty `choices[0].message.content`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```",
+    "zh": "确认请求返回 HTTP 200，且 `choices[0].message.content` 非空。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```"
+  },
+  "scenarios[1].deployment": {
+    "en": "Single-Node",
+    "zh": "Single-Node"
+  },
+  "scenarios[1].case": {
+    "en": "Qwen3-0.6B / TP1",
+    "zh": "Qwen3-0.6B / TP1"
+  },
+  "scenarios[1].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[1].steps[0].content": {
+    "en": "Use the original BF16 weights. This adapts the official Qwen3 quick start with tensor parallelism sized for this checkpoint.\n\nThe default service port is `8000`.\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0\nMODEL_PATH=Qwen/Qwen3-0.6B\nif [[ -r /weights/Qwen3-0.6B/config.json ]]; then MODEL_PATH=/weights/Qwen3-0.6B; fi\nvllm serve \"$MODEL_PATH\" --served-model-name qwen3 --dtype bfloat16 --host 127.0.0.1 --port 8000 --tensor-parallel-size 1\n```",
+    "zh": "使用原始 BF16 权重。启动方式沿用官方 Qwen3 快速入门，并按模型大小分配张量并行芯片。\n\n默认端口为 `8000`。\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0\nMODEL_PATH=Qwen/Qwen3-0.6B\nif [[ -r /weights/Qwen3-0.6B/config.json ]]; then MODEL_PATH=/weights/Qwen3-0.6B; fi\nvllm serve \"$MODEL_PATH\" --served-model-name qwen3 --dtype bfloat16 --host 127.0.0.1 --port 8000 --tensor-parallel-size 1\n```"
+  },
+  "scenarios[1].steps[1].title": {
+    "en": "Check readiness",
+    "zh": "检查服务"
+  },
+  "scenarios[1].steps[1].content": {
+    "en": "After startup, use `127.0.0.1` for `<server_ip>` and the selected port. The model list should include `qwen3`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```",
+    "zh": "启动后，将 `<server_ip>` 替换为 `127.0.0.1`，并使用启动时的端口。模型列表应包含 `qwen3`。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```"
+  },
+  "scenarios[1].steps[2].title": {
+    "en": "Send an inference request",
+    "zh": "发送推理请求"
+  },
+  "scenarios[1].steps[2].content": {
+    "en": "Expect HTTP 200 and nonempty `choices[0].message.content`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```",
+    "zh": "确认请求返回 HTTP 200，且 `choices[0].message.content` 非空。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```"
+  },
+  "scenarios[2].deployment": {
+    "en": "Single-Node",
+    "zh": "Single-Node"
+  },
+  "scenarios[2].case": {
+    "en": "Qwen3-1.7B / TP1",
+    "zh": "Qwen3-1.7B / TP1"
+  },
+  "scenarios[2].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[2].steps[0].content": {
+    "en": "Use the original BF16 weights. This adapts the official Qwen3 quick start with tensor parallelism sized for this checkpoint.\n\nThe default service port is `8000`.\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0\nMODEL_PATH=Qwen/Qwen3-1.7B\nif [[ -r /weights/Qwen3-1.7B/config.json ]]; then MODEL_PATH=/weights/Qwen3-1.7B; fi\nvllm serve \"$MODEL_PATH\" --served-model-name qwen3 --dtype bfloat16 --host 127.0.0.1 --port 8000 --tensor-parallel-size 1\n```",
+    "zh": "使用原始 BF16 权重。启动方式沿用官方 Qwen3 快速入门，并按模型大小分配张量并行芯片。\n\n默认端口为 `8000`。\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0\nMODEL_PATH=Qwen/Qwen3-1.7B\nif [[ -r /weights/Qwen3-1.7B/config.json ]]; then MODEL_PATH=/weights/Qwen3-1.7B; fi\nvllm serve \"$MODEL_PATH\" --served-model-name qwen3 --dtype bfloat16 --host 127.0.0.1 --port 8000 --tensor-parallel-size 1\n```"
+  },
+  "scenarios[2].steps[1].title": {
+    "en": "Check readiness",
+    "zh": "检查服务"
+  },
+  "scenarios[2].steps[1].content": {
+    "en": "After startup, use `127.0.0.1` for `<server_ip>` and the selected port. The model list should include `qwen3`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```",
+    "zh": "启动后，将 `<server_ip>` 替换为 `127.0.0.1`，并使用启动时的端口。模型列表应包含 `qwen3`。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```"
+  },
+  "scenarios[2].steps[2].title": {
+    "en": "Send an inference request",
+    "zh": "发送推理请求"
+  },
+  "scenarios[2].steps[2].content": {
+    "en": "Expect HTTP 200 and nonempty `choices[0].message.content`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```",
+    "zh": "确认请求返回 HTTP 200，且 `choices[0].message.content` 非空。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```"
+  },
+  "scenarios[3].deployment": {
+    "en": "Single-Node",
+    "zh": "Single-Node"
+  },
+  "scenarios[3].case": {
+    "en": "Qwen3-1.7B / TP1",
+    "zh": "Qwen3-1.7B / TP1"
+  },
+  "scenarios[3].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[3].steps[0].content": {
+    "en": "Use the original BF16 weights. This adapts the official Qwen3 quick start with tensor parallelism sized for this checkpoint.\n\nThe default service port is `8000`.\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0\nMODEL_PATH=Qwen/Qwen3-1.7B\nif [[ -r /weights/Qwen3-1.7B/config.json ]]; then MODEL_PATH=/weights/Qwen3-1.7B; fi\nvllm serve \"$MODEL_PATH\" --served-model-name qwen3 --dtype bfloat16 --host 127.0.0.1 --port 8000 --tensor-parallel-size 1\n```",
+    "zh": "使用原始 BF16 权重。启动方式沿用官方 Qwen3 快速入门，并按模型大小分配张量并行芯片。\n\n默认端口为 `8000`。\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0\nMODEL_PATH=Qwen/Qwen3-1.7B\nif [[ -r /weights/Qwen3-1.7B/config.json ]]; then MODEL_PATH=/weights/Qwen3-1.7B; fi\nvllm serve \"$MODEL_PATH\" --served-model-name qwen3 --dtype bfloat16 --host 127.0.0.1 --port 8000 --tensor-parallel-size 1\n```"
+  },
+  "scenarios[3].steps[1].title": {
+    "en": "Check readiness",
+    "zh": "检查服务"
+  },
+  "scenarios[3].steps[1].content": {
+    "en": "After startup, use `127.0.0.1` for `<server_ip>` and the selected port. The model list should include `qwen3`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```",
+    "zh": "启动后，将 `<server_ip>` 替换为 `127.0.0.1`，并使用启动时的端口。模型列表应包含 `qwen3`。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```"
+  },
+  "scenarios[3].steps[2].title": {
+    "en": "Send an inference request",
+    "zh": "发送推理请求"
+  },
+  "scenarios[3].steps[2].content": {
+    "en": "Expect HTTP 200 and nonempty `choices[0].message.content`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```",
+    "zh": "确认请求返回 HTTP 200，且 `choices[0].message.content` 非空。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```"
+  },
+  "scenarios[4].deployment": {
+    "en": "Single-Node",
+    "zh": "Single-Node"
+  },
+  "scenarios[4].case": {
+    "en": "Qwen3-4B / TP1",
+    "zh": "Qwen3-4B / TP1"
+  },
+  "scenarios[4].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[4].steps[0].content": {
+    "en": "Use the original BF16 weights. This adapts the official Qwen3 quick start with tensor parallelism sized for this checkpoint.\n\nThe default service port is `8000`.\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0\nMODEL_PATH=Qwen/Qwen3-4B\nif [[ -r /weights/Qwen3-4B/config.json ]]; then MODEL_PATH=/weights/Qwen3-4B; fi\nvllm serve \"$MODEL_PATH\" --served-model-name qwen3 --dtype bfloat16 --host 127.0.0.1 --port 8000 --tensor-parallel-size 1\n```",
+    "zh": "使用原始 BF16 权重。启动方式沿用官方 Qwen3 快速入门，并按模型大小分配张量并行芯片。\n\n默认端口为 `8000`。\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0\nMODEL_PATH=Qwen/Qwen3-4B\nif [[ -r /weights/Qwen3-4B/config.json ]]; then MODEL_PATH=/weights/Qwen3-4B; fi\nvllm serve \"$MODEL_PATH\" --served-model-name qwen3 --dtype bfloat16 --host 127.0.0.1 --port 8000 --tensor-parallel-size 1\n```"
+  },
+  "scenarios[4].steps[1].title": {
+    "en": "Check readiness",
+    "zh": "检查服务"
+  },
+  "scenarios[4].steps[1].content": {
+    "en": "After startup, use `127.0.0.1` for `<server_ip>` and the selected port. The model list should include `qwen3`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```",
+    "zh": "启动后，将 `<server_ip>` 替换为 `127.0.0.1`，并使用启动时的端口。模型列表应包含 `qwen3`。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```"
+  },
+  "scenarios[4].steps[2].title": {
+    "en": "Send an inference request",
+    "zh": "发送推理请求"
+  },
+  "scenarios[4].steps[2].content": {
+    "en": "Expect HTTP 200 and nonempty `choices[0].message.content`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```",
+    "zh": "确认请求返回 HTTP 200，且 `choices[0].message.content` 非空。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```"
+  },
+  "scenarios[5].deployment": {
+    "en": "Single-Node",
+    "zh": "Single-Node"
+  },
+  "scenarios[5].case": {
+    "en": "Qwen3-4B / TP1",
+    "zh": "Qwen3-4B / TP1"
+  },
+  "scenarios[5].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[5].steps[0].content": {
+    "en": "Use the original BF16 weights. This adapts the official Qwen3 quick start with tensor parallelism sized for this checkpoint.\n\nThe default service port is `8000`.\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0\nMODEL_PATH=Qwen/Qwen3-4B\nif [[ -r /weights/Qwen3-4B/config.json ]]; then MODEL_PATH=/weights/Qwen3-4B; fi\nvllm serve \"$MODEL_PATH\" --served-model-name qwen3 --dtype bfloat16 --host 127.0.0.1 --port 8000 --tensor-parallel-size 1\n```",
+    "zh": "使用原始 BF16 权重。启动方式沿用官方 Qwen3 快速入门，并按模型大小分配张量并行芯片。\n\n默认端口为 `8000`。\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0\nMODEL_PATH=Qwen/Qwen3-4B\nif [[ -r /weights/Qwen3-4B/config.json ]]; then MODEL_PATH=/weights/Qwen3-4B; fi\nvllm serve \"$MODEL_PATH\" --served-model-name qwen3 --dtype bfloat16 --host 127.0.0.1 --port 8000 --tensor-parallel-size 1\n```"
+  },
+  "scenarios[5].steps[1].title": {
+    "en": "Check readiness",
+    "zh": "检查服务"
+  },
+  "scenarios[5].steps[1].content": {
+    "en": "After startup, use `127.0.0.1` for `<server_ip>` and the selected port. The model list should include `qwen3`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```",
+    "zh": "启动后，将 `<server_ip>` 替换为 `127.0.0.1`，并使用启动时的端口。模型列表应包含 `qwen3`。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```"
+  },
+  "scenarios[5].steps[2].title": {
+    "en": "Send an inference request",
+    "zh": "发送推理请求"
+  },
+  "scenarios[5].steps[2].content": {
+    "en": "Expect HTTP 200 and nonempty `choices[0].message.content`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```",
+    "zh": "确认请求返回 HTTP 200，且 `choices[0].message.content` 非空。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```"
+  },
+  "scenarios[6].deployment": {
+    "en": "Single-Node",
+    "zh": "Single-Node"
+  },
+  "scenarios[6].case": {
+    "en": "Qwen3-8B / TP1",
+    "zh": "Qwen3-8B / TP1"
+  },
+  "scenarios[6].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[6].steps[0].content": {
+    "en": "Use the original BF16 weights. This adapts the official Qwen3 quick start with tensor parallelism sized for this checkpoint.\n\nThe default service port is `8000`.\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0\nMODEL_PATH=Qwen/Qwen3-8B\nif [[ -r /weights/Qwen3-8B/config.json ]]; then MODEL_PATH=/weights/Qwen3-8B; fi\nvllm serve \"$MODEL_PATH\" --served-model-name qwen3 --dtype bfloat16 --host 127.0.0.1 --port 8000 --tensor-parallel-size 1\n```",
+    "zh": "使用原始 BF16 权重。启动方式沿用官方 Qwen3 快速入门，并按模型大小分配张量并行芯片。\n\n默认端口为 `8000`。\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0\nMODEL_PATH=Qwen/Qwen3-8B\nif [[ -r /weights/Qwen3-8B/config.json ]]; then MODEL_PATH=/weights/Qwen3-8B; fi\nvllm serve \"$MODEL_PATH\" --served-model-name qwen3 --dtype bfloat16 --host 127.0.0.1 --port 8000 --tensor-parallel-size 1\n```"
+  },
+  "scenarios[6].steps[1].title": {
+    "en": "Check readiness",
+    "zh": "检查服务"
+  },
+  "scenarios[6].steps[1].content": {
+    "en": "After startup, use `127.0.0.1` for `<server_ip>` and the selected port. The model list should include `qwen3`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```",
+    "zh": "启动后，将 `<server_ip>` 替换为 `127.0.0.1`，并使用启动时的端口。模型列表应包含 `qwen3`。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```"
+  },
+  "scenarios[6].steps[2].title": {
+    "en": "Send an inference request",
+    "zh": "发送推理请求"
+  },
+  "scenarios[6].steps[2].content": {
+    "en": "Expect HTTP 200 and nonempty `choices[0].message.content`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```",
+    "zh": "确认请求返回 HTTP 200，且 `choices[0].message.content` 非空。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```"
+  },
+  "scenarios[7].deployment": {
+    "en": "Single-Node",
+    "zh": "Single-Node"
+  },
+  "scenarios[7].case": {
+    "en": "Qwen3-8B / TP1",
+    "zh": "Qwen3-8B / TP1"
+  },
+  "scenarios[7].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[7].steps[0].content": {
+    "en": "Use the original BF16 weights. This adapts the official Qwen3 quick start with tensor parallelism sized for this checkpoint.\n\nThe default service port is `8000`.\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0\nMODEL_PATH=Qwen/Qwen3-8B\nif [[ -r /weights/Qwen3-8B/config.json ]]; then MODEL_PATH=/weights/Qwen3-8B; fi\nvllm serve \"$MODEL_PATH\" --served-model-name qwen3 --dtype bfloat16 --host 127.0.0.1 --port 8000 --tensor-parallel-size 1\n```",
+    "zh": "使用原始 BF16 权重。启动方式沿用官方 Qwen3 快速入门，并按模型大小分配张量并行芯片。\n\n默认端口为 `8000`。\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0\nMODEL_PATH=Qwen/Qwen3-8B\nif [[ -r /weights/Qwen3-8B/config.json ]]; then MODEL_PATH=/weights/Qwen3-8B; fi\nvllm serve \"$MODEL_PATH\" --served-model-name qwen3 --dtype bfloat16 --host 127.0.0.1 --port 8000 --tensor-parallel-size 1\n```"
+  },
+  "scenarios[7].steps[1].title": {
+    "en": "Check readiness",
+    "zh": "检查服务"
+  },
+  "scenarios[7].steps[1].content": {
+    "en": "After startup, use `127.0.0.1` for `<server_ip>` and the selected port. The model list should include `qwen3`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```",
+    "zh": "启动后，将 `<server_ip>` 替换为 `127.0.0.1`，并使用启动时的端口。模型列表应包含 `qwen3`。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```"
+  },
+  "scenarios[7].steps[2].title": {
+    "en": "Send an inference request",
+    "zh": "发送推理请求"
+  },
+  "scenarios[7].steps[2].content": {
+    "en": "Expect HTTP 200 and nonempty `choices[0].message.content`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```",
+    "zh": "确认请求返回 HTTP 200，且 `choices[0].message.content` 非空。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```"
+  },
+  "scenarios[8].deployment": {
+    "en": "Single-Node",
+    "zh": "Single-Node"
+  },
+  "scenarios[8].case": {
+    "en": "Qwen3-8B / TP1",
+    "zh": "Qwen3-8B / TP1"
+  },
+  "scenarios[8].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[8].steps[0].content": {
+    "en": "Use the shard directory for the selected TP size. The 310P profile uses FP16, preserves the tutorial's graph capture sizes, and disables prefix caching and npugraph_ex.\n\nThe default service port is `8080`.\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0\n\nvllm serve /weights/Qwen3-8B-w8a8sc-310-vllm/TP1/Qwen3-8B-w8a8sc-310-vllm-tp1 \\\n    --host 127.0.0.1 \\\n    --port 8080 \\\n    --tensor-parallel-size 1 \\\n    --gpu-memory-utilization 0.90 \\\n    --max-num-seqs 32 \\\n    --served-model-name qwen3 \\\n    --dtype float16 \\\n    --additional-config '{\"ascend_compilation_config\": {\"enable_npugraph_ex\":false}}' \\\n    --compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\", \"cudagraph_capture_sizes\": [1,2,4,8,16,32]}' \\\n    --quantization ascend \\\n    --max-model-len 20480 \\\n    --no-enable-prefix-caching \\\n    --load-format sharded_state\n```",
+    "zh": "使用与 TP 一致的分片权重目录。310P 使用 FP16，保留教程的图捕获批大小，并关闭前缀缓存和 npugraph_ex。\n\n默认端口为 `8080`。\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0\n\nvllm serve /weights/Qwen3-8B-w8a8sc-310-vllm/TP1/Qwen3-8B-w8a8sc-310-vllm-tp1 \\\n    --host 127.0.0.1 \\\n    --port 8080 \\\n    --tensor-parallel-size 1 \\\n    --gpu-memory-utilization 0.90 \\\n    --max-num-seqs 32 \\\n    --served-model-name qwen3 \\\n    --dtype float16 \\\n    --additional-config '{\"ascend_compilation_config\": {\"enable_npugraph_ex\":false}}' \\\n    --compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\", \"cudagraph_capture_sizes\": [1,2,4,8,16,32]}' \\\n    --quantization ascend \\\n    --max-model-len 20480 \\\n    --no-enable-prefix-caching \\\n    --load-format sharded_state\n```"
+  },
+  "scenarios[8].steps[1].title": {
+    "en": "Check readiness",
+    "zh": "检查服务"
+  },
+  "scenarios[8].steps[1].content": {
+    "en": "After startup, use `127.0.0.1` for `<server_ip>` and the selected port. The model list should include `qwen3`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```",
+    "zh": "启动后，将 `<server_ip>` 替换为 `127.0.0.1`，并使用启动时的端口。模型列表应包含 `qwen3`。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```"
+  },
+  "scenarios[8].steps[2].title": {
+    "en": "Send an inference request",
+    "zh": "发送推理请求"
+  },
+  "scenarios[8].steps[2].content": {
+    "en": "Expect HTTP 200 and nonempty `choices[0].message.content`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```",
+    "zh": "确认请求返回 HTTP 200，且 `choices[0].message.content` 非空。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```"
+  },
+  "scenarios[9].deployment": {
+    "en": "Single-Node",
+    "zh": "Single-Node"
+  },
+  "scenarios[9].case": {
+    "en": "Qwen3-14B / TP1",
+    "zh": "Qwen3-14B / TP1"
+  },
+  "scenarios[9].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[9].steps[0].content": {
+    "en": "Use the original BF16 weights. This adapts the official Qwen3 quick start with tensor parallelism sized for this checkpoint.\n\nThe default service port is `8000`.\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0\nMODEL_PATH=Qwen/Qwen3-14B\nif [[ -r /weights/Qwen3-14B/config.json ]]; then MODEL_PATH=/weights/Qwen3-14B; fi\nvllm serve \"$MODEL_PATH\" --served-model-name qwen3 --dtype bfloat16 --host 127.0.0.1 --port 8000 --tensor-parallel-size 1\n```",
+    "zh": "使用原始 BF16 权重。启动方式沿用官方 Qwen3 快速入门，并按模型大小分配张量并行芯片。\n\n默认端口为 `8000`。\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0\nMODEL_PATH=Qwen/Qwen3-14B\nif [[ -r /weights/Qwen3-14B/config.json ]]; then MODEL_PATH=/weights/Qwen3-14B; fi\nvllm serve \"$MODEL_PATH\" --served-model-name qwen3 --dtype bfloat16 --host 127.0.0.1 --port 8000 --tensor-parallel-size 1\n```"
+  },
+  "scenarios[9].steps[1].title": {
+    "en": "Check readiness",
+    "zh": "检查服务"
+  },
+  "scenarios[9].steps[1].content": {
+    "en": "After startup, use `127.0.0.1` for `<server_ip>` and the selected port. The model list should include `qwen3`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```",
+    "zh": "启动后，将 `<server_ip>` 替换为 `127.0.0.1`，并使用启动时的端口。模型列表应包含 `qwen3`。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```"
+  },
+  "scenarios[9].steps[2].title": {
+    "en": "Send an inference request",
+    "zh": "发送推理请求"
+  },
+  "scenarios[9].steps[2].content": {
+    "en": "Expect HTTP 200 and nonempty `choices[0].message.content`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```",
+    "zh": "确认请求返回 HTTP 200，且 `choices[0].message.content` 非空。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```"
+  },
+  "scenarios[10].deployment": {
+    "en": "Single-Node",
+    "zh": "Single-Node"
+  },
+  "scenarios[10].case": {
+    "en": "Qwen3-14B / TP1",
+    "zh": "Qwen3-14B / TP1"
+  },
+  "scenarios[10].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[10].steps[0].content": {
+    "en": "Use the original BF16 weights. This adapts the official Qwen3 quick start with tensor parallelism sized for this checkpoint.\n\nThe default service port is `8000`.\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0\nMODEL_PATH=Qwen/Qwen3-14B\nif [[ -r /weights/Qwen3-14B/config.json ]]; then MODEL_PATH=/weights/Qwen3-14B; fi\nvllm serve \"$MODEL_PATH\" --served-model-name qwen3 --dtype bfloat16 --host 127.0.0.1 --port 8000 --tensor-parallel-size 1\n```",
+    "zh": "使用原始 BF16 权重。启动方式沿用官方 Qwen3 快速入门，并按模型大小分配张量并行芯片。\n\n默认端口为 `8000`。\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0\nMODEL_PATH=Qwen/Qwen3-14B\nif [[ -r /weights/Qwen3-14B/config.json ]]; then MODEL_PATH=/weights/Qwen3-14B; fi\nvllm serve \"$MODEL_PATH\" --served-model-name qwen3 --dtype bfloat16 --host 127.0.0.1 --port 8000 --tensor-parallel-size 1\n```"
+  },
+  "scenarios[10].steps[1].title": {
+    "en": "Check readiness",
+    "zh": "检查服务"
+  },
+  "scenarios[10].steps[1].content": {
+    "en": "After startup, use `127.0.0.1` for `<server_ip>` and the selected port. The model list should include `qwen3`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```",
+    "zh": "启动后，将 `<server_ip>` 替换为 `127.0.0.1`，并使用启动时的端口。模型列表应包含 `qwen3`。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```"
+  },
+  "scenarios[10].steps[2].title": {
+    "en": "Send an inference request",
+    "zh": "发送推理请求"
+  },
+  "scenarios[10].steps[2].content": {
+    "en": "Expect HTTP 200 and nonempty `choices[0].message.content`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```",
+    "zh": "确认请求返回 HTTP 200，且 `choices[0].message.content` 非空。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```"
+  },
+  "scenarios[11].deployment": {
+    "en": "Single-Node",
+    "zh": "Single-Node"
+  },
+  "scenarios[11].case": {
+    "en": "Qwen3-14B / TP1",
+    "zh": "Qwen3-14B / TP1"
+  },
+  "scenarios[11].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[11].steps[0].content": {
+    "en": "Use the shard directory for the selected TP size. The 310P profile uses FP16, preserves the tutorial's graph capture sizes, and disables prefix caching and npugraph_ex.\n\nThe default service port is `8080`.\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0\n\nvllm serve /weights/Qwen3-14B-w8a8sc-310-vllm/TP1/Qwen3-14B-w8a8sc-310-vllm-tp1 \\\n    --host 127.0.0.1 \\\n    --port 8080 \\\n    --tensor-parallel-size 1 \\\n    --gpu-memory-utilization 0.90 \\\n    --max-num-seqs 16 \\\n    --served-model-name qwen3 \\\n    --dtype float16 \\\n    --additional-config '{\"ascend_compilation_config\": {\"enable_npugraph_ex\":false}}' \\\n    --compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\", \"cudagraph_capture_sizes\": [1,2,4,8,16]}' \\\n    --quantization ascend \\\n    --max-model-len 20480 \\\n    --no-enable-prefix-caching \\\n    --load-format sharded_state\n```",
+    "zh": "使用与 TP 一致的分片权重目录。310P 使用 FP16，保留教程的图捕获批大小，并关闭前缀缓存和 npugraph_ex。\n\n默认端口为 `8080`。\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0\n\nvllm serve /weights/Qwen3-14B-w8a8sc-310-vllm/TP1/Qwen3-14B-w8a8sc-310-vllm-tp1 \\\n    --host 127.0.0.1 \\\n    --port 8080 \\\n    --tensor-parallel-size 1 \\\n    --gpu-memory-utilization 0.90 \\\n    --max-num-seqs 16 \\\n    --served-model-name qwen3 \\\n    --dtype float16 \\\n    --additional-config '{\"ascend_compilation_config\": {\"enable_npugraph_ex\":false}}' \\\n    --compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\", \"cudagraph_capture_sizes\": [1,2,4,8,16]}' \\\n    --quantization ascend \\\n    --max-model-len 20480 \\\n    --no-enable-prefix-caching \\\n    --load-format sharded_state\n```"
+  },
+  "scenarios[11].steps[1].title": {
+    "en": "Check readiness",
+    "zh": "检查服务"
+  },
+  "scenarios[11].steps[1].content": {
+    "en": "After startup, use `127.0.0.1` for `<server_ip>` and the selected port. The model list should include `qwen3`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```",
+    "zh": "启动后，将 `<server_ip>` 替换为 `127.0.0.1`，并使用启动时的端口。模型列表应包含 `qwen3`。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```"
+  },
+  "scenarios[11].steps[2].title": {
+    "en": "Send an inference request",
+    "zh": "发送推理请求"
+  },
+  "scenarios[11].steps[2].content": {
+    "en": "Expect HTTP 200 and nonempty `choices[0].message.content`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```",
+    "zh": "确认请求返回 HTTP 200，且 `choices[0].message.content` 非空。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```"
+  },
+  "scenarios[12].deployment": {
+    "en": "Single-Node",
+    "zh": "Single-Node"
+  },
+  "scenarios[12].case": {
+    "en": "Qwen3-32B / TP2",
+    "zh": "Qwen3-32B / TP2"
+  },
+  "scenarios[12].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[12].steps[0].content": {
+    "en": "Use the original BF16 weights. This adapts the official Qwen3 quick start with tensor parallelism sized for this checkpoint.\n\nThe default service port is `8000`.\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0,1\nMODEL_PATH=Qwen/Qwen3-32B\nif [[ -r /weights/Qwen3-32B/config.json ]]; then MODEL_PATH=/weights/Qwen3-32B; fi\nvllm serve \"$MODEL_PATH\" --served-model-name qwen3 --dtype bfloat16 --host 127.0.0.1 --port 8000 --tensor-parallel-size 2 --distributed-executor-backend mp\n```",
+    "zh": "使用原始 BF16 权重。启动方式沿用官方 Qwen3 快速入门，并按模型大小分配张量并行芯片。\n\n默认端口为 `8000`。\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0,1\nMODEL_PATH=Qwen/Qwen3-32B\nif [[ -r /weights/Qwen3-32B/config.json ]]; then MODEL_PATH=/weights/Qwen3-32B; fi\nvllm serve \"$MODEL_PATH\" --served-model-name qwen3 --dtype bfloat16 --host 127.0.0.1 --port 8000 --tensor-parallel-size 2 --distributed-executor-backend mp\n```"
+  },
+  "scenarios[12].steps[1].title": {
+    "en": "Check readiness",
+    "zh": "检查服务"
+  },
+  "scenarios[12].steps[1].content": {
+    "en": "After startup, use `127.0.0.1` for `<server_ip>` and the selected port. The model list should include `qwen3`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```",
+    "zh": "启动后，将 `<server_ip>` 替换为 `127.0.0.1`，并使用启动时的端口。模型列表应包含 `qwen3`。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```"
+  },
+  "scenarios[12].steps[2].title": {
+    "en": "Send an inference request",
+    "zh": "发送推理请求"
+  },
+  "scenarios[12].steps[2].content": {
+    "en": "Expect HTTP 200 and nonempty `choices[0].message.content`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```",
+    "zh": "确认请求返回 HTTP 200，且 `choices[0].message.content` 非空。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```"
+  },
+  "scenarios[13].deployment": {
+    "en": "Single-Node",
+    "zh": "Single-Node"
+  },
+  "scenarios[13].case": {
+    "en": "Qwen3-32B / TP4",
+    "zh": "Qwen3-32B / TP4"
+  },
+  "scenarios[13].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[13].steps[0].content": {
+    "en": "Use the Qwen3-32B-W8A8 checkpoint from ModelScope with the Ascend quantization plugin.\n\nThe default service port is `8000`.\n\n```bash\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nvllm serve /weights/Qwen3-32B-W8A8 \\\n    --host 127.0.0.1 \\\n    --served-model-name qwen3 \\\n    --trust-remote-code \\\n    --quantization ascend \\\n    --distributed-executor-backend \"mp\" \\\n    --tensor-parallel-size 4 \\\n    --max-model-len 5500 \\\n    --max-num-batched-tokens 40960 \\\n    --compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\"}' \\\n    --port 8000 \\\n    --gpu-memory-utilization 0.9\n```",
+    "zh": "使用 ModelScope 的 Qwen3-32B-W8A8 权重和 Ascend 量化插件。\n\n默认端口为 `8000`。\n\n```bash\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nvllm serve /weights/Qwen3-32B-W8A8 \\\n    --host 127.0.0.1 \\\n    --served-model-name qwen3 \\\n    --trust-remote-code \\\n    --quantization ascend \\\n    --distributed-executor-backend \"mp\" \\\n    --tensor-parallel-size 4 \\\n    --max-model-len 5500 \\\n    --max-num-batched-tokens 40960 \\\n    --compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\"}' \\\n    --port 8000 \\\n    --gpu-memory-utilization 0.9\n```"
+  },
+  "scenarios[13].steps[1].title": {
+    "en": "Check readiness",
+    "zh": "检查服务"
+  },
+  "scenarios[13].steps[1].content": {
+    "en": "After startup, use `127.0.0.1` for `<server_ip>` and the selected port. The model list should include `qwen3`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```",
+    "zh": "启动后，将 `<server_ip>` 替换为 `127.0.0.1`，并使用启动时的端口。模型列表应包含 `qwen3`。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```"
+  },
+  "scenarios[13].steps[2].title": {
+    "en": "Send an inference request",
+    "zh": "发送推理请求"
+  },
+  "scenarios[13].steps[2].content": {
+    "en": "Expect HTTP 200 and nonempty `choices[0].message.content`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```",
+    "zh": "确认请求返回 HTTP 200，且 `choices[0].message.content` 非空。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```"
+  },
+  "scenarios[14].deployment": {
+    "en": "Single-Node",
+    "zh": "Single-Node"
+  },
+  "scenarios[14].case": {
+    "en": "Qwen3-32B / TP4",
+    "zh": "Qwen3-32B / TP4"
+  },
+  "scenarios[14].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[14].steps[0].content": {
+    "en": "Use the Qwen3-32B-W8A8 checkpoint from ModelScope with the Ascend quantization plugin.\n\nThe default service port is `8000`.\n\n```bash\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nvllm serve /weights/Qwen3-32B-W8A8 \\\n    --host 127.0.0.1 \\\n    --served-model-name qwen3 \\\n    --trust-remote-code \\\n    --quantization ascend \\\n    --distributed-executor-backend \"mp\" \\\n    --tensor-parallel-size 4 \\\n    --max-model-len 5500 \\\n    --max-num-batched-tokens 40960 \\\n    --compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\"}' \\\n    --port 8000 \\\n    --gpu-memory-utilization 0.9\n```",
+    "zh": "使用 ModelScope 的 Qwen3-32B-W8A8 权重和 Ascend 量化插件。\n\n默认端口为 `8000`。\n\n```bash\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nvllm serve /weights/Qwen3-32B-W8A8 \\\n    --host 127.0.0.1 \\\n    --served-model-name qwen3 \\\n    --trust-remote-code \\\n    --quantization ascend \\\n    --distributed-executor-backend \"mp\" \\\n    --tensor-parallel-size 4 \\\n    --max-model-len 5500 \\\n    --max-num-batched-tokens 40960 \\\n    --compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\"}' \\\n    --port 8000 \\\n    --gpu-memory-utilization 0.9\n```"
+  },
+  "scenarios[14].steps[1].title": {
+    "en": "Check readiness",
+    "zh": "检查服务"
+  },
+  "scenarios[14].steps[1].content": {
+    "en": "After startup, use `127.0.0.1` for `<server_ip>` and the selected port. The model list should include `qwen3`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```",
+    "zh": "启动后，将 `<server_ip>` 替换为 `127.0.0.1`，并使用启动时的端口。模型列表应包含 `qwen3`。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```"
+  },
+  "scenarios[14].steps[2].title": {
+    "en": "Send an inference request",
+    "zh": "发送推理请求"
+  },
+  "scenarios[14].steps[2].content": {
+    "en": "Expect HTTP 200 and nonempty `choices[0].message.content`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```",
+    "zh": "确认请求返回 HTTP 200，且 `choices[0].message.content` 非空。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```"
+  },
+  "scenarios[15].deployment": {
+    "en": "Single-Node",
+    "zh": "Single-Node"
+  },
+  "scenarios[15].case": {
+    "en": "Qwen3-32B / TP2",
+    "zh": "Qwen3-32B / TP2"
+  },
+  "scenarios[15].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[15].steps[0].content": {
+    "en": "Use the Qwen3-32B-W4A4 checkpoint from ModelScope with the Ascend quantization plugin.\n\nThe default service port is `8004`.\n\n```bash\nexport HCCL_BUFFSIZE=1024\nexport ASCEND_RT_VISIBLE_DEVICES=0,1\nvllm serve /weights/Qwen3-32B-W4A4 \\\n    --port 8004 \\\n    --data-parallel-size 1 \\\n    --tensor-parallel-size 2 \\\n    --host 127.0.0.1 \\\n    --served-model-name qwen3 \\\n    --distributed-executor-backend \"mp\" \\\n    --max-model-len 40960 \\\n    --max-num-batched-tokens 16384 \\\n    --max-num-seqs 64 \\\n    --trust-remote-code \\\n    --gpu-memory-utilization 0.9 \\\n    --quantization ascend \\\n    --compilation-config '{\"cudagraph_capture_sizes\": [64]}' \\\n    --additional-config '{\"ascend_compilation_config\": {\"fuse_norm_quant\": false}}'\n```",
+    "zh": "使用 ModelScope 的 Qwen3-32B-W4A4 权重和 Ascend 量化插件。\n\n默认端口为 `8004`。\n\n```bash\nexport HCCL_BUFFSIZE=1024\nexport ASCEND_RT_VISIBLE_DEVICES=0,1\nvllm serve /weights/Qwen3-32B-W4A4 \\\n    --port 8004 \\\n    --data-parallel-size 1 \\\n    --tensor-parallel-size 2 \\\n    --host 127.0.0.1 \\\n    --served-model-name qwen3 \\\n    --distributed-executor-backend \"mp\" \\\n    --max-model-len 40960 \\\n    --max-num-batched-tokens 16384 \\\n    --max-num-seqs 64 \\\n    --trust-remote-code \\\n    --gpu-memory-utilization 0.9 \\\n    --quantization ascend \\\n    --compilation-config '{\"cudagraph_capture_sizes\": [64]}' \\\n    --additional-config '{\"ascend_compilation_config\": {\"fuse_norm_quant\": false}}'\n```"
+  },
+  "scenarios[15].steps[1].title": {
+    "en": "Check readiness",
+    "zh": "检查服务"
+  },
+  "scenarios[15].steps[1].content": {
+    "en": "After startup, use `127.0.0.1` for `<server_ip>` and the selected port. The model list should include `qwen3`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```",
+    "zh": "启动后，将 `<server_ip>` 替换为 `127.0.0.1`，并使用启动时的端口。模型列表应包含 `qwen3`。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```"
+  },
+  "scenarios[15].steps[2].title": {
+    "en": "Send an inference request",
+    "zh": "发送推理请求"
+  },
+  "scenarios[15].steps[2].content": {
+    "en": "Expect HTTP 200 and nonempty `choices[0].message.content`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```",
+    "zh": "确认请求返回 HTTP 200，且 `choices[0].message.content` 非空。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```"
+  },
+  "scenarios[16].deployment": {
+    "en": "Single-Node",
+    "zh": "Single-Node"
+  },
+  "scenarios[16].case": {
+    "en": "Qwen3-32B / TP2",
+    "zh": "Qwen3-32B / TP2"
+  },
+  "scenarios[16].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[16].steps[0].content": {
+    "en": "Use the Qwen3-32B-W4A4 checkpoint from ModelScope with the Ascend quantization plugin.\n\nThe default service port is `8004`.\n\n```bash\nexport HCCL_BUFFSIZE=1024\nexport ASCEND_RT_VISIBLE_DEVICES=0,1\nvllm serve /weights/Qwen3-32B-W4A4 \\\n    --port 8004 \\\n    --data-parallel-size 1 \\\n    --tensor-parallel-size 2 \\\n    --host 127.0.0.1 \\\n    --served-model-name qwen3 \\\n    --distributed-executor-backend \"mp\" \\\n    --max-model-len 40960 \\\n    --max-num-batched-tokens 16384 \\\n    --max-num-seqs 64 \\\n    --trust-remote-code \\\n    --gpu-memory-utilization 0.9 \\\n    --quantization ascend \\\n    --compilation-config '{\"cudagraph_capture_sizes\": [64]}' \\\n    --additional-config '{\"ascend_compilation_config\": {\"fuse_norm_quant\": false}}'\n```",
+    "zh": "使用 ModelScope 的 Qwen3-32B-W4A4 权重和 Ascend 量化插件。\n\n默认端口为 `8004`。\n\n```bash\nexport HCCL_BUFFSIZE=1024\nexport ASCEND_RT_VISIBLE_DEVICES=0,1\nvllm serve /weights/Qwen3-32B-W4A4 \\\n    --port 8004 \\\n    --data-parallel-size 1 \\\n    --tensor-parallel-size 2 \\\n    --host 127.0.0.1 \\\n    --served-model-name qwen3 \\\n    --distributed-executor-backend \"mp\" \\\n    --max-model-len 40960 \\\n    --max-num-batched-tokens 16384 \\\n    --max-num-seqs 64 \\\n    --trust-remote-code \\\n    --gpu-memory-utilization 0.9 \\\n    --quantization ascend \\\n    --compilation-config '{\"cudagraph_capture_sizes\": [64]}' \\\n    --additional-config '{\"ascend_compilation_config\": {\"fuse_norm_quant\": false}}'\n```"
+  },
+  "scenarios[16].steps[1].title": {
+    "en": "Check readiness",
+    "zh": "检查服务"
+  },
+  "scenarios[16].steps[1].content": {
+    "en": "After startup, use `127.0.0.1` for `<server_ip>` and the selected port. The model list should include `qwen3`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```",
+    "zh": "启动后，将 `<server_ip>` 替换为 `127.0.0.1`，并使用启动时的端口。模型列表应包含 `qwen3`。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```"
+  },
+  "scenarios[16].steps[2].title": {
+    "en": "Send an inference request",
+    "zh": "发送推理请求"
+  },
+  "scenarios[16].steps[2].content": {
+    "en": "Expect HTTP 200 and nonempty `choices[0].message.content`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```",
+    "zh": "确认请求返回 HTTP 200，且 `choices[0].message.content` 非空。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```"
+  },
+  "scenarios[17].deployment": {
+    "en": "Single-Node",
+    "zh": "Single-Node"
+  },
+  "scenarios[17].case": {
+    "en": "Qwen3-32B / High Throughput",
+    "zh": "Qwen3-32B / High Throughput"
+  },
+  "scenarios[17].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[17].steps[0].content": {
+    "en": "Uses the original tutorial’s tuned A3 settings, with the removed weight-prefetch option omitted.\n\nThe default service port is `8000`.\n\n```bash\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\n\nvllm serve /weights/Qwen3-32B-W8A8 \\\n    --served-model-name qwen3 \\\n    --trust-remote-code \\\n    --distributed-executor-backend \"mp\" \\\n    --tensor-parallel-size 4 \\\n    --max-model-len 5500 \\\n    --max-num-batched-tokens 40960 \\\n    --no-enable-prefix-caching \\\n    --quantization ascend \\\n    --compilation-config '{\"cudagraph_mode\":\"FULL_DECODE_ONLY\",\"cudagraph_capture_sizes\":[4,8,64,72,76,80,96,100,120,140,144,160,192,216,240,252,288,320,336,360,384,400,408,416,420,432,480,540,576,600]}' \\\n    --additional-config '{\"pa_shape_list\":[32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134,135,136,137,138,139,140,141,142,143,144,145,146,147,148,149,150,151,152,153,154,155,156,157,158,159,160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215,216,217,218,219,220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235,236,237,238,239,240,241,242,243,244,245,246,247,248,249,250,251,252,253,254,255,256]}' \\\n    --host 127.0.0.1 \\\n    --port 8000 \\\n    --block-size 128 \\\n    --gpu-memory-utilization 0.9\n```",
+    "zh": "沿用原教程 A3 调优参数，移除当前 main 已不支持的权重预取选项。\n\n默认端口为 `8000`。\n\n```bash\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\n\nvllm serve /weights/Qwen3-32B-W8A8 \\\n    --served-model-name qwen3 \\\n    --trust-remote-code \\\n    --distributed-executor-backend \"mp\" \\\n    --tensor-parallel-size 4 \\\n    --max-model-len 5500 \\\n    --max-num-batched-tokens 40960 \\\n    --no-enable-prefix-caching \\\n    --quantization ascend \\\n    --compilation-config '{\"cudagraph_mode\":\"FULL_DECODE_ONLY\",\"cudagraph_capture_sizes\":[4,8,64,72,76,80,96,100,120,140,144,160,192,216,240,252,288,320,336,360,384,400,408,416,420,432,480,540,576,600]}' \\\n    --additional-config '{\"pa_shape_list\":[32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134,135,136,137,138,139,140,141,142,143,144,145,146,147,148,149,150,151,152,153,154,155,156,157,158,159,160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215,216,217,218,219,220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235,236,237,238,239,240,241,242,243,244,245,246,247,248,249,250,251,252,253,254,255,256]}' \\\n    --host 127.0.0.1 \\\n    --port 8000 \\\n    --block-size 128 \\\n    --gpu-memory-utilization 0.9\n```"
+  },
+  "scenarios[17].steps[1].title": {
+    "en": "Check readiness",
+    "zh": "检查服务"
+  },
+  "scenarios[17].steps[1].content": {
+    "en": "After startup, use `127.0.0.1` for `<server_ip>` and the selected port. The model list should include `qwen3`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```",
+    "zh": "启动后，将 `<server_ip>` 替换为 `127.0.0.1`，并使用启动时的端口。模型列表应包含 `qwen3`。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```"
+  },
+  "scenarios[17].steps[2].title": {
+    "en": "Send an inference request",
+    "zh": "发送推理请求"
+  },
+  "scenarios[17].steps[2].content": {
+    "en": "Expect HTTP 200 and nonempty `choices[0].message.content`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```",
+    "zh": "确认请求返回 HTTP 200，且 `choices[0].message.content` 非空。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```"
+  },
+  "scenarios[18].deployment": {
+    "en": "Single-Node",
+    "zh": "Single-Node"
+  },
+  "scenarios[18].case": {
+    "en": "Qwen3-32B / Long Context",
+    "zh": "Qwen3-32B / Long Context"
+  },
+  "scenarios[18].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[18].steps[0].content": {
+    "en": "Uses the original tutorial’s tuned A3 settings, with the removed weight-prefetch option omitted. Replace `your_eagle3_model_path` with the mounted path of a compatible Qwen3-32B Eagle3 draft checkpoint.\n\nThe default service port is `8000`.\n\n```bash\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\n\nvllm serve /weights/Qwen3-32B-W8A8 \\\n    --host 127.0.0.1 \\\n    --port 8000 \\\n    --served-model-name qwen3 \\\n    --trust-remote-code \\\n    --seed 1024 \\\n    --max-model-len 135000 \\\n    --max-num-batched-tokens 40960 \\\n    --tensor-parallel-size 4 \\\n    --distributed-executor-backend \"mp\" \\\n    --no-enable-prefix-caching \\\n    --speculative-config '{\"method\": \"eagle3\", \"model\":\"your_eagle3_model_path\", \"num_speculative_tokens\": 3}' \\\n    --compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\"}' \\\n    --hf-overrides '{\"rope_parameters\": {\"rope_type\":\"yarn\",\"rope_theta\":1000000,\"factor\":4,\"original_max_position_embeddings\":131072}}' \\\n    --gpu-memory-utilization 0.9 \\\n    --quantization ascend\n```",
+    "zh": "沿用原教程 A3 调优参数，移除当前 main 已不支持的权重预取选项。 将 `your_eagle3_model_path` 替换为已挂载、与 Qwen3-32B 兼容的 Eagle3 草稿模型路径。\n\n默认端口为 `8000`。\n\n```bash\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\n\nvllm serve /weights/Qwen3-32B-W8A8 \\\n    --host 127.0.0.1 \\\n    --port 8000 \\\n    --served-model-name qwen3 \\\n    --trust-remote-code \\\n    --seed 1024 \\\n    --max-model-len 135000 \\\n    --max-num-batched-tokens 40960 \\\n    --tensor-parallel-size 4 \\\n    --distributed-executor-backend \"mp\" \\\n    --no-enable-prefix-caching \\\n    --speculative-config '{\"method\": \"eagle3\", \"model\":\"your_eagle3_model_path\", \"num_speculative_tokens\": 3}' \\\n    --compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\"}' \\\n    --hf-overrides '{\"rope_parameters\": {\"rope_type\":\"yarn\",\"rope_theta\":1000000,\"factor\":4,\"original_max_position_embeddings\":131072}}' \\\n    --gpu-memory-utilization 0.9 \\\n    --quantization ascend\n```"
+  },
+  "scenarios[18].steps[1].title": {
+    "en": "Check readiness",
+    "zh": "检查服务"
+  },
+  "scenarios[18].steps[1].content": {
+    "en": "After startup, use `127.0.0.1` for `<server_ip>` and the selected port. The model list should include `qwen3`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```",
+    "zh": "启动后，将 `<server_ip>` 替换为 `127.0.0.1`，并使用启动时的端口。模型列表应包含 `qwen3`。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```"
+  },
+  "scenarios[18].steps[2].title": {
+    "en": "Send an inference request",
+    "zh": "发送推理请求"
+  },
+  "scenarios[18].steps[2].content": {
+    "en": "Expect HTTP 200 and nonempty `choices[0].message.content`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```",
+    "zh": "确认请求返回 HTTP 200，且 `choices[0].message.content` 非空。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```"
+  },
+  "scenarios[19].deployment": {
+    "en": "Single-Node",
+    "zh": "Single-Node"
+  },
+  "scenarios[19].case": {
+    "en": "Qwen3-32B / Low Latency",
+    "zh": "Qwen3-32B / Low Latency"
+  },
+  "scenarios[19].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[19].steps[0].content": {
+    "en": "Uses the original tutorial’s tuned A3 settings, with the removed weight-prefetch option omitted. Replace `your_eagle3_model_path` with the mounted path of a compatible Qwen3-32B Eagle3 draft checkpoint.\n\nThe default service port is `8000`.\n\n```bash\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\n\nvllm serve /weights/Qwen3-32B-W8A8 \\\n    --host 127.0.0.1 \\\n    --served-model-name qwen3 \\\n    --trust-remote-code \\\n    --distributed-executor-backend \"mp\" \\\n    --tensor-parallel-size 8 \\\n    --max-model-len 5500 \\\n    --max-num-batched-tokens 40960 \\\n    --no-enable-prefix-caching \\\n    --quantization ascend \\\n    --compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\",\"cudagraph_capture_sizes\":[1,2,4,8,16,32,64,72,76,80,96,100,120,140,144,160,192,216,240,252,288,320,336,360,384,400,408,416,420,432,480,540,576,600]}' \\\n    --speculative-config '{\"method\": \"eagle3\", \"model\":\"your_eagle3_model_path\", \"enforce_eager\": true, \"num_speculative_tokens\": 3}' \\\n    --port 8000 \\\n    --block-size 128 \\\n    --gpu-memory-utilization 0.9\n```",
+    "zh": "沿用原教程 A3 调优参数，移除当前 main 已不支持的权重预取选项。 将 `your_eagle3_model_path` 替换为已挂载、与 Qwen3-32B 兼容的 Eagle3 草稿模型路径。\n\n默认端口为 `8000`。\n\n```bash\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\n\nvllm serve /weights/Qwen3-32B-W8A8 \\\n    --host 127.0.0.1 \\\n    --served-model-name qwen3 \\\n    --trust-remote-code \\\n    --distributed-executor-backend \"mp\" \\\n    --tensor-parallel-size 8 \\\n    --max-model-len 5500 \\\n    --max-num-batched-tokens 40960 \\\n    --no-enable-prefix-caching \\\n    --quantization ascend \\\n    --compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\",\"cudagraph_capture_sizes\":[1,2,4,8,16,32,64,72,76,80,96,100,120,140,144,160,192,216,240,252,288,320,336,360,384,400,408,416,420,432,480,540,576,600]}' \\\n    --speculative-config '{\"method\": \"eagle3\", \"model\":\"your_eagle3_model_path\", \"enforce_eager\": true, \"num_speculative_tokens\": 3}' \\\n    --port 8000 \\\n    --block-size 128 \\\n    --gpu-memory-utilization 0.9\n```"
+  },
+  "scenarios[19].steps[1].title": {
+    "en": "Check readiness",
+    "zh": "检查服务"
+  },
+  "scenarios[19].steps[1].content": {
+    "en": "After startup, use `127.0.0.1` for `<server_ip>` and the selected port. The model list should include `qwen3`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```",
+    "zh": "启动后，将 `<server_ip>` 替换为 `127.0.0.1`，并使用启动时的端口。模型列表应包含 `qwen3`。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```"
+  },
+  "scenarios[19].steps[2].title": {
+    "en": "Send an inference request",
+    "zh": "发送推理请求"
+  },
+  "scenarios[19].steps[2].content": {
+    "en": "Expect HTTP 200 and nonempty `choices[0].message.content`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```",
+    "zh": "确认请求返回 HTTP 200，且 `choices[0].message.content` 非空。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```"
+  },
+  "scenarios[20].deployment": {
+    "en": "Single-Node",
+    "zh": "Single-Node"
+  },
+  "scenarios[20].case": {
+    "en": "Qwen3-32B / TP4",
+    "zh": "Qwen3-32B / TP4"
+  },
+  "scenarios[20].steps[0].title": {
+    "en": "Start the server",
+    "zh": "启动服务"
+  },
+  "scenarios[20].steps[0].content": {
+    "en": "Use the shard directory for the selected TP size. The 310P profile uses FP16, preserves the tutorial's graph capture sizes, and disables prefix caching and npugraph_ex.\n\nThe default service port is `8080`.\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3\n\nvllm serve /weights/Qwen3-32B-w8a8sc-310-vllm/TP4/Qwen3-32B-w8a8sc-310-vllm-tp4 \\\n    --host 127.0.0.1 \\\n    --port 8080 \\\n    --tensor-parallel-size 4 \\\n    --gpu-memory-utilization 0.90 \\\n    --max-num-seqs 32 \\\n    --served-model-name qwen3 \\\n    --dtype float16 \\\n    --additional-config '{\"ascend_compilation_config\": {\"enable_npugraph_ex\":false}}' \\\n    --compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\", \"cudagraph_capture_sizes\": [16,32]}' \\\n    --quantization ascend \\\n    --max-model-len 20480 \\\n    --no-enable-prefix-caching \\\n    --load-format sharded_state\n```",
+    "zh": "使用与 TP 一致的分片权重目录。310P 使用 FP16，保留教程的图捕获批大小，并关闭前缀缓存和 npugraph_ex。\n\n默认端口为 `8080`。\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3\n\nvllm serve /weights/Qwen3-32B-w8a8sc-310-vllm/TP4/Qwen3-32B-w8a8sc-310-vllm-tp4 \\\n    --host 127.0.0.1 \\\n    --port 8080 \\\n    --tensor-parallel-size 4 \\\n    --gpu-memory-utilization 0.90 \\\n    --max-num-seqs 32 \\\n    --served-model-name qwen3 \\\n    --dtype float16 \\\n    --additional-config '{\"ascend_compilation_config\": {\"enable_npugraph_ex\":false}}' \\\n    --compilation-config '{\"cudagraph_mode\": \"FULL_DECODE_ONLY\", \"cudagraph_capture_sizes\": [16,32]}' \\\n    --quantization ascend \\\n    --max-model-len 20480 \\\n    --no-enable-prefix-caching \\\n    --load-format sharded_state\n```"
+  },
+  "scenarios[20].steps[1].title": {
+    "en": "Check readiness",
+    "zh": "检查服务"
+  },
+  "scenarios[20].steps[1].content": {
+    "en": "After startup, use `127.0.0.1` for `<server_ip>` and the selected port. The model list should include `qwen3`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```",
+    "zh": "启动后，将 `<server_ip>` 替换为 `127.0.0.1`，并使用启动时的端口。模型列表应包含 `qwen3`。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/health\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/models\n```"
+  },
+  "scenarios[20].steps[2].title": {
+    "en": "Send an inference request",
+    "zh": "发送推理请求"
+  },
+  "scenarios[20].steps[2].content": {
+    "en": "Expect HTTP 200 and nonempty `choices[0].message.content`.\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```",
+    "zh": "确认请求返回 HTTP 200，且 `choices[0].message.content` 非空。\n\n```bash\ncurl -sS --fail-with-body http://<server_ip>:<port>/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"qwen3\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France?\"}],\"temperature\":0.6,\"top_p\":0.95,\"top_k\":20,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}'\n```"
+  },
+  "evaluation.accuracy.content": {
+    "en": "Configure `vllm_api_general_chat.py` using the [AISBench guide](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/evaluation/using_ais_bench.html). Set the local model path, service port and model alias `qwen3`. The tutorial uses batch size 32, maximum output 32768, temperature 0.6, top_k 20, top_p 0.95, and extract_non_reasoning_content. Keep the output limit within the server's context budget.\n\n```bash\nais_bench --models vllm_api_general_chat --datasets aime2025_gen_0_shot_chat_prompt --debug\n```",
+    "zh": "按 [AISBench 指南](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/evaluation/using_ais_bench.html) 配置 `vllm_api_general_chat.py`，使用本地权重路径、服务端口和模型名称 `qwen3`。教程使用 batch_size=32、max_out_len=32768、temperature=0.6、top_k=20、top_p=0.95 和 extract_non_reasoning_content。输出长度须适配服务上下文。\n\n```bash\nais_bench --models vllm_api_general_chat --datasets aime2025_gen_0_shot_chat_prompt --debug\n```"
+  },
+  "evaluation.performance.content": {
+    "en": "Point the AISBench streaming config `vllm_api_stream_chat.py` at the same service. The tutorial uses batch size 90, maximum output 1500, temperature 0 and ignore_eos=True. Record request and output-token throughput, mean and P99 TTFT/TPOT. Match checkpoint, hardware, input/output lengths and concurrency before comparing runs.\n\n```bash\nais_bench --models vllm_api_stream_chat --datasets gsm8k_gen_0_shot_cot_str_perf --debug --summarizer default_perf --mode perf --num-prompts 360\n```\n\n```bash\nvllm bench serve --model \"$WEIGHT_PATH\" --served-model-name qwen3 --port \"$PORT\" --dataset-name random --random-input-len 200 --num-prompts 200 --request-rate 1 --save-result --result-dir .\n```",
+    "zh": "将 AISBench 流式接口配置 `vllm_api_stream_chat.py` 指向同一服务。教程使用 batch_size=90、max_out_len=1500、temperature=0 和 ignore_eos=True。记录请求吞吐、输出 token 吞吐、平均和 P99 TTFT/TPOT。比较前固定权重、硬件、输入输出长度和并发。\n\n```bash\nais_bench --models vllm_api_stream_chat --datasets gsm8k_gen_0_shot_cot_str_perf --debug --summarizer default_perf --mode perf --num-prompts 360\n```\n\n```bash\nvllm bench serve --model \"$WEIGHT_PATH\" --served-model-name qwen3 --port \"$PORT\" --dataset-name random --random-input-len 200 --num-prompts 200 --request-rate 1 --save-result --result-dir .\n```"
+  },
+  "references[0].title": {
+    "en": "vLLM Ascend Qwen3 Dense tutorial",
+    "zh": "vLLM Ascend Qwen3 Dense 教程"
+  },
+  "references[1].title": {
+    "en": "Official Qwen3 model card",
+    "zh": "Qwen3 官方模型卡"
+  },
+  "references[2].title": {
+    "en": "vLLM Ascend quick start",
+    "zh": "vLLM Ascend 快速入门"
+  },
+  "references[3].title": {
+    "en": "Official Qwen3 model card",
+    "zh": "Qwen3 官方模型卡"
+  },
+  "references[4].title": {
+    "en": "Official Qwen3 model card",
+    "zh": "Qwen3 官方模型卡"
+  },
+  "references[5].title": {
+    "en": "Official Qwen3 model card",
+    "zh": "Qwen3 官方模型卡"
+  },
+  "references[6].title": {
+    "en": "Official Qwen3 model card",
+    "zh": "Qwen3 官方模型卡"
+  },
+  "references[7].title": {
+    "en": "Official Qwen3 model card",
+    "zh": "Qwen3 官方模型卡"
+  },
+  "scenario_selector_labels.case": {
+    "en": "Model / Configuration",
+    "zh": "模型 / 配置"
+  }
+}
