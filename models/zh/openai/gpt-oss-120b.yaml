@@ -1,0 +1,383 @@
+meta:
+  title: "gpt-oss-120b"
+  slug: "gpt-oss-120b"
+  provider: "OpenAI"
+  description: "OpenAI gpt-oss-120b MoE 推理模型（总参数 120B / 激活参数 5.1B），使用 BF16 权重在 Atlas 800I A3 与 Atlas 800I A2 上部署。"
+  date_added: "2026-12-09"
+  difficulty: intermediate
+  tasks:
+    - text
+  performance_headline: "Atlas 800I A3 BF16 TP4 + EP + FULL_DECODE_ONLY ACLGraph；MMLU 89.50（教程参考值）"
+  related_recipes: []
+  hardware:
+    atlas_800_a3: experimental
+    atlas_800_a2: experimental
+
+model:
+  model_id: "unsloth/gpt-oss-120b-BF16"
+  min_vllm_version: "0.23.0"
+  architecture: moe
+  parameter_count: "120B"
+  active_parameters: "5.1B"
+  context_length: 131072
+  modality: text
+  base_args:
+    - "--served-model-name"
+    - "gpt-oss-120b-bf16"
+    - "--trust-remote-code"
+  base_env:
+    VLLM_USE_MODELSCOPE: "True"
+    HCCL_OP_EXPANSION_MODE: "AIV"
+    HCCL_BUFFSIZE: "512"
+    NPU_MEMORY_FRACTION: "0.95"
+    OMP_PROC_BIND: "false"
+    VLLM_USE_V1: "1"
+    TASK_QUEUE_ENABLE: "1"
+    OMP_NUM_THREADS: "1"
+  docker_image:
+    atlas_800_a3: "quay.io/ascend/vllm-ascend:v0.23.0.post1-a3"
+    atlas_800_a2: "quay.io/ascend/vllm-ascend:v0.23.0.post1"
+  nightly_required: false
+  install:
+    pip: false
+    docker:
+      command: "docker pull quay.io/ascend/vllm-ascend:v0.23.0.post1-a3"
+      note: "Atlas 800I A3 请使用 v0.23.0.post1-a3 镜像，Atlas 800I A2 请使用 v0.23.0.post1 镜像；完整设备挂载参数参见下方“环境准备”部分。"
+
+features:
+  expert_parallel:
+    label: "专家并行（EP）"
+    description: "将 128 个 MoE 专家分布到多个并行卡上（基线启动命令已默认开启）。"
+    args:
+      - "--enable-expert-parallel"
+  tool_calling:
+    label: "工具调用"
+    description: "启用 OpenAI harmony 工具调用解析器与自动工具选择（继承自上游 vLLM gpt-oss recipe，未在 v0.23.0.post1 昇腾教程中验证）。"
+    args:
+      - "--tool-call-parser"
+      - "openai"
+      - "--enable-auto-tool-choice"
+
+opt_in_features:
+  - tool_calling
+
+variants:
+  default:
+    precision: BF16
+    vram_minimum_gb: 288
+    description: "官方 vLLM-Ascend 教程使用的 BF16 反量化权重（unsloth/gpt-oss-120b-BF16，73 个分片，约 234 GB / 217.6 GiB）。"
+
+compatible_strategies:
+  - single_node_A3
+  - single_node_A2
+
+hardware_overrides: {}
+strategy_overrides: {}
+dependencies: []
+guide: ""
+
+config_params:
+  max_model_len:
+    default: 4096
+    type: number
+    description: "单条请求的输入与输出总长度上限。"
+  max_num_batched_tokens:
+    default: 4096
+    type: number
+    description: "单个调度步可处理的最大 token 数。"
+  max_num_seqs:
+    default: 4
+    type: number
+    description: "每个 DP 组允许并发处理的最大请求数；调整该值时需同步更新或移除 --compilation-config 中的 cudagraph_capture_sizes。"
+  gpu_memory_utilization:
+    default: 0.9
+    type: number
+    description: "分配给模型权重、激活与 KV 缓存的 NPU HBM 显存比例。"
+  port:
+    default: 8000
+    type: number
+    description: "OpenAI 兼容 API 服务监听端口。"
+
+overview: |-
+  `gpt-oss-120b` 是 OpenAI 发布的开放权重推理模型，采用稀疏专家混合（MoE）Transformer 架构，总参数量 120B（128 个专家、每 token 激活 4 个专家，激活参数约 5.1B），结合交替滑动窗口注意力与带 attention sinks 的全注意力机制，支持 131,072 上下文长度。模型经由大规模蒸馏与强化学习训练，具备出色的智能体能力（深度研究浏览、Python 工具执行及开发者自定义函数调用），并以 Apache 2.0 许可证开源。
+
+  **已废弃。** vLLM-Ascend 自 `v0.30.0` 起已停止维护 `gpt-oss-120b`，`main` 分支教程现指向 `v0.23.0` 历史版本文档。本部署方案的全部命令与参考指标均迁移自 `v0.23.0.post1` 教程，使用 BF16 权重（`unsloth/gpt-oss-120b-BF16`）与 `v0.23.0.post1` Docker 镜像；请将其作为历史配置参考，而非 `v0.30.0+` 受支持版本。
+
+weight_download:
+  - weight_version: BF16
+    sources:
+      - source: HuggingFace
+        url: https://huggingface.co/unsloth/gpt-oss-120b-BF16
+        command: |-
+          ```bash
+          pip install -U huggingface_hub
+          hf download unsloth/gpt-oss-120b-BF16
+          ```
+      - source: ModelScope
+        url: https://www.modelscope.cn/models/unsloth/gpt-oss-120b-BF16
+        command: |-
+          ```bash
+          pip install modelscope
+          modelscope download --model unsloth/gpt-oss-120b-BF16
+          ```
+
+prerequisites:
+  - title: 硬件要求
+    content: |-
+      - `gpt-oss-120b`（BF16 版本，`unsloth/gpt-oss-120b-BF16`，73 个分片，约 234 GB / 217.6 GiB）：需要 1 台 Atlas 800I A3（64GB × 16）节点或 1 台 Atlas 800I A2（64GB × 8）节点。
+      - 教程在 64 GB 单卡上使用 4 卡部署（`TP=4` + `--enable-expert-parallel`，单卡权重约 54.4 GiB）。
+      - 单卡 32 GB 的 Atlas 800I A2（910B4，8 卡总显存 256 GB）低于 288 GB BF16 显存预算，不支持本 BF16 部署方案；请使用 64 GB 单卡的 Atlas 800I A2 或 Atlas 800I A3 节点。
+  - title: 提前下载 Tiktoken 编码文件（可选避坑步骤）
+    content: |-
+      在离线或网络受限环境中，若遇到 `openai_harmony` 下载词表失败（`openai_harmony.HarmonyError: error downloading or loading vocab file`），可提前将 tiktoken 编码文件下载到固定的绝对路径（如 `/workspace/tiktoken_encodings`）并设置 `TIKTOKEN_ENCODINGS_BASE` 环境变量后再启动 `vllm serve`（详见 [openai/harmony#35](https://github.com/openai/harmony/issues/35)）：
+
+      ```bash
+      mkdir -p /workspace/tiktoken_encodings
+      wget -O /workspace/tiktoken_encodings/o200k_base.tiktoken "https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken"
+      wget -O /workspace/tiktoken_encodings/cl100k_base.tiktoken "https://openaipublic.blob.core.windows.net/encodings/cl100k_base.tiktoken"
+      export TIKTOKEN_ENCODINGS_BASE=/workspace/tiktoken_encodings
+      ```
+
+env_setup:
+  container:
+    A3:
+      content: |-
+        拉取并启动官方一体化 vLLM-Ascend A3 镜像（`quay.io/ascend/vllm-ascend:v0.23.0.post1-a3`）。请提前将模型权重下载至 `/root/.cache`。容器默认工作目录为 `/workspace`，vLLM 与 vLLM-Ascend 源码位于 `/vllm-workspace` 并以可编辑开发模式安装。
+
+        ```bash
+        export IMAGE=quay.io/ascend/vllm-ascend:v0.23.0.post1-a3
+        docker pull $IMAGE
+
+        docker run --rm \
+            --name vllm-ascend-env \
+            --shm-size=1g \
+            --net=host \
+            --device /dev/davinci0 \
+            --device /dev/davinci1 \
+            --device /dev/davinci2 \
+            --device /dev/davinci3 \
+            --device /dev/davinci_manager \
+            --device /dev/devmm_svm \
+            --device /dev/hisi_hdc \
+            -v /usr/local/dcmi:/usr/local/dcmi \
+            -v /usr/local/Ascend/driver/tools/hccn_tool:/usr/local/Ascend/driver/tools/hccn_tool \
+            -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \
+            -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \
+            -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info \
+            -v /etc/ascend_install.info:/etc/ascend_install.info \
+            -v /root/.cache:/root/.cache \
+            -it $IMAGE bash
+        ```
+    A2:
+      content: |-
+        在 Atlas 800I A2（64GB × 8）节点上拉取并启动官方一体化 vLLM-Ascend A2 镜像（`quay.io/ascend/vllm-ascend:v0.23.0.post1`）。教程 TP=4 场景挂载 `/dev/davinci0` 至 `/dev/davinci3`（如需使用全部 8 卡可扩展挂载至 `/dev/davinci7`）。
+
+        ```bash
+        export IMAGE=quay.io/ascend/vllm-ascend:v0.23.0.post1
+        docker pull $IMAGE
+
+        docker run --rm \
+            --name vllm-ascend-env \
+            --shm-size=1g \
+            --net=host \
+            --device /dev/davinci0 \
+            --device /dev/davinci1 \
+            --device /dev/davinci2 \
+            --device /dev/davinci3 \
+            --device /dev/davinci_manager \
+            --device /dev/devmm_svm \
+            --device /dev/hisi_hdc \
+            -v /usr/local/dcmi:/usr/local/dcmi \
+            -v /usr/local/Ascend/driver/tools/hccn_tool:/usr/local/Ascend/driver/tools/hccn_tool \
+            -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \
+            -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \
+            -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info \
+            -v /etc/ascend_install.info:/etc/ascend_install.info \
+            -v /root/.cache:/root/.cache \
+            -it $IMAGE bash
+        ```
+  pip:
+    content: |-
+      推荐优先使用上述预构建 Docker 镜像。如需从源码构建安装 `vllm-ascend`，请参考官方[安装文档](https://docs.vllm.ai/projects/ascend/zh-cn/latest/installation.html)。
+
+scenarios:
+  - npu: Atlas 800I A3
+    precision: BF16
+    deployment: 单节点
+    case: 单节点 TP4 EP（A3）
+    tags:
+      - a3-single
+    strategy: single_node_A3
+    steps:
+      - title: 启动服务
+        content: |-
+          在 1 台 Atlas 800I A3（64GB × 16）节点上使用 4 张卡启动 `unsloth/gpt-oss-120b-BF16`，启用 TP=4、专家并行以及 `FULL_DECODE_ONLY` ACLGraph 图模式。若尚未设置 `TIKTOKEN_ENCODINGS_BASE` 且当前目录存在 `${PWD}/tiktoken_encodings`，脚本会自动导出该环境变量。
+
+          ```bash
+          export VLLM_USE_MODELSCOPE=True
+          export HCCL_OP_EXPANSION_MODE="AIV"
+          export HCCL_BUFFSIZE=512
+          export NPU_MEMORY_FRACTION=0.95
+          export ASCEND_RT_VISIBLE_DEVICES="${ASCEND_RT_VISIBLE_DEVICES:-0,1,2,3}"
+          export OMP_PROC_BIND=false
+          export VLLM_USE_V1=1
+          export TASK_QUEUE_ENABLE=1
+          export OMP_NUM_THREADS=1
+          if [ -z "${TIKTOKEN_ENCODINGS_BASE:-}" ] && [ -d "${PWD}/tiktoken_encodings" ]; then
+            export TIKTOKEN_ENCODINGS_BASE="${PWD}/tiktoken_encodings"
+          fi
+
+          vllm serve unsloth/gpt-oss-120b-BF16 \
+            --served-model-name gpt-oss-120b-bf16 \
+            --port {{port}} \
+            --trust-remote-code \
+            --max-num-seqs {{max_num_seqs}} \
+            --gpu-memory-utilization {{gpu_memory_utilization}} \
+            --tensor-parallel-size 4 \
+            --max-model-len {{max_model_len}} \
+            --max-num-batched-tokens {{max_num_batched_tokens}} \
+            --enable-expert-parallel \
+            --compilation-config '{"cudagraph_mode": "FULL_DECODE_ONLY", "cudagraph_capture_sizes": [1, 2, 3, 4]}'
+          ```
+      - title: 验证服务
+        content: |-
+          待服务打印 `Application startup complete.` 后，发送对话补全请求验证：
+
+          ```bash
+          curl http://<server_ip>:<port>/v1/chat/completions \
+            -H "Content-Type: application/json" \
+            -d '{
+              "model": "gpt-oss-120b-bf16",
+              "messages": [{"role": "user", "content": "who are you"}]
+            }'
+          ```
+  - npu: Atlas 800I A2
+    precision: BF16
+    deployment: 单节点
+    case: 单节点 TP4 EP（A2 64GB）
+    tags:
+      - a2-single
+    strategy: single_node_A2
+    steps:
+      - title: 启动服务
+        content: |-
+          在 1 台 Atlas 800I A2（64GB × 8）节点上沿用教程的 4 卡 TP=4 与专家并行方案启动 `unsloth/gpt-oss-120b-BF16`（单卡权重约 54.4 GiB）。该方案要求 64 GB 单卡；32 GB 单卡的 Atlas 800I A2（910B4）显存不足以加载 BF16 权重。
+
+          ```bash
+          export VLLM_USE_MODELSCOPE=True
+          export HCCL_OP_EXPANSION_MODE="AIV"
+          export HCCL_BUFFSIZE=512
+          export NPU_MEMORY_FRACTION=0.95
+          export ASCEND_RT_VISIBLE_DEVICES="${ASCEND_RT_VISIBLE_DEVICES:-0,1,2,3}"
+          export OMP_PROC_BIND=false
+          export VLLM_USE_V1=1
+          export TASK_QUEUE_ENABLE=1
+          export OMP_NUM_THREADS=1
+          if [ -z "${TIKTOKEN_ENCODINGS_BASE:-}" ] && [ -d "${PWD}/tiktoken_encodings" ]; then
+            export TIKTOKEN_ENCODINGS_BASE="${PWD}/tiktoken_encodings"
+          fi
+
+          vllm serve unsloth/gpt-oss-120b-BF16 \
+            --served-model-name gpt-oss-120b-bf16 \
+            --port {{port}} \
+            --trust-remote-code \
+            --max-num-seqs {{max_num_seqs}} \
+            --gpu-memory-utilization {{gpu_memory_utilization}} \
+            --tensor-parallel-size 4 \
+            --max-model-len {{max_model_len}} \
+            --max-num-batched-tokens {{max_num_batched_tokens}} \
+            --enable-expert-parallel \
+            --compilation-config '{"cudagraph_mode": "FULL_DECODE_ONLY", "cudagraph_capture_sizes": [1, 2, 3, 4]}'
+          ```
+      - title: 验证服务
+        content: |-
+          向 A2 服务发送相同的对话补全请求验证：
+
+          ```bash
+          curl http://<server_ip>:<port>/v1/chat/completions \
+            -H "Content-Type: application/json" \
+            -d '{
+              "model": "gpt-oss-120b-bf16",
+              "messages": [{"role": "user", "content": "who are you"}]
+            }'
+          ```
+
+verification: |-
+  待 API 服务输出 `Application startup complete.` 后，可通过 `GET /v1/models` 确认模型就绪并发送对话补全请求。预期返回 HTTP 200 且响应包含非空 `choices` 数组。
+
+  ```bash
+  curl http://<server_ip>:<port>/v1/chat/completions \
+    -H "Content-Type: application/json" \
+    -d '{
+      "model": "gpt-oss-120b-bf16",
+      "messages": [{"role": "user", "content": "who are you"}]
+    }'
+  ```
+
+performance:
+  accuracy: |-
+    完整精度评估流程请参考[使用 AISBench](https://docs.vllm.ai/projects/ascend/zh-cn/latest/developer_guide/evaluation/using_ais_bench.html)。以下为官方 `v0.23.0` 教程提供的 `gpt-oss-120b-bf16` 参考结果：
+
+    | 数据集 | 版本 | 指标 | 模式 | vllm-api-general-chat |
+    | ------ | ---- | ---- | ---- | --------------------- |
+    | mmlu | - | accuracy | gen | 89.50 |
+  benchmark: |-
+    性能评测方法请参考[使用 AISBench 进行性能评估](https://docs.vllm.ai/projects/ascend/zh-cn/latest/developer_guide/evaluation/using_ais_bench.html#execute-performance-evaluation)或 [vLLM Benchmark](https://docs.vllm.ai/en/latest/benchmarking/)（包含 `latency`、`serve`、`throughput` 三个子命令）。
+
+    教程中的在线服务基准测试示例（补充 `--served-model-name gpt-oss-120b-bf16` 以匹配服务端的 `--served-model-name`，若修改了服务端口请同步传入 `--port <port>`）：
+
+    ```bash
+    export VLLM_USE_MODELSCOPE=True
+
+    vllm bench serve \
+      --model unsloth/gpt-oss-120b-BF16 \
+      --served-model-name gpt-oss-120b-bf16 \
+      --dataset-name random \
+      --random-input 200 \
+      --num-prompts 200 \
+      --request-rate 1 \
+      --save-result \
+      --result-dir ./
+    ```
+
+tuning: |-
+  教程中核心启动参数说明如下：
+
+  - `--tensor-parallel-size`：张量并行（TP）卡数。
+  - `--max-model-len`：单条请求的输入与输出最大上下文长度。
+  - `--max-num-seqs`：每个 DP 组允许并发处理的最大请求数；超出限制的请求会进入等待队列并计入 TTFT/TPOT，性能测试时建议满足 `--max-num-seqs * --data-parallel-size >= 实际总并发数`。
+  - `--max-num-batched-tokens`：单调度步可处理的最大 token 数。vLLM V1 默认启用 ChunkPrefill / SplitFuse，超长输入会按此阈值分块，且优先调度 decode 请求；增大该值可降低整体延迟，但会增加激活显存压力。
+  - `--gpu-memory-utilization`：用于模型执行与 KV 缓存的 HBM 显存比例（默认 `0.9`），可用 KV 缓存按 `--gpu-memory-utilization * HBM 大小 - 预热峰值显存占用` 计算；由于实际推理时的 EP 负载可能与预热阶段不同，设置过高容易导致 OOM。
+  - `--compilation-config`：控制 ACLGraph 图模式捕获，其中 `cudagraph_mode` 支持 `PIECEWISE` 与 `FULL_DECODE_ONLY`（推荐使用 `FULL_DECODE_ONLY` 以降低算子调度开销），`cudagraph_capture_sizes` 默认值为 `[1, 2, 4, 8, 16, 24, 32, 40, ..., --max-num-seqs]`；教程中将其固定为 `[1, 2, 3, 4]` 以匹配 `--max-num-seqs 4`，调整 `--max-num-seqs` 时需同步更新或移除该项。
+
+faq: |-
+  ### 加载词表报错 `openai_harmony.HarmonyError`
+
+  若启动时报 `"openai_harmony.HarmonyError: error downloading or loading vocab file: failed to download or load vocab error"`，这是 `openai_harmony` 的已知问题（[openai/harmony#35](https://github.com/openai/harmony/issues/35)）。请提前将 tiktoken 编码文件下载到绝对路径并设置 `TIKTOKEN_ENCODINGS_BASE` 后再启动 `vllm serve`：
+
+  ```bash
+  mkdir -p /workspace/tiktoken_encodings
+  wget -O /workspace/tiktoken_encodings/o200k_base.tiktoken "https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken"
+  wget -O /workspace/tiktoken_encodings/cl100k_base.tiktoken "https://openaipublic.blob.core.windows.net/encodings/cl100k_base.tiktoken"
+  export TIKTOKEN_ENCODINGS_BASE=/workspace/tiktoken_encodings
+  ```
+
+  ### 通用环境与安装问题
+
+  更多通用环境、驱动与 CANN 问题请查阅[常见公共问题](https://docs.vllm.ai/projects/ascend/zh-cn/latest/faqs.html)。
+
+references:
+  - title: "官方 vLLM-Ascend 教程（v0.23.0.post1）"
+    url: https://github.com/vllm-project/vllm-ascend/blob/v0.23.0.post1/docs/source/tutorials/models/gpt-oss-120b.md
+  - title: "历史版本 vLLM-Ascend 中文文档（v0.23.0）"
+    url: https://docs.vllm.ai/projects/ascend/zh-cn/v0.23.0/tutorials/models/gpt-oss-120b.html
+  - title: "BF16 权重（HuggingFace）"
+    url: https://huggingface.co/unsloth/gpt-oss-120b-BF16
+  - title: "BF16 权重（ModelScope）"
+    url: https://www.modelscope.cn/models/unsloth/gpt-oss-120b-BF16
+  - title: "OpenAI 官方模型卡（HuggingFace）"
+    url: https://huggingface.co/openai/gpt-oss-120b
+  - title: "vLLM-Ascend 容器镜像（Quay）"
+    url: https://quay.io/repository/ascend/vllm-ascend?tab=tags
+  - title: "openai/harmony 词表加载问题（#35）"
+    url: https://github.com/openai/harmony/issues/35

@@ -1,0 +1,383 @@
+meta:
+  title: "gpt-oss-120b"
+  slug: "gpt-oss-120b"
+  provider: "OpenAI"
+  description: "OpenAI gpt-oss-120b MoE reasoning model (120B total / 5.1B active parameters) with BF16 weights on Atlas 800I A3 and Atlas 800I A2."
+  date_added: "2026-12-09"
+  difficulty: intermediate
+  tasks:
+    - text
+  performance_headline: "Atlas 800I A3 BF16 TP4 + EP + FULL_DECODE_ONLY ACLGraph; MMLU 89.50 (tutorial reference)"
+  related_recipes: []
+  hardware:
+    atlas_800_a3: experimental
+    atlas_800_a2: experimental
+
+model:
+  model_id: "unsloth/gpt-oss-120b-BF16"
+  min_vllm_version: "0.23.0"
+  architecture: moe
+  parameter_count: "120B"
+  active_parameters: "5.1B"
+  context_length: 131072
+  modality: text
+  base_args:
+    - "--served-model-name"
+    - "gpt-oss-120b-bf16"
+    - "--trust-remote-code"
+  base_env:
+    VLLM_USE_MODELSCOPE: "True"
+    HCCL_OP_EXPANSION_MODE: "AIV"
+    HCCL_BUFFSIZE: "512"
+    NPU_MEMORY_FRACTION: "0.95"
+    OMP_PROC_BIND: "false"
+    VLLM_USE_V1: "1"
+    TASK_QUEUE_ENABLE: "1"
+    OMP_NUM_THREADS: "1"
+  docker_image:
+    atlas_800_a3: "quay.io/ascend/vllm-ascend:v0.23.0.post1-a3"
+    atlas_800_a2: "quay.io/ascend/vllm-ascend:v0.23.0.post1"
+  nightly_required: false
+  install:
+    pip: false
+    docker:
+      command: "docker pull quay.io/ascend/vllm-ascend:v0.23.0.post1-a3"
+      note: "Use the v0.23.0.post1-a3 image on Atlas 800I A3 and v0.23.0.post1 on Atlas 800I A2; full device mounts are shown in Environment Setup."
+
+features:
+  expert_parallel:
+    label: "Expert Parallel"
+    description: "Distribute the 128 MoE experts across parallel ranks (enabled in the baseline serve command)."
+    args:
+      - "--enable-expert-parallel"
+  tool_calling:
+    label: "Tool Calling"
+    description: "Enable OpenAI harmony tool-call parsing and automatic tool choice (inherited from the upstream vLLM gpt-oss recipe; not verified in the v0.23.0.post1 Ascend tutorial)."
+    args:
+      - "--tool-call-parser"
+      - "openai"
+      - "--enable-auto-tool-choice"
+
+opt_in_features:
+  - tool_calling
+
+variants:
+  default:
+    precision: BF16
+    vram_minimum_gb: 288
+    description: "BF16 dequantized checkpoint (unsloth/gpt-oss-120b-BF16, 73 shards, ~234 GB / 217.6 GiB) used by the official vLLM-Ascend tutorial."
+
+compatible_strategies:
+  - single_node_A3
+  - single_node_A2
+
+hardware_overrides: {}
+strategy_overrides: {}
+dependencies: []
+guide: ""
+
+config_params:
+  max_model_len:
+    default: 4096
+    type: number
+    description: "Maximum combined input and output token length for a single request."
+  max_num_batched_tokens:
+    default: 4096
+    type: number
+    description: "Maximum number of tokens processed in a single scheduler step."
+  max_num_seqs:
+    default: 4
+    type: number
+    description: "Maximum concurrent sequences per DP group. If you change this value, update or remove cudagraph_capture_sizes in --compilation-config to match."
+  gpu_memory_utilization:
+    default: 0.9
+    type: number
+    description: "Fraction of NPU HBM allocated for model weights, activations, and KV cache."
+  port:
+    default: 8000
+    type: number
+    description: "HTTP port for the OpenAI-compatible API server."
+
+overview: |-
+  `gpt-oss-120b` is an open-weight reasoning model from OpenAI that uses a sparse Mixture-of-Experts (MoE) transformer architecture with 120B total parameters (128 experts, 4 active per token, ~5.1B active parameters), alternating sliding-window and full attention with attention sinks, and a 131,072-token context window. Trained with large-scale distillation and reinforcement learning, it supports agentic workflows including deep research browsing, Python tool execution, and developer-defined function calling under an Apache 2.0 license.
+
+  **Deprecated.** vLLM-Ascend discontinued `gpt-oss-120b` in `v0.30.0`, and the `main` tutorial now points to the `v0.23.0` historical documentation. All deployment commands and reference numbers in this recipe are migrated from the `v0.23.0.post1` tutorial using the BF16 checkpoint (`unsloth/gpt-oss-120b-BF16`) and the `v0.23.0.post1` Docker images. Treat this recipe as a historical configuration reference rather than a supported `v0.30.0+` deployment.
+
+weight_download:
+  - weight_version: BF16
+    sources:
+      - source: HuggingFace
+        url: https://huggingface.co/unsloth/gpt-oss-120b-BF16
+        command: |-
+          ```bash
+          pip install -U huggingface_hub
+          hf download unsloth/gpt-oss-120b-BF16
+          ```
+      - source: ModelScope
+        url: https://www.modelscope.cn/models/unsloth/gpt-oss-120b-BF16
+        command: |-
+          ```bash
+          pip install modelscope
+          modelscope download --model unsloth/gpt-oss-120b-BF16
+          ```
+
+prerequisites:
+  - title: Hardware Requirements
+    content: |-
+      - `gpt-oss-120b` (BF16 version, `unsloth/gpt-oss-120b-BF16`, 73 shards, ~234 GB / 217.6 GiB): requires 1 Atlas 800I A3 (64GB x 16) node or 1 Atlas 800I A2 (64GB x 8) node.
+      - The tutorial deploys across 4 dies (`TP=4` with `--enable-expert-parallel`, ~54.4 GiB weights per die) on 64 GB dies.
+      - Atlas 800I A2 nodes populated with 32 GB dies (910B4, 256 GB total across 8 dies) fall below the 288 GB BF16 memory budget and are not supported by this BF16 layout; use 64 GB A2 or A3 dies.
+  - title: Pre-download Tiktoken Encodings (Optional Workaround)
+    content: |-
+      If `openai_harmony` fails to download vocabulary files in offline or restricted environments (`openai_harmony.HarmonyError: error downloading or loading vocab file`), pre-download the tiktoken encoding files to a stable absolute path (for example `/workspace/tiktoken_encodings`) and export `TIKTOKEN_ENCODINGS_BASE` before launching `vllm serve` (see [openai/harmony#35](https://github.com/openai/harmony/issues/35)):
+
+      ```bash
+      mkdir -p /workspace/tiktoken_encodings
+      wget -O /workspace/tiktoken_encodings/o200k_base.tiktoken "https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken"
+      wget -O /workspace/tiktoken_encodings/cl100k_base.tiktoken "https://openaipublic.blob.core.windows.net/encodings/cl100k_base.tiktoken"
+      export TIKTOKEN_ENCODINGS_BASE=/workspace/tiktoken_encodings
+      ```
+
+env_setup:
+  container:
+    A3:
+      content: |-
+        Pull and launch the official all-in-one vLLM-Ascend A3 container image (`quay.io/ascend/vllm-ascend:v0.23.0.post1-a3`). Download the model weights into `/root/.cache` in advance. The default working directory is `/workspace`, and vLLM / vLLM-Ascend are installed in editable mode under `/vllm-workspace`.
+
+        ```bash
+        export IMAGE=quay.io/ascend/vllm-ascend:v0.23.0.post1-a3
+        docker pull $IMAGE
+
+        docker run --rm \
+            --name vllm-ascend-env \
+            --shm-size=1g \
+            --net=host \
+            --device /dev/davinci0 \
+            --device /dev/davinci1 \
+            --device /dev/davinci2 \
+            --device /dev/davinci3 \
+            --device /dev/davinci_manager \
+            --device /dev/devmm_svm \
+            --device /dev/hisi_hdc \
+            -v /usr/local/dcmi:/usr/local/dcmi \
+            -v /usr/local/Ascend/driver/tools/hccn_tool:/usr/local/Ascend/driver/tools/hccn_tool \
+            -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \
+            -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \
+            -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info \
+            -v /etc/ascend_install.info:/etc/ascend_install.info \
+            -v /root/.cache:/root/.cache \
+            -it $IMAGE bash
+        ```
+    A2:
+      content: |-
+        Pull and launch the official all-in-one vLLM-Ascend A2 container image (`quay.io/ascend/vllm-ascend:v0.23.0.post1`) on an Atlas 800I A2 (64GB x 8) node. Mount `/dev/davinci0` through `/dev/davinci3` for the tutorial's TP=4 layout (or `/dev/davinci0` through `/dev/davinci7` if using all 8 dies).
+
+        ```bash
+        export IMAGE=quay.io/ascend/vllm-ascend:v0.23.0.post1
+        docker pull $IMAGE
+
+        docker run --rm \
+            --name vllm-ascend-env \
+            --shm-size=1g \
+            --net=host \
+            --device /dev/davinci0 \
+            --device /dev/davinci1 \
+            --device /dev/davinci2 \
+            --device /dev/davinci3 \
+            --device /dev/davinci_manager \
+            --device /dev/devmm_svm \
+            --device /dev/hisi_hdc \
+            -v /usr/local/dcmi:/usr/local/dcmi \
+            -v /usr/local/Ascend/driver/tools/hccn_tool:/usr/local/Ascend/driver/tools/hccn_tool \
+            -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \
+            -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \
+            -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info \
+            -v /etc/ascend_install.info:/etc/ascend_install.info \
+            -v /root/.cache:/root/.cache \
+            -it $IMAGE bash
+        ```
+  pip:
+    content: |-
+      Prefer the prebuilt Docker images above. To build `vllm-ascend` from source instead, follow the official [Installation Guide](https://docs.vllm.ai/projects/ascend/en/latest/installation.html).
+
+scenarios:
+  - npu: Atlas 800I A3
+    precision: BF16
+    deployment: Single-Node
+    case: Single Node TP4 EP (A3)
+    tags:
+      - a3-single
+    strategy: single_node_A3
+    steps:
+      - title: Start the server
+        content: |-
+          Launch `unsloth/gpt-oss-120b-BF16` on 4 dies of one Atlas 800I A3 node (64GB x 16) with TP=4, expert parallelism, and `FULL_DECODE_ONLY` ACLGraph capture. If `TIKTOKEN_ENCODINGS_BASE` is not already set and `${PWD}/tiktoken_encodings` exists, the script exports it automatically.
+
+          ```bash
+          export VLLM_USE_MODELSCOPE=True
+          export HCCL_OP_EXPANSION_MODE="AIV"
+          export HCCL_BUFFSIZE=512
+          export NPU_MEMORY_FRACTION=0.95
+          export ASCEND_RT_VISIBLE_DEVICES="${ASCEND_RT_VISIBLE_DEVICES:-0,1,2,3}"
+          export OMP_PROC_BIND=false
+          export VLLM_USE_V1=1
+          export TASK_QUEUE_ENABLE=1
+          export OMP_NUM_THREADS=1
+          if [ -z "${TIKTOKEN_ENCODINGS_BASE:-}" ] && [ -d "${PWD}/tiktoken_encodings" ]; then
+            export TIKTOKEN_ENCODINGS_BASE="${PWD}/tiktoken_encodings"
+          fi
+
+          vllm serve unsloth/gpt-oss-120b-BF16 \
+            --served-model-name gpt-oss-120b-bf16 \
+            --port {{port}} \
+            --trust-remote-code \
+            --max-num-seqs {{max_num_seqs}} \
+            --gpu-memory-utilization {{gpu_memory_utilization}} \
+            --tensor-parallel-size 4 \
+            --max-model-len {{max_model_len}} \
+            --max-num-batched-tokens {{max_num_batched_tokens}} \
+            --enable-expert-parallel \
+            --compilation-config '{"cudagraph_mode": "FULL_DECODE_ONLY", "cudagraph_capture_sizes": [1, 2, 3, 4]}'
+          ```
+      - title: Verify the service
+        content: |-
+          Once the server prints `Application startup complete.`, send a chat completion request:
+
+          ```bash
+          curl http://<server_ip>:<port>/v1/chat/completions \
+            -H "Content-Type: application/json" \
+            -d '{
+              "model": "gpt-oss-120b-bf16",
+              "messages": [{"role": "user", "content": "who are you"}]
+            }'
+          ```
+  - npu: Atlas 800I A2
+    precision: BF16
+    deployment: Single-Node
+    case: Single Node TP4 EP (A2 64GB)
+    tags:
+      - a2-single
+    strategy: single_node_A2
+    steps:
+      - title: Start the server
+        content: |-
+          Launch `unsloth/gpt-oss-120b-BF16` on 4 dies of one Atlas 800I A2 (64GB x 8) node following the tutorial's TP=4 + expert parallelism layout (~54.4 GiB BF16 weights per die). Requires 64 GB dies; 32 GB A2 (910B4) dies do not have enough HBM for the BF16 checkpoint.
+
+          ```bash
+          export VLLM_USE_MODELSCOPE=True
+          export HCCL_OP_EXPANSION_MODE="AIV"
+          export HCCL_BUFFSIZE=512
+          export NPU_MEMORY_FRACTION=0.95
+          export ASCEND_RT_VISIBLE_DEVICES="${ASCEND_RT_VISIBLE_DEVICES:-0,1,2,3}"
+          export OMP_PROC_BIND=false
+          export VLLM_USE_V1=1
+          export TASK_QUEUE_ENABLE=1
+          export OMP_NUM_THREADS=1
+          if [ -z "${TIKTOKEN_ENCODINGS_BASE:-}" ] && [ -d "${PWD}/tiktoken_encodings" ]; then
+            export TIKTOKEN_ENCODINGS_BASE="${PWD}/tiktoken_encodings"
+          fi
+
+          vllm serve unsloth/gpt-oss-120b-BF16 \
+            --served-model-name gpt-oss-120b-bf16 \
+            --port {{port}} \
+            --trust-remote-code \
+            --max-num-seqs {{max_num_seqs}} \
+            --gpu-memory-utilization {{gpu_memory_utilization}} \
+            --tensor-parallel-size 4 \
+            --max-model-len {{max_model_len}} \
+            --max-num-batched-tokens {{max_num_batched_tokens}} \
+            --enable-expert-parallel \
+            --compilation-config '{"cudagraph_mode": "FULL_DECODE_ONLY", "cudagraph_capture_sizes": [1, 2, 3, 4]}'
+          ```
+      - title: Verify the service
+        content: |-
+          Send the same chat completion request against the A2 service:
+
+          ```bash
+          curl http://<server_ip>:<port>/v1/chat/completions \
+            -H "Content-Type: application/json" \
+            -d '{
+              "model": "gpt-oss-120b-bf16",
+              "messages": [{"role": "user", "content": "who are you"}]
+            }'
+          ```
+
+verification: |-
+  Once the API server reports `Application startup complete.`, confirm readiness via `GET /v1/models` and send a chat completion request. Expect HTTP 200 with a non-empty `choices` array.
+
+  ```bash
+  curl http://<server_ip>:<port>/v1/chat/completions \
+    -H "Content-Type: application/json" \
+    -d '{
+      "model": "gpt-oss-120b-bf16",
+      "messages": [{"role": "user", "content": "who are you"}]
+    }'
+  ```
+
+performance:
+  accuracy: |-
+    Refer to [Using AISBench](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/evaluation/using_ais_bench.html) for the full accuracy evaluation workflow. Below is the reference result for `gpt-oss-120b-bf16` reported in the official `v0.23.0` tutorial:
+
+    | Dataset | Version | Metric | Mode | vllm-api-general-chat |
+    | ------- | ------- | ------ | ---- | --------------------- |
+    | mmlu | - | accuracy | gen | 89.50 |
+  benchmark: |-
+    Refer to [Using AISBench for Performance Evaluation](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/evaluation/using_ais_bench.html#execute-performance-evaluation) or [vLLM Benchmark](https://docs.vllm.ai/en/latest/benchmarking/) (`latency`, `serve`, and `throughput` subcommands).
+
+    Example online serving benchmark command adapted from the tutorial (pass `--served-model-name gpt-oss-120b-bf16` to match the server's `--served-model-name`, and pass `--port <port>` if using a non-default port):
+
+    ```bash
+    export VLLM_USE_MODELSCOPE=True
+
+    vllm bench serve \
+      --model unsloth/gpt-oss-120b-BF16 \
+      --served-model-name gpt-oss-120b-bf16 \
+      --dataset-name random \
+      --random-input 200 \
+      --num-prompts 200 \
+      --request-rate 1 \
+      --save-result \
+      --result-dir ./
+    ```
+
+tuning: |-
+  Key serving flags documented in the tutorial:
+
+  - `--tensor-parallel-size`: Tensor parallelism (TP) degree across Ascend dies.
+  - `--max-model-len`: Maximum combined input + output token length for a single request.
+  - `--max-num-seqs`: Maximum number of requests each DP group processes concurrently. Excess requests stay queued and add to TTFT/TPOT; for benchmarking, set `--max-num-seqs * --data-parallel-size >= total concurrency`.
+  - `--max-num-batched-tokens`: Maximum tokens processed in one scheduler step. With vLLM V1 ChunkPrefill / SplitFuse enabled by default, long inputs are chunked by this limit and decode requests are prioritized; larger values reduce overall latency at the cost of higher activation memory.
+  - `--gpu-memory-utilization`: Fraction of HBM reserved for model execution and KV cache (default `0.9`). Available KV cache is computed as `--gpu-memory-utilization * HBM size - peak GPU memory usage` measured during the profile run. Because actual EP load can differ from profile-run peak usage, setting this too high may cause OOM during serving.
+  - `--compilation-config`: Controls ACLGraph capture via `cudagraph_mode` (`PIECEWISE` or `FULL_DECODE_ONLY`, with `FULL_DECODE_ONLY` recommended to cut operator dispatch overhead) and `cudagraph_capture_sizes` (default `[1, 2, 4, 8, 16, 24, 32, 40, ..., --max-num-seqs]`). The tutorial pins `[1, 2, 3, 4]` to match `--max-num-seqs 4`; if you raise or lower `--max-num-seqs`, update or remove `cudagraph_capture_sizes` accordingly.
+
+faq: |-
+  ### `openai_harmony.HarmonyError` when loading vocab files
+
+  If startup fails with `"openai_harmony.HarmonyError: error downloading or loading vocab file: failed to download or load vocab error"`, this is a known issue in `openai_harmony` ([openai/harmony#35](https://github.com/openai/harmony/issues/35)). Pre-download the tiktoken encoding files to an absolute directory and export `TIKTOKEN_ENCODINGS_BASE` before starting `vllm serve`:
+
+  ```bash
+  mkdir -p /workspace/tiktoken_encodings
+  wget -O /workspace/tiktoken_encodings/o200k_base.tiktoken "https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken"
+  wget -O /workspace/tiktoken_encodings/cl100k_base.tiktoken "https://openaipublic.blob.core.windows.net/encodings/cl100k_base.tiktoken"
+  export TIKTOKEN_ENCODINGS_BASE=/workspace/tiktoken_encodings
+  ```
+
+  ### General environment and installation issues
+
+  For general environment, driver, and CANN issues, see the [Public FAQs](https://docs.vllm.ai/projects/ascend/en/latest/faqs.html).
+
+references:
+  - title: "Official vLLM-Ascend tutorial (v0.23.0.post1)"
+    url: https://github.com/vllm-project/vllm-ascend/blob/v0.23.0.post1/docs/source/tutorials/models/gpt-oss-120b.md
+  - title: "Historical vLLM-Ascend documentation (v0.23.0)"
+    url: https://docs.vllm.ai/projects/ascend/en/v0.23.0/tutorials/models/gpt-oss-120b.html
+  - title: "BF16 checkpoint (HuggingFace)"
+    url: https://huggingface.co/unsloth/gpt-oss-120b-BF16
+  - title: "BF16 checkpoint (ModelScope)"
+    url: https://www.modelscope.cn/models/unsloth/gpt-oss-120b-BF16
+  - title: "Official OpenAI model card (HuggingFace)"
+    url: https://huggingface.co/openai/gpt-oss-120b
+  - title: "vLLM-Ascend container images (Quay)"
+    url: https://quay.io/repository/ascend/vllm-ascend?tab=tags
+  - title: "openai/harmony vocab loading issue (#35)"
+    url: https://github.com/openai/harmony/issues/35

@@ -5,358 +5,290 @@
   },
   "meta.description": {
     "en": "GLM-4.x series are Mixture-of-Experts (MoE) foundational models from Zhipu AI, specifically designed for agent applications. GLM-4.7 features the latest improvements with support for MTP speculative decoding, expert parallelism, and PD disaggregation on Ascend NPUs.",
-    "zh": "GLM-4.x 系列是智谱 AI 推出的混合专家（MoE）基础模型，专为智能体应用设计。GLM-4.7 包含最新改进，支持 MTP 投机解码、专家并行和 PD 分离部署于昇腾 NPU。"
+    "zh": "GLM-4.x 系列是智谱 AI(Zhipu AI)推出的混合专家(MoE)基础模型,专为智能体应用设计。GLM-4.7 带来最新改进,支持 MTP 投机解码、专家并行以及昇腾 NPU 上的 PD 分离部署。"
   },
   "meta.performance_headline": {
-    "en": "Single-node deployment on Atlas 800 A3 (128G × 8) with W8A8 precision",
-    "zh": "Atlas 800 A3（128G × 8）单节点部署，支持 W8A8 精度"
-  },
-  "variants.default.description": {
-    "en": "W8A8 quantized weights (GLM-4.7-W8A8-floatmtp ships MTP heads) - 1x Atlas 800I A2 (64Gx8) or 1x Atlas 800I A3",
-    "zh": "W8A8 量化权重（GLM-4.7-W8A8-floatmtp 含 MTP 头）—— 1 台 Atlas 800I A2（64G×8）或 1 台 Atlas 800I A3"
-  },
-  "variants.bf16.description": {
-    "en": "Full BF16 weights - 1x Atlas 800I A3 (64Gx16)",
-    "zh": "BF16 全精度权重 —— 1 台 Atlas 800I A3（64G×16）"
+    "en": "GLM-4.7 W8A8-floatmtp on Atlas 800 A3 — single-node dp2 tp8 per the v0.23.0 tutorial; first-party gsm8k 97.04 single-node and 96.59 (lower bound) on 4-node PD disaggregation",
+    "zh": "GLM-4.7 W8A8-floatmtp 于 Atlas 800 A3 —— 单机按 v0.23.0 教程 dp2 tp8 部署;第一方 gsm8k 实测单机 97.04、四机 PD 分离 96.59(下限)"
   },
   "features.expert_parallel.description": {
     "en": "MoE expert parallelism across DP ranks",
-    "zh": "跨 DP rank 的 MoE 专家并行"
+    "zh": "跨 DP 组的 MoE 专家并行"
   },
   "features.spec_decoding.description": {
     "en": "Configures MTP (Multi-Token Prediction) speculative decoding to accelerate inference",
-    "zh": "配置 MTP（多 Token 预测）投机解码以加速推理"
+    "zh": "配置 MTP(Multi-Token Prediction)投机解码以加速推理"
   },
   "features.compilation_config.description": {
     "en": "Runs decode with full ACL graph execution to reduce scheduling latency",
-    "zh": "decode 阶段全 ACL 图执行，降低调度时延"
+    "zh": "解码阶段使用完整 ACL 图执行以降低调度延迟"
   },
   "features.tool_calling.description": {
     "en": "GLM-4.7 tool-call parser",
-    "zh": "GLM-4.7 函数调用解析器"
+    "zh": "GLM-4.7 工具调用解析器"
   },
   "features.reasoning.description": {
     "en": "GLM-4.x reasoning parser",
-    "zh": "GLM-4.x 推理解析器"
+    "zh": "GLM-4.x 推理内容解析器"
   },
   "features.topk_optimize.description": {
     "en": "TopK optimization recommended for GLM-4.x models",
-    "zh": "GLM-4.x 推荐开启的 TopK 优化"
+    "zh": "GLM-4.x 系列推荐开启的 TopK 优化"
   },
   "features.balance_scheduling.description": {
     "en": "Ascend balanced scheduling optimization",
     "zh": "昇腾均衡调度优化"
   },
-  "config_params.max_model_len.description": {
-    "en": "Maximum context length (input + output tokens); set it according to your actual scenario",
-    "zh": "最大上下文长度（输入 + 输出 token 之和），需要根据实际场景设置"
+  "variants.default.description": {
+    "en": "W8A8 quantized weights with float MTP heads — 1x Atlas 800I A3 (64Gx16) per tutorial §5.1",
+    "zh": "W8A8 量化权重(带 float MTP 头)—— 按教程 §5.1 部署于 1 台 Atlas 800I A3 (64Gx16)"
   },
-  "config_params.max_num_seqs.description": {
-    "en": "Maximum concurrent sequences; use <=4 for long-context low-concurrency scenarios",
-    "zh": "最大并发序列数；长上下文低并发场景建议不超过 4"
-  },
-  "config_params.max_num_batched_tokens.description": {
-    "en": "Maximum batched tokens per scheduler iteration",
-    "zh": "每轮调度允许的最大 batch token 数"
-  },
-  "config_params.gpu_memory_utilization.description": {
-    "en": "NPU memory fraction available for KV cache",
-    "zh": "KV cache 可用的显存比例"
+  "variants.bf16.description": {
+    "en": "Full BF16 weights — 1x Atlas 800I A3 (64Gx16)",
+    "zh": "BF16 全量权重 —— 1 台 Atlas 800I A3 (64Gx16)"
   },
   "overview": {
-    "en": "GLM-4.x (GLM-4.5/4.6/4.7) are Mixture-of-Experts (MoE) foundational models from Zhipu AI (THUDM), specifically designed for agent applications.",
-    "zh": "GLM-4.x（GLM-4.5/4.6/4.7）是智谱 AI（THUDM）推出的混合专家（MoE）基础模型，专为智能体应用设计。"
+    "en": "GLM-4.x (GLM-4.5/4.6/4.7) are Mixture-of-Experts (MoE) foundational models from Zhipu AI (THUDM), specifically designed for agent applications. The `GLM-4.5` model is first supported in `vllm-ascend:v0.10.0rc1`.\n\nThis recipe follows the official [v0.23.0 tutorial](https://docs.vllm.ai/projects/ascend/en/v0.23.0/tutorials/models/GLM4.x.html): single-node deployment on one Atlas 800 A3 with the `GLM-4.7-w8a8-with-float-mtp` quantized weights (dp2 tp8), a dual-node A2 lane (tutorial §5.2), and 2P2D PD disaggregation across four A3 nodes (tutorial §5.3).\n\n> **Status note**: the single-node and PD disaggregation configurations below were validated first-party on Atlas 800T A3 hardware (see Accuracy). The dual-node A2 lane reproduces tutorial §5.2 verbatim but is not validated first-party.",
+    "zh": "GLM-4.x(GLM-4.5/4.6/4.7)是智谱 AI(THUDM)推出的混合专家(MoE)基础模型,专为智能体应用设计。`GLM-4.5` 模型自 `vllm-ascend:v0.10.0rc1` 起首次获得支持。\n\n本 recipe 遵循官方 [v0.23.0 教程](https://docs.vllm.ai/projects/ascend/en/v0.23.0/tutorials/models/GLM4.x.html):单机使用 `GLM-4.7-w8a8-with-float-mtp` 量化权重部署于一台 Atlas 800 A3(dp2 tp8),另含 A2 双机通道(教程 §5.2)与跨四台 A3 节点的 2P2D PD 分离(教程 §5.3)。\n\n> **状态说明**:下文单机与 PD 分离配置已在 Atlas 800T A3 真机完成第一方验证(见精度小节);A2 双机通道按教程 §5.2 逐字转写,未经第一方验证。"
   },
   "weight_download[0].weight_version": {
-    "en": "GLM-4.5 BF16",
-    "zh": "GLM-4.5 BF16"
+    "en": "GLM-4.5 (BF16)",
+    "zh": "GLM-4.5 (BF16)"
   },
   "weight_download[1].weight_version": {
-    "en": "GLM-4.5 W8A8 (with MTP)",
-    "zh": "GLM-4.5 W8A8（含 MTP）"
+    "en": "GLM-4.5-w8a8",
+    "zh": "GLM-4.5-w8a8"
   },
   "weight_download[2].weight_version": {
-    "en": "GLM-4.6 BF16",
-    "zh": "GLM-4.6 BF16"
+    "en": "GLM-4.6 (BF16)",
+    "zh": "GLM-4.6 (BF16)"
   },
   "weight_download[3].weight_version": {
-    "en": "GLM-4.6 W8A8",
-    "zh": "GLM-4.6 W8A8"
+    "en": "GLM-4.6-w8a8",
+    "zh": "GLM-4.6-w8a8"
   },
   "weight_download[4].weight_version": {
-    "en": "GLM-4.7 BF16",
-    "zh": "GLM-4.7 BF16"
+    "en": "GLM-4.7 (BF16)",
+    "zh": "GLM-4.7 (BF16)"
   },
   "weight_download[5].weight_version": {
-    "en": "GLM-4.7 W8A8 (with MTP)",
-    "zh": "GLM-4.7 W8A8（含 MTP）"
+    "en": "GLM-4.7-W8A8-floatmtp",
+    "zh": "GLM-4.7-W8A8-floatmtp"
   },
   "prerequisites[0].title": {
     "en": "Model Weight",
     "zh": "模型权重"
   },
   "prerequisites[0].content": {
-    "en": "The following model variants are available. It is recommended to download the model weight to a shared directory accessible to all nodes.\n\n| Model | Hardware Requirement | Download |\n|-------|---------------------|----------|\n| GLM-4.5 (BF16) | Atlas 800I A3 (64G×16) × 1 | [Download](https://www.modelscope.cn/models/ZhipuAI/GLM-4.5) |\n| GLM-4.5-w8a8 | Atlas 800I A3 (64G×16) × 1<br>Atlas 800I A2 (64G×8) × 1 | [Download](https://modelers.cn/models/Modelers_Park/GLM-4.5-w8a8) |\n| GLM-4.6 (BF16) | Atlas 800I A3 (64G×16) × 1 | [Download](https://www.modelscope.cn/models/ZhipuAI/GLM-4.6) |\n| GLM-4.6-w8a8 | Atlas 800I A3 (64G×16) × 1<br>Atlas 800I A2 (64G×8) × 1 | [Download](https://modelers.cn/models/Modelers_Park/GLM-4.6-w8a8) |\n| GLM-4.7 (BF16) | Atlas 800I A3 (64G×16) × 1 | [Download](https://www.modelscope.cn/models/ZhipuAI/GLM-4.7) |\n| GLM-4.7-w8a8 | Atlas 800I A3 (64G×16) × 1<br>Atlas 800I A2 (64G×8) × 1 | [Download](https://modelscope.cn/models/Eco-Tech/GLM-4.7-W8A8-floatmtp) |\n\nThese are the recommended numbers of cards, which can be adjusted according to the actual situation.\n\n> **Note**: GLM-4.6 does not have an MTP quantized version because vLLM does not support GLM-4.6 MTP.",
-    "zh": "以下模型变体可用。建议将模型权重下载到所有节点可访问的共享目录。\n\n| 模型 | 硬件需求 | 下载 |\n|------|---------|------|\n| GLM-4.5（BF16） | Atlas 800I A3 (64G×16) × 1 | [下载](https://www.modelscope.cn/models/ZhipuAI/GLM-4.5) |\n| GLM-4.5-w8a8 | Atlas 800I A3 (64G×16) × 1<br>Atlas 800I A2 (64G×8) × 1 | [下载](https://modelers.cn/models/Modelers_Park/GLM-4.5-w8a8) |\n| GLM-4.6（BF16） | Atlas 800I A3 (64G×16) × 1 | [下载](https://www.modelscope.cn/models/ZhipuAI/GLM-4.6) |\n| GLM-4.6-w8a8 | Atlas 800I A3 (64G×16) × 1<br>Atlas 800I A2 (64G×8) × 1 | [下载](https://modelers.cn/models/Modelers_Park/GLM-4.6-w8a8) |\n| GLM-4.7（BF16） | Atlas 800I A3 (64G×16) × 1 | [下载](https://www.modelscope.cn/models/ZhipuAI/GLM-4.7) |\n| GLM-4.7-w8a8 | Atlas 800I A3 (64G×16) × 1<br>Atlas 800I A2 (64G×8) × 1 | [下载](https://modelscope.cn/models/Eco-Tech/GLM-4.7-W8A8-floatmtp) |\n\n以上为推荐卡数，可根据实际情况调整。\n\n> **注意**：GLM-4.6 没有 MTP 量化版本，因为 vLLM 不支持 GLM-4.6 MTP。"
+    "en": "It is recommended to download the model weight to the shared directory of multiple nodes, such as `/root/.cache/`. The quantized variant used by the deployment commands below is `GLM-4.7-w8a8-with-float-mtp` (tutorial §3.1/§5.1).\n\n> **Known weight-repo schema issue (one-line manual step required):** the published\n> `Eco-Tech/GLM-4.7-W8A8-floatmtp` repo ships a `config.json` whose `quantization_config`\n> uses the new msModelSlim export schema (per-layer dict, no `quant_method` key). Current\n> vllm-ascend images reject it at startup (\"Quantization method specified in the model\n> config (None) does not match ...\"). Working procedure (verified on v0.23.0-a3, v0.30.0\n> and nightly images): remove the `quantization_config` key from `config.json` (keep a\n> `.bak` backup) and pass `--quantization ascend` so quantization loading is taken over\n> by the CLI — the quantization info is carried by the checkpoint's\n> `quant_model_description.json`. This one-line preparation step is required for\n> reproducibility until the weights repo is fixed.",
+    "zh": "建议将模型权重下载到所有节点可访问的共享目录(如 `/root/.cache/`)。下文部署命令使用的量化变体为 `GLM-4.7-w8a8-with-float-mtp`(教程 §3.1/§5.1)。\n\n> **已知权重仓格式问题(需一行人工准备步骤):**公开仓 `Eco-Tech/GLM-4.7-W8A8-floatmtp`\n> 的 `config.json` 中 `quantization_config` 采用新版 msModelSlim 导出格式(逐层字典,\n> 无 `quant_method` 键),当前 vllm-ascend 镜像(v0.23.0-a3、v0.30.0 与 nightly 均实测)启动时\n> 拒绝加载(\"Quantization method specified in the model config (None) does not match ...\")。\n> 可用做法(各代镜像均验证):从 `config.json` 删除 `quantization_config` 键(保留 `.bak`\n> 备份),并显式传入 `--quantization ascend` 由命令行接管量化加载——量化信息由权重仓的\n> `quant_model_description.json` 承载。上游解决前,复现需先执行这一行准备步骤。"
   },
   "prerequisites[1].title": {
     "en": "Verify Multi-node Communication",
-    "zh": "验证多节点通信"
+    "zh": "验证多机通信"
   },
   "prerequisites[1].content": {
     "en": "If you want to deploy a multi-node environment, you need to verify multi-node communication according to [verify multi-node communication environment](https://docs.vllm.ai/projects/ascend/en/latest/installation.html#verify-multi-node-communication).",
-    "zh": "如需部署多节点环境，请按照 [验证多节点通信环境](https://docs.vllm.ai/projects/ascend/zh-cn/latest/installation.html#verify-multi-node-communication) 进行验证。"
+    "zh": "如需部署多机环境,请先按[验证多机通信环境](https://docs.vllm.ai/projects/ascend/zh-cn/latest/installation.html#verify-multi-node-communication)完成多机通信验证。"
   },
   "env_setup.container.A3.content": {
-    "en": "You can use the official all-in-one Docker image for GLM-4.x models.\n\n**Docker Pull:**\n\n```bash\ndocker pull quay.io/ascend/vllm-ascend:v0.23.0rc1-a3\n```\n\n**Docker Run:**\n\n```bash\n\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.23.0rc1-a3\n\ndocker run \\\n    --name vllm-ascend-env \\\n    --shm-size=128g \\\n    --net=host \\\n    --privileged=true \\\n    --device /dev/davinci0 \\\n    --device /dev/davinci1 \\\n    --device /dev/davinci2 \\\n    --device /dev/davinci3 \\\n    --device /dev/davinci4 \\\n    --device /dev/davinci5 \\\n    --device /dev/davinci6 \\\n    --device /dev/davinci7 \\\n    --device /dev/davinci8 \\\n    --device /dev/davinci9 \\\n    --device /dev/davinci10 \\\n    --device /dev/davinci11 \\\n    --device /dev/davinci12 \\\n    --device /dev/davinci13 \\\n    --device /dev/davinci14 \\\n    --device /dev/davinci15 \\\n    --device /dev/davinci_manager \\\n    --device /dev/devmm_svm \\\n    --device /dev/hisi_hdc \\\n    -v /usr/local/Ascend/driver:/usr/local/Ascend/driver \\\n    -v /usr/local/dcmi:/usr/local/dcmi \\\n    -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n    -v /etc/ascend_install.info:/etc/ascend_install.info \\\n    -v /usr/local/sbin:/usr/local/sbin \\\n    -v /home:/home \\\n    -v /data:/data \\\n    -v /tmp:/tmp \\\n    -v /mnt:/mnt \\\n    -v /usr/share/zoneinfo/Asia/Shanghai:/etc/localtime \\\n    -v /root:/host_root \\\n    -it -d $IMAGE bash\n```\n\n> **Note**: A3 has 8 NPUs with dual-die design (16 chips total: `/dev/davinci[0-15]`).",
-    "zh": "您可以使用 GLM-4.x 模型的官方一体化 Docker 镜像。\n\n**Docker 拉取：**\n\n```bash\ndocker pull quay.io/ascend/vllm-ascend:v0.23.0rc1-a3\n```\n\n**Docker 运行：**\n\n```bash\n\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.23.0rc1-a3\n\ndocker run \\\n    --name vllm-ascend-env \\\n    --shm-size=128g \\\n    --net=host \\\n    --privileged=true \\\n    --device /dev/davinci0 \\\n    --device /dev/davinci1 \\\n    --device /dev/davinci2 \\\n    --device /dev/davinci3 \\\n    --device /dev/davinci4 \\\n    --device /dev/davinci5 \\\n    --device /dev/davinci6 \\\n    --device /dev/davinci7 \\\n    --device /dev/davinci8 \\\n    --device /dev/davinci9 \\\n    --device /dev/davinci10 \\\n    --device /dev/davinci11 \\\n    --device /dev/davinci12 \\\n    --device /dev/davinci13 \\\n    --device /dev/davinci14 \\\n    --device /dev/davinci15 \\\n    --device /dev/davinci_manager \\\n    --device /dev/devmm_svm \\\n    --device /dev/hisi_hdc \\\n    -v /usr/local/Ascend/driver:/usr/local/Ascend/driver \\\n    -v /usr/local/dcmi:/usr/local/dcmi \\\n    -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n    -v /etc/ascend_install.info:/etc/ascend_install.info \\\n    -v /usr/local/sbin:/usr/local/sbin \\\n    -v /home:/home \\\n    -v /data:/data \\\n    -v /tmp:/tmp \\\n    -v /mnt:/mnt \\\n    -v /usr/share/zoneinfo/Asia/Shanghai:/etc/localtime \\\n    -v /root:/host_root \\\n    -it -d $IMAGE bash\n```\n\n> **注意**：A3 有 8 个 NPU，采用双 Die 设计（共 16 个芯片：`/dev/davinci[0-15]`）。"
+    "en": "Start the docker image on each node (tutorial §4).\n\n```shell\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.23.0.post1-a3\ndocker run --rm \\\n    --name vllm-ascend \\\n    --shm-size=1g \\\n    --net=host \\\n    --privileged=true \\\n    --device /dev/davinci0 \\\n    --device /dev/davinci1 \\\n    --device /dev/davinci2 \\\n    --device /dev/davinci3 \\\n    --device /dev/davinci4 \\\n    --device /dev/davinci5 \\\n    --device /dev/davinci6 \\\n    --device /dev/davinci7 \\\n    --device /dev/davinci8 \\\n    --device /dev/davinci9 \\\n    --device /dev/davinci10 \\\n    --device /dev/davinci11 \\\n    --device /dev/davinci12 \\\n    --device /dev/davinci13 \\\n    --device /dev/davinci14 \\\n    --device /dev/davinci15 \\\n    --device /dev/davinci_manager \\\n    --device /dev/devmm_svm \\\n    --device /dev/hisi_hdc \\\n    -v /usr/local/dcmi:/usr/local/dcmi \\\n    -v /usr/local/Ascend/driver/tools/hccn_tool:/usr/local/Ascend/driver/tools/hccn_tool \\\n    -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n    -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \\\n    -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info \\\n    -v /etc/ascend_install.info:/etc/ascend_install.info \\\n    -v /root/.cache:/root/.cache \\\n    -it $IMAGE bash\n```",
+    "zh": "在每个节点上启动 docker 镜像(教程 §4)。\n\n```shell\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.23.0.post1-a3\ndocker run --rm \\\n    --name vllm-ascend \\\n    --shm-size=1g \\\n    --net=host \\\n    --privileged=true \\\n    --device /dev/davinci0 \\\n    --device /dev/davinci1 \\\n    --device /dev/davinci2 \\\n    --device /dev/davinci3 \\\n    --device /dev/davinci4 \\\n    --device /dev/davinci5 \\\n    --device /dev/davinci6 \\\n    --device /dev/davinci7 \\\n    --device /dev/davinci8 \\\n    --device /dev/davinci9 \\\n    --device /dev/davinci10 \\\n    --device /dev/davinci11 \\\n    --device /dev/davinci12 \\\n    --device /dev/davinci13 \\\n    --device /dev/davinci14 \\\n    --device /dev/davinci15 \\\n    --device /dev/davinci_manager \\\n    --device /dev/devmm_svm \\\n    --device /dev/hisi_hdc \\\n    -v /usr/local/dcmi:/usr/local/dcmi \\\n    -v /usr/local/Ascend/driver/tools/hccn_tool:/usr/local/Ascend/driver/tools/hccn_tool \\\n    -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n    -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \\\n    -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info \\\n    -v /etc/ascend_install.info:/etc/ascend_install.info \\\n    -v /root/.cache:/root/.cache \\\n    -it $IMAGE bash\n```"
   },
   "env_setup.container.A2.content": {
-    "en": "You can use the official all-in-one Docker image for GLM-4.x models.\n\n**Docker Pull:**\n\n```bash\ndocker pull quay.io/ascend/vllm-ascend:v0.23.0rc1\n```\n\n**Docker Run:**\n\n```bash\n\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.23.0rc1\n\ndocker run \\\n    --name vllm-ascend-env \\\n    --shm-size=128g \\\n    --net=host \\\n    --privileged=true \\\n    --device /dev/davinci0 \\\n    --device /dev/davinci1 \\\n    --device /dev/davinci2 \\\n    --device /dev/davinci3 \\\n    --device /dev/davinci4 \\\n    --device /dev/davinci5 \\\n    --device /dev/davinci6 \\\n    --device /dev/davinci7 \\\n    --device /dev/davinci_manager \\\n    --device /dev/devmm_svm \\\n    --device /dev/hisi_hdc \\\n    -v /usr/local/Ascend/driver:/usr/local/Ascend/driver \\\n    -v /usr/local/dcmi:/usr/local/dcmi \\\n    -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n    -v /etc/ascend_install.info:/etc/ascend_install.info \\\n    -v /usr/local/sbin:/usr/local/sbin \\\n    -v /home:/home \\\n    -v /data:/data \\\n    -v /tmp:/tmp \\\n    -v /mnt:/mnt \\\n    -v /usr/share/zoneinfo/Asia/Shanghai:/etc/localtime \\\n    -v /root:/host_root \\\n    -it -d $IMAGE bash\n```\n\nThe default workdir is `/workspace`. vLLM and vLLM-Ascend are installed as Python packages in site-packages.\n\n**Installation Verification:**\n\nAfter starting the container, run the following command to verify the installation:\n\n```bash\ndocker ps | grep vllm-ascend-env\n```\n\nExpected result: The container is listed with status `Up`.",
-    "zh": "您可以使用 GLM-4.x 模型的官方一体化 Docker 镜像。\n\n**Docker 拉取：**\n\n```bash\ndocker pull quay.io/ascend/vllm-ascend:v0.23.0rc1\n```\n\n**Docker 运行：**\n\n```bash\n\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.23.0rc1\n\ndocker run \\\n    --name vllm-ascend-env \\\n    --shm-size=128g \\\n    --net=host \\\n    --privileged=true \\\n    --device /dev/davinci0 \\\n    --device /dev/davinci1 \\\n    --device /dev/davinci2 \\\n    --device /dev/davinci3 \\\n    --device /dev/davinci4 \\\n    --device /dev/davinci5 \\\n    --device /dev/davinci6 \\\n    --device /dev/davinci7 \\\n    --device /dev/davinci_manager \\\n    --device /dev/devmm_svm \\\n    --device /dev/hisi_hdc \\\n    -v /usr/local/Ascend/driver:/usr/local/Ascend/driver \\\n    -v /usr/local/dcmi:/usr/local/dcmi \\\n    -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n    -v /etc/ascend_install.info:/etc/ascend_install.info \\\n    -v /usr/local/sbin:/usr/local/sbin \\\n    -v /home:/home \\\n    -v /data:/data \\\n    -v /tmp:/tmp \\\n    -v /mnt:/mnt \\\n    -v /usr/share/zoneinfo/Asia/Shanghai:/etc/localtime \\\n    -v /root:/host_root \\\n    -it -d $IMAGE bash\n```\n\n默认工作目录为 `/workspace`。vLLM 和 vLLM-Ascend 作为 Python 包安装在 site-packages 中。\n\n**安装验证：**\n\n启动容器后，运行以下命令验证安装：\n\n```bash\ndocker ps | grep vllm-ascend-env\n```\n\n预期结果：容器状态为 `Up`。"
+    "en": "Start the docker image on each node (tutorial §4).\n\n```shell\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.23.0.post1\ndocker run --rm \\\n    --name vllm-ascend \\\n    --shm-size=1g \\\n    --net=host \\\n    --privileged=true \\\n    --device /dev/davinci0 \\\n    --device /dev/davinci1 \\\n    --device /dev/davinci2 \\\n    --device /dev/davinci3 \\\n    --device /dev/davinci4 \\\n    --device /dev/davinci5 \\\n    --device /dev/davinci6 \\\n    --device /dev/davinci7 \\\n    --device /dev/davinci_manager \\\n    --device /dev/devmm_svm \\\n    --device /dev/hisi_hdc \\\n    -v /usr/local/dcmi:/usr/local/dcmi \\\n    -v /usr/local/Ascend/driver/tools/hccn_tool:/usr/local/Ascend/driver/tools/hccn_tool \\\n    -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n    -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \\\n    -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info \\\n    -v /etc/ascend_install.info:/etc/ascend_install.info \\\n    -v /root/.cache:/root/.cache \\\n    -it $IMAGE bash\n```",
+    "zh": "在每个节点上启动 docker 镜像(教程 §4)。\n\n```shell\nexport IMAGE=quay.io/ascend/vllm-ascend:v0.23.0.post1\ndocker run --rm \\\n    --name vllm-ascend \\\n    --shm-size=1g \\\n    --net=host \\\n    --privileged=true \\\n    --device /dev/davinci0 \\\n    --device /dev/davinci1 \\\n    --device /dev/davinci2 \\\n    --device /dev/davinci3 \\\n    --device /dev/davinci4 \\\n    --device /dev/davinci5 \\\n    --device /dev/davinci6 \\\n    --device /dev/davinci7 \\\n    --device /dev/davinci_manager \\\n    --device /dev/devmm_svm \\\n    --device /dev/hisi_hdc \\\n    -v /usr/local/dcmi:/usr/local/dcmi \\\n    -v /usr/local/Ascend/driver/tools/hccn_tool:/usr/local/Ascend/driver/tools/hccn_tool \\\n    -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \\\n    -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \\\n    -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info \\\n    -v /etc/ascend_install.info:/etc/ascend_install.info \\\n    -v /root/.cache:/root/.cache \\\n    -it $IMAGE bash\n```"
   },
   "env_setup.pip.content": {
-    "en": "If you prefer not to use the Docker image, you can build from source. Install vLLM from source first:\n\n1. Clone and install vLLM:\n\n   ```bash\n   git clone https://github.com/vllm-project/vllm.git\n   cd vllm\n   pip install -e .\n   ```\n\n2. Clone and install the vLLM-Ascend repository:\n\n   ```bash\n   git clone https://github.com/vllm-project/vllm-ascend.git\n   cd vllm-ascend\n   pip install -e .\n   ```\n\n**Installation Verification:**\n\n```bash\npip show vllm vllm-ascend\n```\n\nExpected result: The version information for both packages is displayed, confirming a successful installation.\n\n> **Note**: If deploying a multi-node environment, set up the environment on each node.\n\nFor more details, please refer to the [Installation Guide](https://docs.vllm.ai/projects/ascend/en/latest/installation.html).",
-    "zh": "如果您不想使用 Docker 镜像，可以从源码构建。首先安装 vLLM：\n\n1. 克隆并安装 vLLM：\n\n   ```bash\n   git clone https://github.com/vllm-project/vllm.git\n   cd vllm\n   pip install -e .\n   ```\n\n2. 克隆并安装 vLLM-Ascend：\n\n   ```bash\n   git clone https://github.com/vllm-project/vllm-ascend.git\n   cd vllm-ascend\n   pip install -e .\n   ```\n\n**安装验证：**\n\n```bash\npip show vllm vllm-ascend\n```\n\n预期结果：显示两个包的版本信息，确认安装成功。\n\n> **注意**：如果部署多节点环境，需要在每个节点上设置环境。\n\n更多详情请参考 [安装指南](https://docs.vllm.ai/projects/ascend/zh-cn/latest/installation.html)。"
+    "en": "If you don't want to use the docker image as above, you can also build all from source. Install vLLM from source first:\n\n1. Clone and install vLLM:\n\n   ```bash\n   git clone https://github.com/vllm-project/vllm.git\n   cd vllm\n   pip install -e .\n   ```\n\n2. Clone and install the vLLM-Ascend repository:\n\n   ```bash\n   git clone https://github.com/vllm-project/vllm-ascend.git\n   cd vllm-ascend\n   pip install -e .\n   ```\n\n**Installation Verification:**\n\n```bash\npip show vllm vllm-ascend\n```\n\nExpected result: The version information for both packages is displayed, confirming a successful installation.\n\n> **Note**: If deploying a multi-node environment, set up the environment on each node.\n\nFor more details, please refer to the [Installation Guide](https://docs.vllm.ai/projects/ascend/en/latest/installation.html).",
+    "zh": "如果不想使用上述 docker 镜像,也可以从源码构建全部组件。先从源码安装 vLLM:\n\n1. 克隆并安装 vLLM:\n\n   ```bash\n   git clone https://github.com/vllm-project/vllm.git\n   cd vllm\n   pip install -e .\n   ```\n\n2. 克隆并安装 vLLM-Ascend 仓库:\n\n   ```bash\n   git clone https://github.com/vllm-project/vllm-ascend.git\n   cd vllm-ascend\n   pip install -e .\n   ```\n\n**安装验证:**\n\n```bash\npip show vllm vllm-ascend\n```\n\n预期结果:两个包的版本信息均有输出,确认安装成功。\n\n> **注意**:如部署多机环境,需要在每个节点上完成环境准备。\n\n更多细节请参阅[安装指南](https://docs.vllm.ai/projects/ascend/zh-cn/latest/installation.html)。"
+  },
+  "config_params.max_model_len.description": {
+    "en": "Maximum context length (input + output tokens); set it according to your actual scenario",
+    "zh": "最大上下文长度(输入+输出 token);按实际场景设置"
+  },
+  "config_params.max_num_seqs.description": {
+    "en": "Maximum concurrent sequences",
+    "zh": "最大并发序列数"
+  },
+  "config_params.max_num_batched_tokens.description": {
+    "en": "Maximum batched tokens per scheduler iteration",
+    "zh": "每个调度批次的最大 token 数"
+  },
+  "config_params.gpu_memory_utilization.description": {
+    "en": "NPU memory fraction available for KV cache",
+    "zh": "可用于 KV cache 的 NPU 显存比例"
   },
   "scenarios[0].deployment": {
     "en": "Single-Node",
-    "zh": "单节点-多卡"
+    "zh": "Single-Node"
   },
   "scenarios[0].case": {
-    "en": "Long Context High Concurrency (>4)",
-    "zh": "长上下文高并发（>4）"
+    "en": "Tutorial Baseline (dp2 tp8)",
+    "zh": "教程基线 (dp2 tp8)"
   },
-  "scenarios[0].config_params.data_parallel_size.description": {
-    "en": "Data parallel size; dp2 is recommended for long-context high concurrency, low latency, and high-throughput short sequences",
-    "zh": "数据并行大小；长上下文高并发、低延迟和高吞吐短序列推荐 dp2"
+  "scenarios[0].config_params.max_model_len.description": {
+    "en": "Maximum context length; the tutorial single-node example uses 133000",
+    "zh": "最大上下文长度;教程单机示例使用 133000"
   },
-  "scenarios[0].config_params.tensor_parallel_size.description": {
-    "en": "Tensor parallel size; tp8 is recommended for long-context high concurrency, low latency, and high-throughput short sequences",
-    "zh": "张量并行大小；长上下文高并发、低延迟和高吞吐短序列推荐 tp8"
+  "scenarios[0].config_params.max_num_seqs.description": {
+    "en": "Maximum concurrent sequences",
+    "zh": "最大并发序列数"
+  },
+  "scenarios[0].config_params.max_num_batched_tokens.description": {
+    "en": "Maximum batched tokens per scheduler iteration",
+    "zh": "每个调度批次的最大 token 数"
+  },
+  "scenarios[0].config_params.gpu_memory_utilization.description": {
+    "en": "NPU memory fraction available for KV cache",
+    "zh": "可用于 KV cache 的 NPU 显存比例"
   },
   "scenarios[0].steps[0].title": {
     "en": "Start the server",
     "zh": "启动服务"
   },
   "scenarios[0].steps[0].content": {
-    "en": "Single-node deployment for GLM-4.7 W8A8 quantized model on Atlas 800I A3. This option targets long-context high-concurrency (>4) scenarios and recommends `dp2 tp8`.\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport HCCL_BUFFSIZE=512\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_ASCEND_BALANCE_SCHEDULING=1\nexport VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1\n\nvllm serve your_model_path \\\n    --served-model-name glm \\\n    --trust-remote-code \\\n    --max-num-seqs {{max_num_seqs}} \\\n    --max-model-len {{max_model_len}} \\\n    --max-num-batched-tokens {{max_num_batched_tokens}} \\\n    --data-parallel-size {{data_parallel_size}} \\\n    --tensor-parallel-size {{tensor_parallel_size}} \\\n    --enable-expert-parallel \\\n    --quantization ascend \\\n    --gpu-memory-utilization {{gpu_memory_utilization}} \\\n    {{spec_decoding}} \\\n    {{compilation_config}} \\\n    --additional-config '{\"enable_shared_expert_dp\": true, \"ascend_fusion_config\": {%%CONFIG:fusion_ops_gmmswigluquant%%\"fusion_ops_gmmswigluquant\": false%%/CONFIG:fusion_ops_gmmswigluquant%%}}' \\\n    --seed 1024 \\\n    --port 8000\n```\n\n> - `--quantization ascend`: required for W8A8 quantized models. Remove this parameter when using BF16 weights.\n> - `--speculative-config`: configures MTP speculative decoding to accelerate inference.\n> - `fusion_ops_gmmswigluquant`: should be `false` when total number of NPUs is <= 16 due to performance degradation.\n> - For long-context low-concurrency (<=4) scenarios, recommend `dp1 tp16`; for long-context high-concurrency (>4), low-latency short sequences, and high-throughput short sequences, recommend `dp2 tp8`.\n> - `max-model-len` and `max-num-seqs` should be set according to the actual scenario.\n\nFor parameter details, refer to:\n\n- [vLLM CLI documentation](https://docs.vllm.ai/en/stable/cli/) — standard serve parameters\n- [Environment Variables](https://docs.vllm.ai/projects/ascend/en/latest/user_guide/configuration/env_vars.html) — Ascend-specific environment variables\n- [Additional Configuration](https://docs.vllm.ai/projects/ascend/en/latest/user_guide/configuration/additional_config.html) — `--additional-config` format and options",
-    "zh": "GLM-4.7 W8A8 量化模型在 Atlas 800I A3 上的单节点部署。该选项适用于长上下文高并发（>4）场景，推荐 `dp2 tp8`。\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport HCCL_BUFFSIZE=512\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_ASCEND_BALANCE_SCHEDULING=1\nexport VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1\n\nvllm serve your_model_path \\\n    --served-model-name glm \\\n    --trust-remote-code \\\n    --max-num-seqs {{max_num_seqs}} \\\n    --max-model-len {{max_model_len}} \\\n    --max-num-batched-tokens {{max_num_batched_tokens}} \\\n    --data-parallel-size {{data_parallel_size}} \\\n    --tensor-parallel-size {{tensor_parallel_size}} \\\n    --enable-expert-parallel \\\n    --quantization ascend \\\n    --gpu-memory-utilization {{gpu_memory_utilization}} \\\n    {{spec_decoding}} \\\n    {{compilation_config}} \\\n    --additional-config '{\"enable_shared_expert_dp\": true, \"ascend_fusion_config\": {%%CONFIG:fusion_ops_gmmswigluquant%%\"fusion_ops_gmmswigluquant\": false%%/CONFIG:fusion_ops_gmmswigluquant%%}}' \\\n    --seed 1024 \\\n    --port 8000\n```\n\n> - `--quantization ascend`：W8A8 量化模型必需。使用 BF16 权重时请移除此参数。\n> - `--speculative-config`：配置 MTP 投机解码以加速推理。\n> - `fusion_ops_gmmswigluquant`：当 NPU 总数 <= 16 时应设为 `false`，以避免性能下降。\n> - 长上下文低并发（<=4）场景推荐 `dp1 tp16`；长上下文高并发（>4）、低延迟短序列和高吞吐短序列推荐 `dp2 tp8`。\n> - `max-model-len` 和 `max-num-seqs` 需要根据实际使用场景设置。\n\n参数详情请参考：\n\n- [vLLM CLI 文档](https://docs.vllm.ai/en/stable/cli/) — 标准服务参数\n- [环境变量](https://docs.vllm.ai/projects/ascend/zh-cn/latest/user_guide/configuration/env_vars.html) — 昇腾专用环境变量\n- [附加配置](https://docs.vllm.ai/projects/ascend/zh-cn/latest/user_guide/configuration/additional_config.html) — `--additional-config` 格式和选项"
+    "en": "Single-node deployment of the `GLM-4.7-w8a8-with-float-mtp` quantized model on one Atlas 800I A3 (64G × 16) or one Atlas 800I A2 (64G × 8), per tutorial §5.1. In low-latency scenarios, the tutorial recommends this single-machine deployment.\n\n```bash\nexport HCCL_BUFFSIZE=512\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport HCCL_OP_EXPANSION_MODE=AIV\nexport VLLM_ASCEND_BALANCE_SCHEDULING=1\nexport VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1\n\nvllm serve Eco-Tech/GLM-4.7-W8A8-floatmtp \\\n  --data-parallel-size 2 \\\n  --tensor-parallel-size 8 \\\n  --enable-expert-parallel \\\n  --seed 1024 \\\n  --served-model-name glm \\\n  --max-model-len {{max_model_len}} \\\n  --max-num-batched-tokens {{max_num_batched_tokens}} \\\n  --max-num-seqs {{max_num_seqs}} \\\n  --quantization ascend \\\n  --trust-remote-code \\\n  --gpu-memory-utilization {{gpu_memory_utilization}} \\\n  {{spec_decoding}} \\\n  {{compilation_config}} \\\n  --additional-config '{\"enable_shared_expert_dp\": true, \"ascend_fusion_config\": {%%CONFIG:fusion_ops_gmmswigluquant%%\"fusion_ops_gmmswigluquant\": false%%/CONFIG:fusion_ops_gmmswigluquant%%}}' \\\n  --port 8000\n```\n\n> - `fusion_ops_gmmswigluquant`: the performance of the GmmSwigluQuant fusion operator tends to degrade when the total number of NPUs is ≤ 16, so it is disabled (`false`) in the default config.\n> - `VLLM_ASCEND_ENABLE_FLASHCOMM1`: due to the FD feature of the FIA operator being invalidated by padding data, the tutorial recommends disabling `flashcomm1` for long-sequence (≥16k) and low-concurrency (≤8 batch size) scenarios. It is therefore not set in the command above.\n> - `max-model-len` and `max-num-seqs` should be set according to the actual usage scenario.",
+    "zh": "按教程 §5.1 将 `GLM-4.7-w8a8-with-float-mtp` 量化模型部署到一台 Atlas 800I A3 (64G × 16) 或一台 Atlas 800I A2 (64G × 8)。低延迟场景下,教程推荐单机部署。\n\n```bash\nexport HCCL_BUFFSIZE=512\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport HCCL_OP_EXPANSION_MODE=AIV\nexport VLLM_ASCEND_BALANCE_SCHEDULING=1\nexport VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1\n\nvllm serve Eco-Tech/GLM-4.7-W8A8-floatmtp \\\n  --data-parallel-size 2 \\\n  --tensor-parallel-size 8 \\\n  --enable-expert-parallel \\\n  --seed 1024 \\\n  --served-model-name glm \\\n  --max-model-len {{max_model_len}} \\\n  --max-num-batched-tokens {{max_num_batched_tokens}} \\\n  --max-num-seqs {{max_num_seqs}} \\\n  --quantization ascend \\\n  --trust-remote-code \\\n  --gpu-memory-utilization {{gpu_memory_utilization}} \\\n  {{spec_decoding}} \\\n  {{compilation_config}} \\\n  --additional-config '{\"enable_shared_expert_dp\": true, \"ascend_fusion_config\": {%%CONFIG:fusion_ops_gmmswigluquant%%\"fusion_ops_gmmswigluquant\": false%%/CONFIG:fusion_ops_gmmswigluquant%%}}' \\\n  --port 8000\n```\n\n> - `fusion_ops_gmmswigluquant`:当 NPU 总数 ≤ 16 时,GmmSwigluQuant 融合算子的性能容易劣化,因此默认配置中设为 `false`。\n> - `VLLM_ASCEND_ENABLE_FLASHCOMM1`:由于 FIA 算子的 FD 特性会被填充数据破坏,教程建议长序列(≥16k)且低并发(≤8 并发)场景关闭 `flashcomm1`,因此上面的命令未设置该变量。\n> - `max-model-len` 与 `max-num-seqs` 应按实际使用场景设置。"
   },
   "scenarios[0].steps[1].title": {
     "en": "Service Verification",
     "zh": "服务验证"
   },
   "scenarios[0].steps[1].content": {
-    "en": "After the service is started, verify it is running by sending a prompt. Refer to the verification section below for a usage example.",
-    "zh": "服务启动后，通过发送提示词验证服务是否正常运行。请参考下方的验证示例。"
+    "en": "After the service is started, verify it is running by sending a prompt. Refer to the Verification section below for a usage example.\n\nQuick check with the lane's served name `glm`:\n\n```shell\ncurl -H \"Accept: application/json\" \\\n    -H \"Content-type: application/json\" \\\n    -X POST \\\n    -d '{\"model\": \"glm\", \"messages\": [{\"role\": \"user\", \"content\": \"The future of AI is\"}], \"stream\": false, \"temperature\": 0, \"max_tokens\": 200}' \\\n    http://<node0_ip>:8000/v1/chat/completions\n```",
+    "zh": "服务启动后,发送一条请求验证服务可用。请求示例见下方\"功能验证\"小节。\n\n使用本通道服务名 `glm` 的快速验证:\n\n```shell\ncurl -H \"Accept: application/json\" \\\n    -H \"Content-type: application/json\" \\\n    -X POST \\\n    -d '{\"model\": \"glm\", \"messages\": [{\"role\": \"user\", \"content\": \"The future of AI is\"}], \"stream\": false, \"temperature\": 0, \"max_tokens\": 200}' \\\n    http://<node0_ip>:8000/v1/chat/completions\n```"
   },
   "scenarios[1].deployment": {
-    "en": "Single-Node",
-    "zh": "单节点-多卡"
+    "en": "Multi-Node",
+    "zh": "Multi-Node"
   },
   "scenarios[1].case": {
-    "en": "Long Context Low Concurrency (<=4)",
-    "zh": "长上下文低并发（<=4）"
-  },
-  "scenarios[1].config_params.max_num_seqs.description": {
-    "en": "Use <=4 concurrent sequences for long-context low-concurrency serving to prioritize KV cache capacity",
-    "zh": "低并发长序列建议 <=4，以优先保障 KV cache 容量"
-  },
-  "scenarios[1].config_params.data_parallel_size.description": {
-    "en": "dp1 is recommended for long-context low concurrency",
-    "zh": "长上下文低并发推荐 dp1"
-  },
-  "scenarios[1].config_params.tensor_parallel_size.description": {
-    "en": "tp16 is recommended for long-context low concurrency",
-    "zh": "长上下文低并发推荐 tp16"
+    "en": "Dual Node W8A8 (dp2 tp8)",
+    "zh": "A2 双机 W8A8 (dp2 tp8)"
   },
   "scenarios[1].steps[0].title": {
-    "en": "Start the server",
-    "zh": "启动服务"
+    "en": "Start the server (node 0)",
+    "zh": "启动服务(节点 0)"
   },
   "scenarios[1].steps[0].content": {
-    "en": "Long-context low-concurrency deployment for GLM-4.7 W8A8 quantized model on Atlas 800I A3, using the recommended `dp1 tp16` layout.\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport HCCL_BUFFSIZE=512\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_ASCEND_BALANCE_SCHEDULING=1\nexport VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1\n\nvllm serve your_model_path \\\n    --served-model-name glm \\\n    --trust-remote-code \\\n    --max-num-seqs {{max_num_seqs}} \\\n    --max-model-len {{max_model_len}} \\\n    --max-num-batched-tokens {{max_num_batched_tokens}} \\\n    --data-parallel-size {{data_parallel_size}} \\\n    --tensor-parallel-size {{tensor_parallel_size}} \\\n    --enable-expert-parallel \\\n    --quantization ascend \\\n    --gpu-memory-utilization {{gpu_memory_utilization}} \\\n    {{spec_decoding}} \\\n    {{compilation_config}} \\\n    --additional-config '{\"enable_shared_expert_dp\": true, \"ascend_fusion_config\": {%%CONFIG:fusion_ops_gmmswigluquant%%\"fusion_ops_gmmswigluquant\": false%%/CONFIG:fusion_ops_gmmswigluquant%%}}' \\\n    --seed 1024 \\\n    --port 8000\n```\n\n> - `--quantization ascend`: required for W8A8 quantized models. Remove this parameter when using BF16 weights.\n> - `--speculative-config`: configures MTP speculative decoding to accelerate inference.\n> - `fusion_ops_gmmswigluquant`: should be `false` when total number of NPUs is <= 16 due to performance degradation.\n> - `max-model-len` and `max-num-seqs` should be set according to the actual scenario.",
-    "zh": "GLM-4.7 W8A8 量化模型在 Atlas 800I A3 上的长上下文低并发部署，推荐 `dp1 tp16`。\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport HCCL_BUFFSIZE=512\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_ASCEND_BALANCE_SCHEDULING=1\nexport VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1\n\nvllm serve your_model_path \\\n    --served-model-name glm \\\n    --trust-remote-code \\\n    --max-num-seqs {{max_num_seqs}} \\\n    --max-model-len {{max_model_len}} \\\n    --max-num-batched-tokens {{max_num_batched_tokens}} \\\n    --data-parallel-size {{data_parallel_size}} \\\n    --tensor-parallel-size {{tensor_parallel_size}} \\\n    --enable-expert-parallel \\\n    --quantization ascend \\\n    --gpu-memory-utilization {{gpu_memory_utilization}} \\\n    {{spec_decoding}} \\\n    {{compilation_config}} \\\n    --additional-config '{\"enable_shared_expert_dp\": true, \"ascend_fusion_config\": {%%CONFIG:fusion_ops_gmmswigluquant%%\"fusion_ops_gmmswigluquant\": false%%/CONFIG:fusion_ops_gmmswigluquant%%}}' \\\n    --seed 1024 \\\n    --port 8000\n```\n\n> - `--quantization ascend`：W8A8 量化模型必需。使用 BF16 权重时请移除此参数。\n> - `--speculative-config`：配置 MTP 投机解码以加速推理。\n> - `fusion_ops_gmmswigluquant`：当 NPU 总数 <= 16 时应设为 `false`，以避免性能下降。\n> - `max-model-len` 和 `max-num-seqs` 需要根据实际使用场景设置。"
+    "en": "Dual-node deployment for GLM-4.7 W8A8 on Atlas 800I A2 (64G × 8), per tutorial §5.2 (the §5.2 example uses `--max-model-len 140000`; the model context length is 133000). While the previous documentation advises against multi-node deployment on the Atlas 800I A2 platform, this configuration can still be implemented for GLM-4.x if required. Run on node 0:\n\n```bash\n# this obtained through ifconfig\n# nic_name is the network interface name corresponding to local_ip of the current node\nnic_name=\"xxxx\"\nlocal_ip=\"xxxx\"\n\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\nexport HCCL_BUFFSIZE=512\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport HCCL_OP_EXPANSION_MODE=AIV\nexport VLLM_ASCEND_BALANCE_SCHEDULING=1\nexport VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1\n\nvllm serve Eco-Tech/GLM-4.7-W8A8-floatmtp \\\n  --host 0.0.0.0 \\\n  --port 8004 \\\n  --data-parallel-size 2 \\\n  --data-parallel-size-local 1 \\\n  --data-parallel-start-rank 0 \\\n  --data-parallel-address $local_ip \\\n  --data-parallel-rpc-port 13389 \\\n  --tensor-parallel-size 8 \\\n  --enable-expert-parallel \\\n  --seed 1024 \\\n  --max-model-len 140000 \\\n  --max-num-batched-tokens 8192 \\\n  --max-num-seqs 16 \\\n  --quantization ascend \\\n  --trust-remote-code \\\n  --gpu-memory-utilization 0.9 \\\n  --enable-auto-tool-choice \\\n  --reasoning-parser glm45 \\\n  --tool-call-parser glm47 \\\n  --served-model-name glm47 \\\n  --speculative-config '{\"num_speculative_tokens\": 3, \"method\":\"mtp\", \"enforce_eager\": true}' \\\n  --compilation-config '{\"cudagraph_capture_sizes\": [1,2,4,8,16,32,64,128,256,512], \"cudagraph_mode\": \"FULL_DECODE_ONLY\"}' \\\n  --additional-config '{\"enable_shared_expert_dp\": true, \"ascend_fusion_config\": {\"fusion_ops_gmmswigluquant\": false}}'\n```",
+    "zh": "按教程 §5.2 将 GLM-4.7 W8A8 部署到两台 Atlas 800I A2 (64G × 8)(§5.2 示例使用 `--max-model-len 140000`;模型上下文长度为 133000)。虽然此前的文档不建议在 Atlas 800I A2 上做多机部署,但如有需要,GLM-4.x 仍可采用该配置。在节点 0 执行:\n\n```bash\n# 通过 ifconfig 获取\n# nic_name 为本机 local_ip 对应的网卡名\nnic_name=\"xxxx\"\nlocal_ip=\"xxxx\"\n\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\nexport HCCL_BUFFSIZE=512\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport HCCL_OP_EXPANSION_MODE=AIV\nexport VLLM_ASCEND_BALANCE_SCHEDULING=1\nexport VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1\n\nvllm serve Eco-Tech/GLM-4.7-W8A8-floatmtp \\\n  --host 0.0.0.0 \\\n  --port 8004 \\\n  --data-parallel-size 2 \\\n  --data-parallel-size-local 1 \\\n  --data-parallel-start-rank 0 \\\n  --data-parallel-address $local_ip \\\n  --data-parallel-rpc-port 13389 \\\n  --tensor-parallel-size 8 \\\n  --enable-expert-parallel \\\n  --seed 1024 \\\n  --max-model-len 140000 \\\n  --max-num-batched-tokens 8192 \\\n  --max-num-seqs 16 \\\n  --quantization ascend \\\n  --trust-remote-code \\\n  --gpu-memory-utilization 0.9 \\\n  --enable-auto-tool-choice \\\n  --reasoning-parser glm45 \\\n  --tool-call-parser glm47 \\\n  --served-model-name glm47 \\\n  --speculative-config '{\"num_speculative_tokens\": 3, \"method\":\"mtp\", \"enforce_eager\": true}' \\\n  --compilation-config '{\"cudagraph_capture_sizes\": [1,2,4,8,16,32,64,128,256,512], \"cudagraph_mode\": \"FULL_DECODE_ONLY\"}' \\\n  --additional-config '{\"enable_shared_expert_dp\": true, \"ascend_fusion_config\": {\"fusion_ops_gmmswigluquant\": false}}'\n```"
   },
   "scenarios[1].steps[1].title": {
-    "en": "Service Verification",
-    "zh": "服务验证"
+    "en": "Start the server (node 1)",
+    "zh": "启动服务(节点 1)"
   },
   "scenarios[1].steps[1].content": {
-    "en": "After the service is started, verify it is running by sending a prompt. Refer to the verification section below for a usage example.",
-    "zh": "服务启动后，通过发送提示词验证服务是否正常运行。请参考下方的验证示例。"
+    "en": "Run on node 1. Node 1 adds `--headless` and `--data-parallel-start-rank 1`, and points `--data-parallel-address` at node 0:\n\n```bash\n# this obtained through ifconfig\n# nic_name is the network interface name corresponding to local_ip of the current node\nnic_name=\"xxxx\"\nlocal_ip=\"xxxx\"\nnode0_ip=\"xxxx\" # same as the local_ip address in node 0\n\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\nexport HCCL_BUFFSIZE=512\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport HCCL_OP_EXPANSION_MODE=AIV\nexport VLLM_ASCEND_BALANCE_SCHEDULING=1\nexport VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1\n\nvllm serve Eco-Tech/GLM-4.7-W8A8-floatmtp \\\n  --host 0.0.0.0 \\\n  --port 8004 \\\n  --headless \\\n  --data-parallel-size 2 \\\n  --data-parallel-size-local 1 \\\n  --data-parallel-start-rank 1 \\\n  --data-parallel-address $node0_ip \\\n  --data-parallel-rpc-port 13389 \\\n  --tensor-parallel-size 8 \\\n  --enable-expert-parallel \\\n  --seed 1024 \\\n  --max-model-len 140000 \\\n  --max-num-batched-tokens 8192 \\\n  --max-num-seqs 16 \\\n  --quantization ascend \\\n  --trust-remote-code \\\n  --gpu-memory-utilization 0.9 \\\n  --enable-auto-tool-choice \\\n  --reasoning-parser glm45 \\\n  --tool-call-parser glm47 \\\n  --served-model-name glm47 \\\n  --speculative-config '{\"num_speculative_tokens\": 3, \"method\":\"mtp\", \"enforce_eager\": true}' \\\n  --compilation-config '{\"cudagraph_capture_sizes\": [1,2,4,8,16,32,64,128,256,512], \"cudagraph_mode\": \"FULL_DECODE_ONLY\"}' \\\n  --additional-config '{\"enable_shared_expert_dp\": true, \"ascend_fusion_config\": {\"fusion_ops_gmmswigluquant\": false}}'\n```",
+    "zh": "在节点 1 执行。节点 1 增加 `--headless` 与 `--data-parallel-start-rank 1`,并将 `--data-parallel-address` 指向节点 0:\n\n```bash\n# 通过 ifconfig 获取\n# nic_name 为本机 local_ip 对应的网卡名\nnic_name=\"xxxx\"\nlocal_ip=\"xxxx\"\nnode0_ip=\"xxxx\" # 与节点 0 的 local_ip 一致\n\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\nexport HCCL_BUFFSIZE=512\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport HCCL_OP_EXPANSION_MODE=AIV\nexport VLLM_ASCEND_BALANCE_SCHEDULING=1\nexport VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1\n\nvllm serve Eco-Tech/GLM-4.7-W8A8-floatmtp \\\n  --host 0.0.0.0 \\\n  --port 8004 \\\n  --headless \\\n  --data-parallel-size 2 \\\n  --data-parallel-size-local 1 \\\n  --data-parallel-start-rank 1 \\\n  --data-parallel-address $node0_ip \\\n  --data-parallel-rpc-port 13389 \\\n  --tensor-parallel-size 8 \\\n  --enable-expert-parallel \\\n  --seed 1024 \\\n  --max-model-len 140000 \\\n  --max-num-batched-tokens 8192 \\\n  --max-num-seqs 16 \\\n  --quantization ascend \\\n  --trust-remote-code \\\n  --gpu-memory-utilization 0.9 \\\n  --enable-auto-tool-choice \\\n  --reasoning-parser glm45 \\\n  --tool-call-parser glm47 \\\n  --served-model-name glm47 \\\n  --speculative-config '{\"num_speculative_tokens\": 3, \"method\":\"mtp\", \"enforce_eager\": true}' \\\n  --compilation-config '{\"cudagraph_capture_sizes\": [1,2,4,8,16,32,64,128,256,512], \"cudagraph_mode\": \"FULL_DECODE_ONLY\"}' \\\n  --additional-config '{\"enable_shared_expert_dp\": true, \"ascend_fusion_config\": {\"fusion_ops_gmmswigluquant\": false}}'\n```"
+  },
+  "scenarios[1].steps[2].title": {
+    "en": "Service Verification",
+    "zh": "服务验证"
+  },
+  "scenarios[1].steps[2].content": {
+    "en": "After both nodes are started, send requests to node 0 (port 8004) with `\"model\": \"glm47\"`, matching the `--served-model-name` of this lane. Refer to the Verification section below for the request format.\n\nQuick check with the lane's served name `glm47` and port 8004:\n\n```shell\ncurl -H \"Accept: application/json\" \\\n    -H \"Content-type: application/json\" \\\n    -X POST \\\n    -d '{\"model\": \"glm47\", \"messages\": [{\"role\": \"user\", \"content\": \"The future of AI is\"}], \"stream\": false, \"temperature\": 0, \"max_tokens\": 200}' \\\n    http://<node0_ip>:8004/v1/chat/completions\n```",
+    "zh": "两台节点均启动后,向节点 0(端口 8004)发送请求,`\"model\"` 使用该通道的 `--served-model-name`(`glm47`)。请求格式见下方\"功能验证\"小节。\n\n使用本通道服务名 `glm47` 与端口 8004 的快速验证:\n\n```shell\ncurl -H \"Accept: application/json\" \\\n    -H \"Content-type: application/json\" \\\n    -X POST \\\n    -d '{\"model\": \"glm47\", \"messages\": [{\"role\": \"user\", \"content\": \"The future of AI is\"}], \"stream\": false, \"temperature\": 0, \"max_tokens\": 200}' \\\n    http://<node0_ip>:8004/v1/chat/completions\n```"
   },
   "scenarios[2].deployment": {
-    "en": "Single-Node",
-    "zh": "单节点-多卡"
+    "en": "Multi-Node PD Separation",
+    "zh": "Multi-Node PD Separation"
   },
   "scenarios[2].case": {
-    "en": "Low-Latency Short Sequences",
-    "zh": "低延迟短序列"
-  },
-  "scenarios[2].config_params.data_parallel_size.description": {
-    "en": "dp2 is recommended for low-latency short sequences",
-    "zh": "低延迟短序列推荐 dp2"
-  },
-  "scenarios[2].config_params.tensor_parallel_size.description": {
-    "en": "tp8 is recommended for low-latency short sequences",
-    "zh": "低延迟短序列推荐 tp8"
+    "en": "PD Separation (2P2D)",
+    "zh": "PD 分离 (2P2D)"
   },
   "scenarios[2].steps[0].title": {
-    "en": "Start the server",
-    "zh": "启动服务"
+    "en": "Overview",
+    "zh": "部署说明"
   },
   "scenarios[2].steps[0].content": {
-    "en": "Low-latency short-sequence deployment for GLM-4.7 W8A8 quantized model on Atlas 800I A3, using the recommended `dp2 tp8` layout.\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport HCCL_BUFFSIZE=512\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_ASCEND_BALANCE_SCHEDULING=1\nexport VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1\n\nvllm serve your_model_path \\\n    --served-model-name glm \\\n    --trust-remote-code \\\n    --max-num-seqs {{max_num_seqs}} \\\n    --max-model-len {{max_model_len}} \\\n    --max-num-batched-tokens {{max_num_batched_tokens}} \\\n    --data-parallel-size {{data_parallel_size}} \\\n    --tensor-parallel-size {{tensor_parallel_size}} \\\n    --enable-expert-parallel \\\n    --quantization ascend \\\n    --gpu-memory-utilization {{gpu_memory_utilization}} \\\n    {{spec_decoding}} \\\n    {{compilation_config}} \\\n    --additional-config '{\"enable_shared_expert_dp\": true, \"ascend_fusion_config\": {%%CONFIG:fusion_ops_gmmswigluquant%%\"fusion_ops_gmmswigluquant\": false%%/CONFIG:fusion_ops_gmmswigluquant%%}}' \\\n    --seed 1024 \\\n    --port 8000\n```\n\n> - Low-latency short sequences recommend `dp2 tp8`.\n> - `max-model-len` and `max-num-seqs` should be set according to the actual scenario.",
-    "zh": "GLM-4.7 W8A8 量化模型在 Atlas 800I A3 上的低延迟短序列部署，推荐 `dp2 tp8`。\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport HCCL_BUFFSIZE=512\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_ASCEND_BALANCE_SCHEDULING=1\nexport VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1\n\nvllm serve your_model_path \\\n    --served-model-name glm \\\n    --trust-remote-code \\\n    --max-num-seqs {{max_num_seqs}} \\\n    --max-model-len {{max_model_len}} \\\n    --max-num-batched-tokens {{max_num_batched_tokens}} \\\n    --data-parallel-size {{data_parallel_size}} \\\n    --tensor-parallel-size {{tensor_parallel_size}} \\\n    --enable-expert-parallel \\\n    --quantization ascend \\\n    --gpu-memory-utilization {{gpu_memory_utilization}} \\\n    {{spec_decoding}} \\\n    {{compilation_config}} \\\n    --additional-config '{\"enable_shared_expert_dp\": true, \"ascend_fusion_config\": {%%CONFIG:fusion_ops_gmmswigluquant%%\"fusion_ops_gmmswigluquant\": false%%/CONFIG:fusion_ops_gmmswigluquant%%}}' \\\n    --seed 1024 \\\n    --port 8000\n```\n\n> - 低延迟短序列推荐 `dp2 tp8`。\n> - `max-model-len` 和 `max-num-seqs` 需要根据实际使用场景设置。"
+    "en": "2P2D PD disaggregation for GLM-4.7 on four Atlas 800I A3 nodes: 2 prefill nodes (dp2 tp8 each) and 2 decode nodes (dp8 tp4 each), with MooncakeConnectorV1 KV transfer and a load-balance proxy (tutorial §5.3).\n\nDeploy the `launch_online_dp.py` and `run_dp_template.sh` scripts on each node, and the proxy script on the prefill master node:\n\n- [launch_online_dp.py](https://github.com/vllm-project/vllm-ascend/blob/main/examples/external_online_dp/launch_online_dp.py)\n- [load_balance_proxy_server_example.py](https://github.com/vllm-project/vllm-ascend/blob/main/examples/disaggregated_prefill_v1/load_balance_proxy_server_example.py)\n\nParameter descriptions for `launch_online_dp.py`:\n\n| Parameter | Type | Required | Default | Description |\n| --------- | ---- | -------- | ------- | ----------- |\n| `--dp-size` | int | Yes | - | Data parallel size (total number of DP ranks across all nodes). |\n| `--tp-size` | int | No | 1 | Tensor parallel size within each DP rank. |\n| `--dp-size-local` | int | No | (same as `--dp-size`) | Number of DP ranks on the current node. If not set, defaults to `--dp-size`. |\n| `--dp-rank-start` | int | No | 0 | Starting rank offset for data parallel ranks on this node. |\n| `--dp-address` | str | Yes | - | IP address of the data parallel master node. |\n| `--dp-rpc-port` | str | No | 12345 | RPC port for data parallel master communication. |\n| `--vllm-start-port` | int | No | 9000 | Starting port for each vLLM engine instance on this node. |\n\nThe engine serve commands below are the `run_dp_template.sh` bodies from tutorial §5.3, shown per node verbatim: prefill nodes use `HCCL_BUFFSIZE=256` + `ASCEND_A3_ENABLE=1` + 1-token MTP + `--enforce-eager`; decode nodes add `HCCL_BUFFSIZE=512`, `TASK_QUEUE_ENABLE=1`, `VLLM_ASCEND_ENABLE_FUSED_MC2=1`, `VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480` and `recompute_scheduler_enable`, with 3-token MTP and full decode-only cudagraph. The Mooncake `kv_port` values are 30000 (prefill node 0), 30100 (prefill node 1) and 30200 (decode nodes).",
+    "zh": "GLM-4.7 的 2P2D PD 分离部署在四台 Atlas 800I A3 上:2 台 prefill 节点(各 dp2 tp8)与 2 台 decode 节点(各 dp8 tp4),使用 MooncakeConnectorV1 KV 传输与负载均衡代理(教程 §5.3)。\n\n在每个节点上部署 `launch_online_dp.py` 与 `run_dp_template.sh` 脚本,并在 prefill 主节点部署代理脚本:\n\n- [launch_online_dp.py](https://github.com/vllm-project/vllm-ascend/blob/main/examples/external_online_dp/launch_online_dp.py)\n- [load_balance_proxy_server_example.py](https://github.com/vllm-project/vllm-ascend/blob/main/examples/disaggregated_prefill_v1/load_balance_proxy_server_example.py)\n\n`launch_online_dp.py` 参数说明:\n\n| 参数 | 类型 | 必填 | 默认 | 说明 |\n| --- | ---- | ---- | ---- | ---- |\n| `--dp-size` | int | 是 | - | 数据并行规模(所有节点的 DP rank 总数)。 |\n| `--tp-size` | int | 否 | 1 | 每个 DP rank 内的张量并行规模。 |\n| `--dp-size-local` | int | 否 | (同 `--dp-size`) | 当前节点上的 DP rank 数;未设置时默认等于 `--dp-size`。 |\n| `--dp-rank-start` | int | 否 | 0 | 本节点数据并行 rank 的起始编号。 |\n| `--dp-address` | str | 是 | - | 数据并行主节点 IP。 |\n| `--dp-rpc-port` | str | 否 | 12345 | 数据并行主节点通信 RPC 端口。 |\n| `--vllm-start-port` | int | 否 | 9000 | 本节点每个 vLLM 引擎实例的起始端口。 |\n\n下方引擎启动命令即教程 §5.3 中 `run_dp_template.sh` 的各节点命令原文:prefill 节点使用 `HCCL_BUFFSIZE=256` + `ASCEND_A3_ENABLE=1` + 1 token MTP + `--enforce-eager`;decode 节点另加 `HCCL_BUFFSIZE=512`、`TASK_QUEUE_ENABLE=1`、`VLLM_ASCEND_ENABLE_FUSED_MC2=1`、`VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480` 与 `recompute_scheduler_enable`,使用 3 token MTP 与仅解码全量 cudagraph。Mooncake 的 `kv_port` 三个取值分别为 30000(prefill 节点 0)、30100(prefill 节点 1)、30200(decode 节点)。"
   },
   "scenarios[2].steps[1].title": {
-    "en": "Service Verification",
-    "zh": "服务验证"
+    "en": "Configure prefill nodes",
+    "zh": "配置 prefill 节点"
   },
   "scenarios[2].steps[1].content": {
-    "en": "After the service is started, verify it is running by sending a prompt. Refer to the verification section below for a usage example.",
-    "zh": "服务启动后，通过发送提示词验证服务是否正常运行。请参考下方的验证示例。"
+    "en": "Prefill node 0 (tutorial §5.3). Set `nic_name`/`local_ip` to your own values:\n\n```bash\nnic_name=\"xxxx\" # change to your own nic name\nlocal_ip=\"xxxx\" # change to your own ip\n\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\n\nexport HCCL_BUFFSIZE=256\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport ASCEND_AGGREGATE_ENABLE=1\nexport ASCEND_TRANSPORT_PRINT=1\nexport ACL_OP_INIT_MODE=1\nexport ASCEND_A3_ENABLE=1\nexport VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1\nexport ASCEND_RT_VISIBLE_DEVICES=$1\nexport LD_LIBRARY_PATH=/usr/local/Ascend/ascend-toolkit/latest/python/site-packages/mooncake:$LD_LIBRARY_PATH\n\nvllm serve Eco-Tech/GLM-4.7-W8A8-floatmtp \\\n    --host 0.0.0.0 \\\n    --port $2 \\\n    --data-parallel-size $3 \\\n    --data-parallel-rank $4 \\\n    --data-parallel-address $5 \\\n    --data-parallel-rpc-port $6 \\\n    --tensor-parallel-size $7 \\\n    --enable-expert-parallel \\\n    --seed 1024 \\\n    --served-model-name glm \\\n    --max-model-len 133000 \\\n    --max-num-batched-tokens 8192 \\\n    --trust-remote-code \\\n    --max-num-seqs 64 \\\n    --gpu-memory-utilization 0.9 \\\n    --quantization ascend \\\n    --enforce-eager \\\n    --speculative-config '{\"num_speculative_tokens\": 1, \"method\":\"mtp\", \"enforce_eager\": true}' \\\n    --profiler-config '{\"profiler\": \"torch\", \"torch_profiler_dir\": \"./vllm_profile\", \"torch_profiler_with_stack\": false}' \\\n    --additional-config '{\"enable_shared_expert_dp\": true, \"ascend_fusion_config\": {\"fusion_ops_gmmswigluquant\": false}}' \\\n    --kv-transfer-config \\\n    '{\"kv_connector\": \"MooncakeConnectorV1\",\n    \"kv_role\": \"kv_producer\",\n    \"kv_port\": \"30000\",\n    \"kv_connector_extra_config\": {\n                \"prefill\": {\n                        \"dp_size\": 2,\n                        \"tp_size\": 8\n                },\n                \"decode\": {\n                        \"dp_size\": 8,\n                        \"tp_size\": 4\n                }\n        }\n    }' 2>&1\n```\n\nPrefill node 1 uses the same command with `local_ip` set to its own IP and `kv_port` set to `30100` (tutorial §5.3).",
+    "zh": "Prefill 节点 0(教程 §5.3)。将 `nic_name`/`local_ip` 替换为自己的取值:\n\n```bash\nnic_name=\"xxxx\" # 修改为自己的网卡名\nlocal_ip=\"xxxx\" # 修改为自己的 IP\n\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\n\nexport HCCL_BUFFSIZE=256\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport ASCEND_AGGREGATE_ENABLE=1\nexport ASCEND_TRANSPORT_PRINT=1\nexport ACL_OP_INIT_MODE=1\nexport ASCEND_A3_ENABLE=1\nexport VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1\nexport ASCEND_RT_VISIBLE_DEVICES=$1\nexport LD_LIBRARY_PATH=/usr/local/Ascend/ascend-toolkit/latest/python/site-packages/mooncake:$LD_LIBRARY_PATH\n\nvllm serve Eco-Tech/GLM-4.7-W8A8-floatmtp \\\n    --host 0.0.0.0 \\\n    --port $2 \\\n    --data-parallel-size $3 \\\n    --data-parallel-rank $4 \\\n    --data-parallel-address $5 \\\n    --data-parallel-rpc-port $6 \\\n    --tensor-parallel-size $7 \\\n    --enable-expert-parallel \\\n    --seed 1024 \\\n    --served-model-name glm \\\n    --max-model-len 133000 \\\n    --max-num-batched-tokens 8192 \\\n    --trust-remote-code \\\n    --max-num-seqs 64 \\\n    --gpu-memory-utilization 0.9 \\\n    --quantization ascend \\\n    --enforce-eager \\\n    --speculative-config '{\"num_speculative_tokens\": 1, \"method\":\"mtp\", \"enforce_eager\": true}' \\\n    --profiler-config '{\"profiler\": \"torch\", \"torch_profiler_dir\": \"./vllm_profile\", \"torch_profiler_with_stack\": false}' \\\n    --additional-config '{\"enable_shared_expert_dp\": true, \"ascend_fusion_config\": {\"fusion_ops_gmmswigluquant\": false}}' \\\n    --kv-transfer-config \\\n    '{\"kv_connector\": \"MooncakeConnectorV1\",\n    \"kv_role\": \"kv_producer\",\n    \"kv_port\": \"30000\",\n    \"kv_connector_extra_config\": {\n                \"prefill\": {\n                        \"dp_size\": 2,\n                        \"tp_size\": 8\n                },\n                \"decode\": {\n                        \"dp_size\": 8,\n                        \"tp_size\": 4\n                }\n        }\n    }' 2>&1\n```\n\nPrefill 节点 1 使用相同命令,`local_ip` 改为本机 IP,`kv_port` 改为 `30100`(教程 §5.3)。"
   },
-  "scenarios[3].deployment": {
-    "en": "Single-Node",
-    "zh": "单节点-多卡"
+  "scenarios[2].steps[2].title": {
+    "en": "Configure decode nodes",
+    "zh": "配置 decode 节点"
   },
-  "scenarios[3].case": {
-    "en": "High-Throughput Short Sequences",
-    "zh": "高吞吐短序列"
+  "scenarios[2].steps[2].content": {
+    "en": "Decode node 0 (tutorial §5.3):\n\n```bash\nnic_name=\"xxxx\" # change to your own nic name\nlocal_ip=\"xxxx\" # change to your own ip\n\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\n\nexport HCCL_BUFFSIZE=512\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport ASCEND_AGGREGATE_ENABLE=1\nexport ASCEND_TRANSPORT_PRINT=1\nexport ACL_OP_INIT_MODE=1\nexport ASCEND_A3_ENABLE=1\n# Timeout (in seconds) for automatically releasing the prefiller's KV cache for a particular request.\nexport VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480\nexport TASK_QUEUE_ENABLE=1\nexport LD_LIBRARY_PATH=/usr/local/Ascend/ascend-toolkit/latest/python/site-packages/mooncake:$LD_LIBRARY_PATH\nexport VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1\nexport VLLM_ASCEND_ENABLE_FUSED_MC2=1\nexport ASCEND_RT_VISIBLE_DEVICES=$1\n\nvllm serve Eco-Tech/GLM-4.7-W8A8-floatmtp \\\n    --host 0.0.0.0 \\\n    --port $2 \\\n    --data-parallel-size $3 \\\n    --data-parallel-rank $4 \\\n    --data-parallel-address $5 \\\n    --data-parallel-rpc-port $6 \\\n    --tensor-parallel-size $7 \\\n    --enable-expert-parallel \\\n    --seed 1024 \\\n    --served-model-name glm \\\n    --max-model-len 133000 \\\n    --max-num-batched-tokens 128 \\\n    --max-num-seqs 4 \\\n    --trust-remote-code \\\n    --gpu-memory-utilization 0.9 \\\n    --quantization ascend \\\n    --speculative-config '{\"num_speculative_tokens\": 3, \"method\":\"mtp\", \"enforce_eager\": true}' \\\n    --profiler-config \\\n    '{\"profiler\": \"torch\",\n    \"torch_profiler_dir\": \"./vllm_profile\",\n    \"torch_profiler_with_stack\": false}' \\\n    --compilation-config '{\"cudagraph_mode\":\"FULL_DECODE_ONLY\", \"cudagraph_capture_sizes\":[1,2,4,6,8,10,12,14,16,18,20,24,26,28,30,32,64,128,256,512]}' \\\n    --additional-config '{\"recompute_scheduler_enable\": true, \"enable_shared_expert_dp\": true, \"ascend_fusion_config\": {\"fusion_ops_gmmswigluquant\": false}}' \\\n    --kv-transfer-config \\\n    '{\"kv_connector\": \"MooncakeConnectorV1\",\n    \"kv_role\": \"kv_consumer\",\n    \"kv_port\": \"30200\",\n    \"kv_connector_extra_config\": {\n                \"prefill\": {\n                        \"dp_size\": 2,\n                        \"tp_size\": 8\n                },\n                \"decode\": {\n                        \"dp_size\": 8,\n                        \"tp_size\": 4\n                }\n        }\n    }'\n```\n\nDecode node 1 uses the same command (tutorial §5.3). Both decode nodes register engines with `--served-model-name glm`.",
+    "zh": "Decode 节点 0(教程 §5.3):\n\n```bash\nnic_name=\"xxxx\" # 修改为自己的网卡名\nlocal_ip=\"xxxx\" # 修改为自己的 IP\n\nexport HCCL_IF_IP=$local_ip\nexport GLOO_SOCKET_IFNAME=$nic_name\nexport TP_SOCKET_IFNAME=$nic_name\nexport HCCL_SOCKET_IFNAME=$nic_name\n\nexport HCCL_BUFFSIZE=512\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport ASCEND_AGGREGATE_ENABLE=1\nexport ASCEND_TRANSPORT_PRINT=1\nexport ACL_OP_INIT_MODE=1\nexport ASCEND_A3_ENABLE=1\n# 自动释放某请求 prefill 侧 KV cache 的超时时间(秒)。\nexport VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT=480\nexport TASK_QUEUE_ENABLE=1\nexport LD_LIBRARY_PATH=/usr/local/Ascend/ascend-toolkit/latest/python/site-packages/mooncake:$LD_LIBRARY_PATH\nexport VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1\nexport VLLM_ASCEND_ENABLE_FUSED_MC2=1\nexport ASCEND_RT_VISIBLE_DEVICES=$1\n\nvllm serve Eco-Tech/GLM-4.7-W8A8-floatmtp \\\n    --host 0.0.0.0 \\\n    --port $2 \\\n    --data-parallel-size $3 \\\n    --data-parallel-rank $4 \\\n    --data-parallel-address $5 \\\n    --data-parallel-rpc-port $6 \\\n    --tensor-parallel-size $7 \\\n    --enable-expert-parallel \\\n    --seed 1024 \\\n    --served-model-name glm \\\n    --max-model-len 133000 \\\n    --max-num-batched-tokens 128 \\\n    --max-num-seqs 4 \\\n    --trust-remote-code \\\n    --gpu-memory-utilization 0.9 \\\n    --quantization ascend \\\n    --speculative-config '{\"num_speculative_tokens\": 3, \"method\":\"mtp\", \"enforce_eager\": true}' \\\n    --profiler-config \\\n    '{\"profiler\": \"torch\",\n    \"torch_profiler_dir\": \"./vllm_profile\",\n    \"torch_profiler_with_stack\": false}' \\\n    --compilation-config '{\"cudagraph_mode\":\"FULL_DECODE_ONLY\", \"cudagraph_capture_sizes\":[1,2,4,6,8,10,12,14,16,18,20,24,26,28,30,32,64,128,256,512]}' \\\n    --additional-config '{\"recompute_scheduler_enable\": true, \"enable_shared_expert_dp\": true, \"ascend_fusion_config\": {\"fusion_ops_gmmswigluquant\": false}}' \\\n    --kv-transfer-config \\\n    '{\"kv_connector\": \"MooncakeConnectorV1\",\n    \"kv_role\": \"kv_consumer\",\n    \"kv_port\": \"30200\",\n    \"kv_connector_extra_config\": {\n                \"prefill\": {\n                        \"dp_size\": 2,\n                        \"tp_size\": 8\n                },\n                \"decode\": {\n                        \"dp_size\": 8,\n                        \"tp_size\": 4\n                }\n        }\n    }'\n```\n\nDecode 节点 1 使用相同命令(教程 §5.3)。两个 decode 节点的引擎均以 `--served-model-name glm` 注册。"
   },
-  "scenarios[3].config_params.data_parallel_size.description": {
-    "en": "dp2 is recommended for high-throughput short sequences",
-    "zh": "高吞吐短序列推荐 dp2"
+  "scenarios[2].steps[3].title": {
+    "en": "Launch servers on each node",
+    "zh": "各节点启动服务"
   },
-  "scenarios[3].config_params.tensor_parallel_size.description": {
-    "en": "tp8 is recommended for high-throughput short sequences",
-    "zh": "高吞吐短序列推荐 tp8"
+  "scenarios[2].steps[3].content": {
+    "en": "Once the scripts and commands above are prepared, start the server with the following commands on each node (tutorial §5.3):\n\n```bash\n# prefill node 0\npython launch_online_dp.py --dp-size 2 --tp-size 8 --dp-size-local 2 --dp-rank-start 0 --dp-address $node_p0_ip --dp-rpc-port 12880 --vllm-start-port 9300\n# prefill node 1\npython launch_online_dp.py --dp-size 2 --tp-size 8 --dp-size-local 2 --dp-rank-start 0 --dp-address $node_p1_ip --dp-rpc-port 12880 --vllm-start-port 9300\n# decode node 0\npython launch_online_dp.py --dp-size 8 --tp-size 4 --dp-size-local 4 --dp-rank-start 0 --dp-address $node_d0_ip --dp-rpc-port 12778 --vllm-start-port 9300\n# decode node 1\npython launch_online_dp.py --dp-size 8 --tp-size 4 --dp-size-local 4 --dp-rank-start 4 --dp-address $node_d0_ip --dp-rpc-port 12778 --vllm-start-port 9300\n```\n\nReplace `$node_p0_ip`, `$node_p1_ip`, `$node_d0_ip` and `$node_d1_ip` with the actual node IP addresses before running.",
+    "zh": "脚本与命令准备就绪后,在各节点执行以下命令启动服务(教程 §5.3):\n\n```bash\n# prefill 节点 0\npython launch_online_dp.py --dp-size 2 --tp-size 8 --dp-size-local 2 --dp-rank-start 0 --dp-address $node_p0_ip --dp-rpc-port 12880 --vllm-start-port 9300\n# prefill 节点 1\npython launch_online_dp.py --dp-size 2 --tp-size 8 --dp-size-local 2 --dp-rank-start 0 --dp-address $node_p1_ip --dp-rpc-port 12880 --vllm-start-port 9300\n# decode 节点 0\npython launch_online_dp.py --dp-size 8 --tp-size 4 --dp-size-local 4 --dp-rank-start 0 --dp-address $node_d0_ip --dp-rpc-port 12778 --vllm-start-port 9300\n# decode 节点 1\npython launch_online_dp.py --dp-size 8 --tp-size 4 --dp-size-local 4 --dp-rank-start 4 --dp-address $node_d0_ip --dp-rpc-port 12778 --vllm-start-port 9300\n```\n\n运行前将 `$node_p0_ip`、`$node_p1_ip`、`$node_d0_ip`、`$node_d1_ip` 替换为实际的节点 IP 地址。"
   },
-  "scenarios[3].steps[0].title": {
-    "en": "Start the server",
-    "zh": "启动服务"
+  "scenarios[2].steps[4].title": {
+    "en": "Request forwarding",
+    "zh": "请求转发"
   },
-  "scenarios[3].steps[0].content": {
-    "en": "High-throughput short-sequence deployment for GLM-4.7 W8A8 quantized model on Atlas 800I A3, using the recommended `dp2 tp8` layout.\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport HCCL_BUFFSIZE=512\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_ASCEND_BALANCE_SCHEDULING=1\nexport VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1\n\nvllm serve your_model_path \\\n    --served-model-name glm \\\n    --trust-remote-code \\\n    --max-num-seqs {{max_num_seqs}} \\\n    --max-model-len {{max_model_len}} \\\n    --max-num-batched-tokens {{max_num_batched_tokens}} \\\n    --data-parallel-size {{data_parallel_size}} \\\n    --tensor-parallel-size {{tensor_parallel_size}} \\\n    --enable-expert-parallel \\\n    --quantization ascend \\\n    --gpu-memory-utilization {{gpu_memory_utilization}} \\\n    {{spec_decoding}} \\\n    {{compilation_config}} \\\n    --additional-config '{\"enable_shared_expert_dp\": true, \"ascend_fusion_config\": {%%CONFIG:fusion_ops_gmmswigluquant%%\"fusion_ops_gmmswigluquant\": false%%/CONFIG:fusion_ops_gmmswigluquant%%}}' \\\n    --seed 1024 \\\n    --port 8000\n```\n\n> - High-throughput short sequences recommend `dp2 tp8`.\n> - `max-model-len` and `max-num-seqs` should be set according to the actual scenario.",
-    "zh": "GLM-4.7 W8A8 量化模型在 Atlas 800I A3 上的高吞吐短序列部署，推荐 `dp2 tp8`。\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport HCCL_BUFFSIZE=512\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_ASCEND_BALANCE_SCHEDULING=1\nexport VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1\n\nvllm serve your_model_path \\\n    --served-model-name glm \\\n    --trust-remote-code \\\n    --max-num-seqs {{max_num_seqs}} \\\n    --max-model-len {{max_model_len}} \\\n    --max-num-batched-tokens {{max_num_batched_tokens}} \\\n    --data-parallel-size {{data_parallel_size}} \\\n    --tensor-parallel-size {{tensor_parallel_size}} \\\n    --enable-expert-parallel \\\n    --quantization ascend \\\n    --gpu-memory-utilization {{gpu_memory_utilization}} \\\n    {{spec_decoding}} \\\n    {{compilation_config}} \\\n    --additional-config '{\"enable_shared_expert_dp\": true, \"ascend_fusion_config\": {%%CONFIG:fusion_ops_gmmswigluquant%%\"fusion_ops_gmmswigluquant\": false%%/CONFIG:fusion_ops_gmmswigluquant%%}}' \\\n    --seed 1024 \\\n    --port 8000\n```\n\n> - 高吞吐短序列推荐 `dp2 tp8`。\n> - `max-model-len` 和 `max-num-seqs` 需要根据实际使用场景设置。"
-  },
-  "scenarios[3].steps[1].title": {
-    "en": "Service Verification",
-    "zh": "服务验证"
-  },
-  "scenarios[3].steps[1].content": {
-    "en": "After the service is started, verify it is running by sending a prompt. Refer to the verification section below for a usage example.",
-    "zh": "服务启动后，通过发送提示词验证服务是否正常运行。请参考下方的验证示例。"
-  },
-  "scenarios[4].deployment": {
-    "en": "Single-Node",
-    "zh": "单节点-多卡"
-  },
-  "scenarios[4].case": {
-    "en": "Multi Card",
-    "zh": "多卡"
-  },
-  "scenarios[4].config_params.tensor_parallel_size.description": {
-    "en": "A2 single-node serving uses tp8 by default to cover all 8 NPUs",
-    "zh": "A2 单节点默认使用 tp8 覆盖 8 个 NPU"
-  },
-  "scenarios[4].steps[0].title": {
-    "en": "Start the server",
-    "zh": "启动服务"
-  },
-  "scenarios[4].steps[0].content": {
-    "en": "Single-node deployment for GLM-4.7 W8A8 quantized model on Atlas 800I A2.\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport HCCL_BUFFSIZE=512\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_ASCEND_BALANCE_SCHEDULING=1\nexport VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1\n\nvllm serve your_model_path \\\n    --served-model-name glm \\\n    --trust-remote-code \\\n    --max-num-seqs {{max_num_seqs}} \\\n    --max-model-len {{max_model_len}} \\\n    --max-num-batched-tokens {{max_num_batched_tokens}} \\\n    --tensor-parallel-size {{tensor_parallel_size}} \\\n    --enable-expert-parallel \\\n    --quantization ascend \\\n    --gpu-memory-utilization {{gpu_memory_utilization}} \\\n    {{spec_decoding}} \\\n    {{compilation_config}} \\\n    --additional-config '{\"enable_shared_expert_dp\": true, \"ascend_fusion_config\": {%%CONFIG:fusion_ops_gmmswigluquant%%\"fusion_ops_gmmswigluquant\": false%%/CONFIG:fusion_ops_gmmswigluquant%%}}' \\\n    --seed 1024 \\\n    --port 8000\n```\n\n> - A2 has 8 NPUs, so `--tensor-parallel-size 8` uses all available NPUs.\n> - `--quantization ascend`: required for W8A8 quantized models. Remove this parameter when using BF16 weights.\n> - `--speculative-config`: configures MTP speculative decoding to accelerate inference.\n> - `fusion_ops_gmmswigluquant`: should be `false` when total number of NPUs is <= 16 due to performance degradation.\n> - `max-model-len` and `max-num-seqs` should be set according to the actual scenario.",
-    "zh": "GLM-4.7 W8A8 量化模型在 Atlas 800I A2 上的单节点部署。\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport HCCL_BUFFSIZE=512\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_ASCEND_BALANCE_SCHEDULING=1\nexport VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1\n\nvllm serve your_model_path \\\n    --served-model-name glm \\\n    --trust-remote-code \\\n    --max-num-seqs {{max_num_seqs}} \\\n    --max-model-len {{max_model_len}} \\\n    --max-num-batched-tokens {{max_num_batched_tokens}} \\\n    --tensor-parallel-size {{tensor_parallel_size}} \\\n    --enable-expert-parallel \\\n    --quantization ascend \\\n    --gpu-memory-utilization {{gpu_memory_utilization}} \\\n    {{spec_decoding}} \\\n    {{compilation_config}} \\\n    --additional-config '{\"enable_shared_expert_dp\": true, \"ascend_fusion_config\": {%%CONFIG:fusion_ops_gmmswigluquant%%\"fusion_ops_gmmswigluquant\": false%%/CONFIG:fusion_ops_gmmswigluquant%%}}' \\\n    --seed 1024 \\\n    --port 8000\n```\n\n> - A2 有 8 个 NPU，`--tensor-parallel-size 8` 使用所有可用 NPU。\n> - `--quantization ascend`：W8A8 量化模型必需。使用 BF16 权重时请移除此参数。\n> - `--speculative-config`：配置 MTP 投机解码以加速推理。\n> - `fusion_ops_gmmswigluquant`：当 NPU 总数 <= 16 时应设为 `false`，以避免性能下降。\n> - `max-model-len` 和 `max-num-seqs` 需要根据实际使用场景设置。"
-  },
-  "scenarios[4].steps[1].title": {
-    "en": "Service Verification",
-    "zh": "服务验证"
-  },
-  "scenarios[4].steps[1].content": {
-    "en": "After the service is started, verify it is running by sending a prompt. Refer to the verification section below for a usage example.",
-    "zh": "服务启动后，通过发送提示词验证服务是否正常运行。请参考下方的验证示例。"
-  },
-  "scenarios[5].deployment": {
-    "en": "Multi-Node",
-    "zh": "多节点"
-  },
-  "scenarios[5].case": {
-    "en": "Multi Node",
-    "zh": "多节点"
-  },
-  "scenarios[5].config_params.max_model_len.description": {
-    "en": "Default context length for the BF16 multi-node example; adjust it for your input/output length",
-    "zh": "BF16 多节点示例默认上下文长度；请按实际输入输出长度调整"
-  },
-  "scenarios[5].config_params.tensor_parallel_size.description": {
-    "en": "The BF16 multi-node example uses tp16 by default",
-    "zh": "BF16 多节点示例默认 tp16"
-  },
-  "scenarios[5].steps[0].title": {
-    "en": "Start the server",
-    "zh": "启动服务"
-  },
-  "scenarios[5].steps[0].content": {
-    "en": "Multi-node deployment for GLM-4.7 BF16 model on Atlas 800I A3 (2 nodes).\n\n**Node 0:**\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport HCCL_BUFFSIZE=512\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_ASCEND_BALANCE_SCHEDULING=1\nexport VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1\nexport HCCL_IF_IP=<node0_ip>\nexport GLOO_SOCKET_IFNAME=<nic_name>\nexport TP_SOCKET_IFNAME=<nic_name>\nexport HCCL_SOCKET_IFNAME=<nic_name>\n\nvllm serve your_model_path \\\n    --served-model-name glm \\\n    --trust-remote-code \\\n    --max-num-seqs {{max_num_seqs}} \\\n    --max-model-len {{max_model_len}} \\\n    --max-num-batched-tokens {{max_num_batched_tokens}} \\\n    --data-parallel-size 2 \\\n    --data-parallel-size-local 1 \\\n    --data-parallel-start-rank 0 \\\n    --data-parallel-address <node0_ip> \\\n    --data-parallel-rpc-port 13389 \\\n    --tensor-parallel-size {{tensor_parallel_size}} \\\n    --enable-expert-parallel \\\n    --gpu-memory-utilization {{gpu_memory_utilization}} \\\n    {{spec_decoding}} \\\n    {{compilation_config}} \\\n    --additional-config '{\"enable_shared_expert_dp\": true, \"ascend_fusion_config\": {%%CONFIG:fusion_ops_gmmswigluquant%%\"fusion_ops_gmmswigluquant\": false%%/CONFIG:fusion_ops_gmmswigluquant%%}}' \\\n    --seed 1024 \\\n    --port 8000\n```\n\n**Node 1:**\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport HCCL_BUFFSIZE=512\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_ASCEND_BALANCE_SCHEDULING=1\nexport VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1\nexport HCCL_IF_IP=<node1_ip>\nexport GLOO_SOCKET_IFNAME=<nic_name>\nexport TP_SOCKET_IFNAME=<nic_name>\nexport HCCL_SOCKET_IFNAME=<nic_name>\n\nvllm serve your_model_path \\\n    --served-model-name glm \\\n    --trust-remote-code \\\n    --max-num-seqs {{max_num_seqs}} \\\n    --max-model-len {{max_model_len}} \\\n    --max-num-batched-tokens {{max_num_batched_tokens}} \\\n    --data-parallel-size 2 \\\n    --data-parallel-size-local 1 \\\n    --data-parallel-start-rank 1 \\\n    --data-parallel-address <node0_ip> \\\n    --data-parallel-rpc-port 13389 \\\n    --tensor-parallel-size {{tensor_parallel_size}} \\\n    --enable-expert-parallel \\\n    --headless \\\n    --gpu-memory-utilization {{gpu_memory_utilization}} \\\n    {{spec_decoding}} \\\n    {{compilation_config}} \\\n    --additional-config '{\"enable_shared_expert_dp\": true, \"ascend_fusion_config\": {%%CONFIG:fusion_ops_gmmswigluquant%%\"fusion_ops_gmmswigluquant\": false%%/CONFIG:fusion_ops_gmmswigluquant%%}}' \\\n    --seed 1024 \\\n    --port 8000\n```\n\n> - Replace `<node0_ip>` and `<node1_ip>` with actual node IP addresses.\n> - Replace `<nic_name>` with the actual network interface name.\n> - Node 1 requires `--headless` and `--data-parallel-start-rank 1`.\n> - BF16 weights do not need `--quantization ascend`.\n> - `max-model-len` and `max-num-seqs` should be set according to the actual scenario.",
-    "zh": "GLM-4.7 BF16 模型在 Atlas 800I A3（2 节点）上的多节点部署。\n\n**节点 0：**\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport HCCL_BUFFSIZE=512\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_ASCEND_BALANCE_SCHEDULING=1\nexport VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1\nexport HCCL_IF_IP=<node0_ip>\nexport GLOO_SOCKET_IFNAME=<nic_name>\nexport TP_SOCKET_IFNAME=<nic_name>\nexport HCCL_SOCKET_IFNAME=<nic_name>\n\nvllm serve your_model_path \\\n    --served-model-name glm \\\n    --trust-remote-code \\\n    --max-num-seqs {{max_num_seqs}} \\\n    --max-model-len {{max_model_len}} \\\n    --max-num-batched-tokens {{max_num_batched_tokens}} \\\n    --data-parallel-size 2 \\\n    --data-parallel-size-local 1 \\\n    --data-parallel-start-rank 0 \\\n    --data-parallel-address <node0_ip> \\\n    --data-parallel-rpc-port 13389 \\\n    --tensor-parallel-size {{tensor_parallel_size}} \\\n    --enable-expert-parallel \\\n    --gpu-memory-utilization {{gpu_memory_utilization}} \\\n    {{spec_decoding}} \\\n    {{compilation_config}} \\\n    --additional-config '{\"enable_shared_expert_dp\": true, \"ascend_fusion_config\": {%%CONFIG:fusion_ops_gmmswigluquant%%\"fusion_ops_gmmswigluquant\": false%%/CONFIG:fusion_ops_gmmswigluquant%%}}' \\\n    --seed 1024 \\\n    --port 8000\n```\n\n**节点 1：**\n\n```bash\nexport ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15\nexport HCCL_OP_EXPANSION_MODE=\"AIV\"\nexport HCCL_BUFFSIZE=512\nexport OMP_PROC_BIND=false\nexport OMP_NUM_THREADS=1\nexport PYTORCH_NPU_ALLOC_CONF=expandable_segments:True\nexport VLLM_ASCEND_BALANCE_SCHEDULING=1\nexport VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1\nexport HCCL_IF_IP=<node1_ip>\nexport GLOO_SOCKET_IFNAME=<nic_name>\nexport TP_SOCKET_IFNAME=<nic_name>\nexport HCCL_SOCKET_IFNAME=<nic_name>\n\nvllm serve your_model_path \\\n    --served-model-name glm \\\n    --trust-remote-code \\\n    --max-num-seqs {{max_num_seqs}} \\\n    --max-model-len {{max_model_len}} \\\n    --max-num-batched-tokens {{max_num_batched_tokens}} \\\n    --data-parallel-size 2 \\\n    --data-parallel-size-local 1 \\\n    --data-parallel-start-rank 1 \\\n    --data-parallel-address <node0_ip> \\\n    --data-parallel-rpc-port 13389 \\\n    --tensor-parallel-size {{tensor_parallel_size}} \\\n    --enable-expert-parallel \\\n    --headless \\\n    --gpu-memory-utilization {{gpu_memory_utilization}} \\\n    {{spec_decoding}} \\\n    {{compilation_config}} \\\n    --additional-config '{\"enable_shared_expert_dp\": true, \"ascend_fusion_config\": {%%CONFIG:fusion_ops_gmmswigluquant%%\"fusion_ops_gmmswigluquant\": false%%/CONFIG:fusion_ops_gmmswigluquant%%}}' \\\n    --seed 1024 \\\n    --port 8000\n```\n\n> - 将 `<node0_ip>` 和 `<node1_ip>` 替换为实际的节点 IP 地址。\n> - 将 `<nic_name>` 替换为实际的网络接口名称。\n> - 节点 1 需要 `--headless` 和 `--data-parallel-start-rank 1`。\n> - 使用 BF16 权重时无需 `--quantization ascend`。\n> - `max-model-len` 和 `max-num-seqs` 需要根据实际使用场景设置。"
-  },
-  "scenarios[5].steps[1].title": {
-    "en": "Service Verification",
-    "zh": "服务验证"
-  },
-  "scenarios[5].steps[1].content": {
-    "en": "After the service is started, verify it is running by sending a prompt. Refer to the verification section below for a usage example.",
-    "zh": "服务启动后，通过发送提示词验证服务是否正常运行。请参考下方的验证示例。"
+  "scenarios[2].steps[4].content": {
+    "en": "To set up request forwarding, run the following script on any machine (tutorial §5.4), using the repository example [load_balance_proxy_server_example.py](https://github.com/vllm-project/vllm-ascend/blob/main/examples/disaggregated_prefill_v1/load_balance_proxy_server_example.py):\n\n```bash\nunset http_proxy\nunset https_proxy\n\npython load_balance_proxy_server_example.py \\\n    --port 8000 \\\n    --host 0.0.0.0 \\\n    --prefiller-hosts \\\n       $node_p0_ip $node_p0_ip \\\n       $node_p1_ip $node_p1_ip \\\n    --prefiller-ports \\\n       9300 9301 \\\n       9300 9301 \\\n    --decoder-hosts \\\n      $node_d0_ip \\\n      $node_d0_ip \\\n      $node_d0_ip \\\n      $node_d0_ip \\\n      $node_d1_ip \\\n      $node_d1_ip \\\n      $node_d1_ip \\\n      $node_d1_ip \\\n    --decoder-ports \\\n      9300 9301 9302 9303 \\\n      9300 9301 9302 9303\n```\n\nThe engines register under the served name `glm`; the proxy on port 8000 is the public entry — send requests with `\"model\": \"glm\"` to the proxy.",
+    "zh": "在任意机器上执行以下脚本建立请求转发(教程 §5.4),代理程序使用仓库示例 [load_balance_proxy_server_example.py](https://github.com/vllm-project/vllm-ascend/blob/main/examples/disaggregated_prefill_v1/load_balance_proxy_server_example.py):\n\n```bash\nunset http_proxy\nunset https_proxy\n\npython load_balance_proxy_server_example.py \\\n    --port 8000 \\\n    --host 0.0.0.0 \\\n    --prefiller-hosts \\\n       $node_p0_ip $node_p0_ip \\\n       $node_p1_ip $node_p1_ip \\\n    --prefiller-ports \\\n       9300 9301 \\\n       9300 9301 \\\n    --decoder-hosts \\\n      $node_d0_ip \\\n      $node_d0_ip \\\n      $node_d0_ip \\\n      $node_d0_ip \\\n      $node_d1_ip \\\n      $node_d1_ip \\\n      $node_d1_ip \\\n      $node_d1_ip \\\n    --decoder-ports \\\n      9300 9301 9302 9303 \\\n      9300 9301 9302 9303\n```\n\n引擎以服务名 `glm` 注册;端口 8000 上的代理即对外入口——请求携带 `\"model\": \"glm\"` 发往代理。"
   },
   "verification": {
-    "en": "After the service is started, the model can be invoked by sending a prompt.\n\n**Chat Completions API:**\n\n```shell\ncurl http://localhost:<port>/v1/chat/completions \\\n    -H \"Content-Type: application/json\" \\\n    -d '{\n        \"model\": \"glm\",\n        \"messages\": [\n            {\"role\": \"user\", \"content\": \"Give me a short introduction to large language models.\"}\n        ],\n        \"max_tokens\": 256,\n        \"temperature\": 0\n    }'\n```\n\n> - **URL**: Replace `localhost` with your server IP and use the port from the `vllm serve` command.\n> - **`model`**: Must match the `--served-model-name` value from the `vllm serve` command (e.g., `glm`).\n\n**Function Calling:**\n\nTo enable function calling, add the following flags to the `vllm serve` command:\n\n```bash\n--tool-call-parser glm47 --reasoning-parser glm45 --enable-auto-tool-choice\n```\n\nExpected result: HTTP 200 with a JSON response containing the `choices` field with generated text.",
-    "zh": "服务启动后，可以通过发送提示词调用模型。\n\n**Chat Completions API：**\n\n```shell\ncurl http://localhost:8000/v1/chat/completions \\\n    -H \"Content-Type: application/json\" \\\n    -d '{\n        \"model\": \"glm\",\n        \"messages\": [\n            {\"role\": \"user\", \"content\": \"请简要介绍大语言模型。\"}\n        ],\n        \"max_tokens\": 256,\n        \"temperature\": 0\n    }'\n```\n\n> - **URL**（`http://localhost:8000`）：将 `localhost` 和 `8000` 替换为服务器 IP 和 `vllm serve` 命令中的 `--port` 值。\n> - **`model`**：必须与 `vllm serve` 命令中的 `--served-model-name` 值匹配（如 `glm`）。\n\n**函数调用：**\n\n要启用函数调用，请在 `vllm serve` 命令中添加以下参数：\n\n```bash\n--tool-call-parser glm47 --reasoning-parser glm45 --enable-auto-tool-choice\n```\n\n预期结果：HTTP 200，返回包含 `choices` 字段的 JSON 响应及生成文本。"
+    "en": "Once your server is started, you can query the model with input prompts (tutorial §6):\n\n```shell\ncurl -H \"Accept: application/json\" \\\n    -H \"Content-type: application/json\" \\\n    -X POST \\\n    -d '{\n        \"model\": \"glm\",\n        \"messages\": [{\n            \"role\": \"user\",\n            \"content\": \"The future of AI is\"\n        }],\n        \"stream\": false,\n        \"ignore_eos\": false,\n        \"temperature\": 0,\n        \"max_tokens\": 200\n    }' http://<node0_ip>:<port>/v1/chat/completions\n```\n\n> - **URL**: use the server IP and the `--port` value from the `vllm serve` command. For PD-separated deployment, use the host IP and port of the node where the proxy script resides.\n> - **`model`**: Must match the `--served-model-name` value of the active lane (`glm` for the single-node and PD lanes, `glm47` for the dual-node lane).\n\nExpected result: HTTP 200 with a JSON response containing the `choices` field with generated text.",
+    "zh": "服务启动后,可通过发送 prompt 查询模型(教程 §6):\n\n```shell\ncurl -H \"Accept: application/json\" \\\n    -H \"Content-type: application/json\" \\\n    -X POST \\\n    -d '{\n        \"model\": \"glm\",\n        \"messages\": [{\n            \"role\": \"user\",\n            \"content\": \"The future of AI is\"\n        }],\n        \"stream\": false,\n        \"ignore_eos\": false,\n        \"temperature\": 0,\n        \"max_tokens\": 200\n    }' http://<node0_ip>:<port>/v1/chat/completions\n```\n\n> - **URL**:使用服务端 IP 与 `vllm serve` 命令中的 `--port` 值;PD 分离部署使用代理脚本所在节点的 IP 与端口。\n> - **`model`**:必须与当前通道的 `--served-model-name` 一致(单机与 PD 通道为 `glm`,A2 双机通道为 `glm47`)。\n\n预期结果:HTTP 200,返回体 `choices` 字段包含生成的文本。"
   },
-  "performance.accuracy": {
-    "en": "### Using AISBench\n\n1. Refer to [Using AISBench](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/evaluation/using_ais_bench.html) for details.\n\n2. After execution, you can get the result. The following is the result of `GLM-4.7` on `vllm-ascend:main` (after `vllm-ascend:0.14.0rc1`) for reference only:\n\n| dataset | version | metric | mode | vllm-api-general-chat | note |\n| ----- | ----- | ----- | ----- | ----- | ----- |\n| GPQA | - | accuracy | gen | 84.85 | 1 Atlas 800 A3 (64G × 16) |\n| MATH500 | - | accuracy | gen | 98.8 | 1 Atlas 800 A3 (64G × 16) |\n\n### Using Language Model Evaluation Harness\n\nNot tested yet.",
-    "zh": "### 使用 AISBench\n\n1. 参考 [使用 AISBench](https://docs.vllm.ai/projects/ascend/zh-cn/latest/developer_guide/evaluation/using_ais_bench.html) 了解详情。\n\n2. 执行后，您可以获得结果。以下是 `GLM-4.7` 在 `vllm-ascend:main`（`vllm-ascend:0.14.0rc1` 之后）上的结果，仅供参考：\n\n| 数据集 | 版本 | 指标 | 模式 | vllm-api-general-chat | 备注 |\n| ----- | ----- | ----- | ----- | ----- | ----- |\n| GPQA | - | accuracy | gen | 84.85 | 1 Atlas 800 A3 (64G × 16) |\n| MATH500 | - | accuracy | gen | 98.8 | 1 Atlas 800 A3 (64G × 16) |\n\n### 使用 Language Model Evaluation Harness\n\n尚未测试。"
+  "evaluation.accuracy.content": {
+    "en": "### Using AISBench\n\n1. Refer to [Using AISBench](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/evaluation/using_ais_bench.html) for details.\n2. After execution, you can get the result. Here is the result of `GLM-4.7` in `vllm-ascend:main` (after `vllm-ascend:0.14.0rc1`) for reference only (tutorial §7):\n\n| dataset | version | metric | mode | vllm-api-general-chat | note |\n| ----- | ----- | ----- | ----- | ----- | ----- |\n| GPQA | - | accuracy | gen | 84.85 | 1 Atlas 800 A3 (64G × 16) |\n| MATH500 | - | accuracy | gen | 98.8 | 1 Atlas 800 A3 (64G × 16) |\n\nFirst-party check (2026-11-24, `quay.io/ascend/vllm-ascend:nightly-main-a3`, single-node\nAtlas 800T A3, AISBench gsm8k 1319 items, 4-shot CoT chat, batch 16, max_out_len 65536):\n97.04 (97.0432), zero task failures. The tutorial publishes no gsm8k reference for this\nmodel, so this is a self-consistency result under the standard recipe evaluation, not an\nofficial-reference reproduction.\n\nFirst-party PD disaggregation check (2026-12-06, four Atlas 800T A3 nodes: 2 prefill + 2\ndecode nodes, 12 engines total, image `quay.io/ascend/vllm-ascend:v0.23.0-a3`, AISBench\ngsm8k 1319 items, 4-shot CoT chat via the load-balance proxy, max_out_len 8192): 96.59%\n(1274/1319), zero empty responses; 3 items hit the output cap and none of them completed\ntheir reasoning, so this figure is a lower bound. A stricter-limit re-run (2026-12-07,\nmax_out_len 4096) scored 96.51%. The deployment uses the quantized\n`Eco-Tech/GLM-4.7-W8A8-floatmtp` local copy prepared with the config procedure described\nin the prerequisites section above.",
+    "zh": "### 使用 AISBench\n\n1. 详情参见[使用 AISBench](https://docs.vllm.ai/projects/ascend/zh-cn/latest/developer_guide/evaluation/using_ais_bench.html)。\n2. 执行后即可得到结果。以下为 `GLM-4.7` 在 `vllm-ascend:main`(`vllm-ascend:0.14.0rc1` 之后)上的结果,仅供参考(教程 §7):\n\n| 数据集 | 版本 | 指标 | 模式 | vllm-api-general-chat | 备注 |\n| ----- | ----- | ----- | ----- | ----- | ----- |\n| GPQA | - | accuracy | gen | 84.85 | 1 台 Atlas 800 A3 (64G × 16) |\n| MATH500 | - | accuracy | gen | 98.8 | 1 台 Atlas 800 A3 (64G × 16) |\n\n第一方单机实测(2026-11-24,镜像 `quay.io/ascend/vllm-ascend:nightly-main-a3`,单台 Atlas\n800T A3,AISBench gsm8k 1319 题、4-shot CoT 对话模板、batch 16、输出限长 65536):\n97.04(97.0432),零失败。教程未发布本模型的 gsm8k 参考值,该数字为标准 recipe 评测口径下的\n自洽结果,非官方参考复现。\n\n第一方 PD 分离部署实测(2026-12-06,四台 Atlas 800T A3:prefill 2 节点+decode 2 节点,共 12 引擎,镜像\n`quay.io/ascend/vllm-ascend:v0.23.0-a3`,AISBench gsm8k 1319 题、4-shot CoT 对话模板经负载均衡代理、\n输出限长 8192):96.59%(1274/1319),零空输出;3 条达到输出上限且均未完成推理,故该值为下限。\n更严限长(输出限长 4096,2026-12-07)复测得 96.51%。部署使用的 `Eco-Tech/GLM-4.7-W8A8-floatmtp`\n量化副本已按前文模型权重小节的 config 准备步骤处理。"
   },
-  "performance.benchmark": {
-    "en": "### Recommended Configurations\n\n> **Note**: The following configurations are validated in specific test environments and are for reference only.\n\n#### Best Practices\n\n| Scenario | Recommended Config | Notes |\n|----------|-------------------|-------|\n| Long-context, low concurrency (<=4) | dp1 tp16 | Maximizes context capacity |\n| Long-context, high concurrency (>4) | dp2 tp8 | Balances throughput and context |\n| Low-latency, short sequences | dp2 tp8 | Reduces per-token latency |\n| High-throughput, short sequences | dp2 tp8 | Maximizes concurrent request processing |\n\n> `max-model-len` and `max-num-seqs` should be tuned per scenario.",
-    "zh": "### 推荐配置\n\n> **注意**：以下配置在特定测试环境中验证，仅供参考。\n\n#### 最佳实践\n\n| 场景 | 推荐配置 | 说明 |\n|------|---------|------|\n| 长上下文低并发（<=4） | dp1 tp16 | 最大化上下文容量 |\n| 长上下文高并发（>4） | dp2 tp8 | 平衡吞吐和上下文 |\n| 低延迟短序列 | dp2 tp8 | 降低每 token 延迟 |\n| 高吞吐短序列 | dp2 tp8 | 最大化并发请求处理 |\n\n> `max-model-len` 和 `max-num-seqs` 应根据场景调优。"
+  "evaluation.performance.content": {
+    "en": "Using vLLM Benchmark, take `serve` as an example (tutorial §8):\n\n```shell\nvllm bench serve \\\n  --backend vllm \\\n  --dataset-name prefix_repetition \\\n  --prefix-repetition-prefix-len 22400 \\\n  --prefix-repetition-suffix-len 9600 \\\n  --prefix-repetition-output-len 1024 \\\n  --num-prompts 1 \\\n  --prefix-repetition-num-prefixes 1 \\\n  --ignore-eos \\\n  --model glm \\\n  --tokenizer Eco-Tech/GLM-4.7-W8A8-floatmtp \\\n  --seed 1000 \\\n  --host 0.0.0.0 \\\n  --port 8000 \\\n  --endpoint /v1/completions \\\n  --max-concurrency 1 \\\n  --request-rate 1\n```\n\nThere are three `vllm bench` subcommands: `latency` (single-batch latency), `serve` (online serving throughput), `throughput` (offline inference throughput). Refer to [vllm benchmark](https://docs.vllm.ai/en/latest/benchmarking/) for more details.",
+    "zh": "使用 vLLM Benchmark,以 `serve` 为例(教程 §8):\n\n```shell\nvllm bench serve \\\n  --backend vllm \\\n  --dataset-name prefix_repetition \\\n  --prefix-repetition-prefix-len 22400 \\\n  --prefix-repetition-suffix-len 9600 \\\n  --prefix-repetition-output-len 1024 \\\n  --num-prompts 1 \\\n  --prefix-repetition-num-prefixes 1 \\\n  --ignore-eos \\\n  --model glm \\\n  --tokenizer Eco-Tech/GLM-4.7-W8A8-floatmtp \\\n  --seed 1000 \\\n  --host 0.0.0.0 \\\n  --port 8000 \\\n  --endpoint /v1/completions \\\n  --max-concurrency 1 \\\n  --request-rate 1\n```\n\n`vllm bench` 有三个子命令:`latency`(单批延迟)、`serve`(在线服务吞吐)、`throughput`(离线推理吞吐)。更多细节参见 [vllm benchmark](https://docs.vllm.ai/en/latest/benchmarking/)。"
   },
   "tuning": {
-    "en": "### Tuning Guidelines\n\nPlease refer to the [Public Performance Tuning Documentation](https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/performance_and_debug/optimization_and_tuning.html) for tuning methods.\nPlease refer to the [Feature Guide](https://docs.vllm.ai/projects/ascend/en/latest/user_guide/support_matrix/feature_matrix.html) for detailed feature descriptions.\n\n**Key tuning notes for GLM-4.x:**\n\n- `fusion_ops_gmmswigluquant` should be `false` when total number of NPUs is <= 16 due to performance degradation.\n- `VLLM_ASCEND_ENABLE_FLASHCOMM1`: disable for long-sequence (>=16k) and low-concurrency (<=8 batch size) scenarios.\n- `VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1` is recommended for GLM-4.x models.",
-    "zh": "### 调优指南\n\n请参考 [公开性能调优文档](https://docs.vllm.ai/projects/ascend/zh-cn/latest/developer_guide/performance_and_debug/optimization_and_tuning.html) 了解调优方法。\n请参考 [功能指南](https://docs.vllm.ai/projects/ascend/zh-cn/latest/user_guide/support_matrix/feature_matrix.html) 了解详细功能描述。\n\n**GLM-4.x 关键调优说明：**\n\n- `fusion_ops_gmmswigluquant` 在 NPU 总数 <= 16 时应设为 `false`，以避免性能下降。\n- `VLLM_ASCEND_ENABLE_FLASHCOMM1`：在长序列（>=16k）和低并发（<=8 batch size）场景下应禁用。\n- `VLLM_ASCEND_ENABLE_TOPK_OPTIMIZE=1` 推荐 GLM-4.x 模型使用。"
+    "en": "In this chapter, we recommend best practices for three scenarios (tutorial §9):\n\n- **Long-context**: for long sequences with low concurrency (≤ 4): set `dp1 tp16`; for long sequences with high concurrency (> 4): set `dp2 tp8`\n- **Low-latency**: for short sequences with low latency: we recommend setting `dp2 tp8`\n- **High-throughput**: for short sequences with high throughput: we also recommend setting `dp2 tp8`\n\n> **Notice**: `max-model-len` and `max-num-seqs` need to be set according to the actual usage scenario. For other settings, please refer to the Deployment chapter.",
+    "zh": "本章给出三类场景的最佳实践推荐(教程 §9):\n\n- **长上下文**:长序列低并发(≤ 4)建议 `dp1 tp16`;长序列高并发(> 4)建议 `dp2 tp8`\n- **低延迟**:短序列低延迟建议 `dp2 tp8`\n- **高吞吐**:短序列高吞吐同样建议 `dp2 tp8`\n\n> **注意**:`max-model-len` 与 `max-num-seqs` 需按实际使用场景设置;其余设置请参考部署章节。"
   },
   "faq": {
-    "en": "For common environment, installation, and general parameter issues, please refer to the [Public FAQ](https://docs.vllm.ai/projects/ascend/en/latest/faqs.html). This chapter only covers model-specific issues.\n\n**Q: HCCL port conflicts?**\n\nRun `pkill -f VLLM*` to clean up old processes.\n\n**Q: OOM or unstable startup?**\n\nReduce `--max-num-seqs` and `--max-model-len`, lower concurrency and load-testing pressure.\n\n**Q: How to enable function calling?**\n\nAdd the following flags to the `vllm serve` command:\n\n```bash\n--tool-call-parser glm47 --reasoning-parser glm45 --enable-auto-tool-choice\n```",
-    "zh": "常见环境、安装和通用参数问题请参考 [公开 FAQ](https://docs.vllm.ai/projects/ascend/zh-cn/latest/faqs.html)。本章仅涵盖模型特定问题。\n\n**Q：HCCL 端口冲突？**\n\n运行 `pkill -f VLLM*` 清理旧进程。\n\n**Q：OOM 或启动不稳定？**\n\n降低 `--max-num-seqs` 和 `--max-model-len`，减少并发和压测压力。\n\n**Q：如何启用函数调用？**\n\n在 `vllm serve` 命令中添加以下参数：\n\n```bash\n--tool-call-parser glm47 --reasoning-parser glm45 --enable-auto-tool-choice\n```"
+    "en": "For common environment, installation, and general parameter issues, please refer to the [Public FAQ](https://docs.vllm.ai/projects/ascend/en/latest/faqs.html); this chapter only covers model-specific issues (tutorial §10).\n\n- **Q: Startup fails with HCCL port conflicts (address already bound). What should I do?**\n\n  A: Clean up old processes and restart: `pkill -f VLLM*`.\n\n- **Q: How to handle OOM or unstable startup?**\n\n  A: Reduce `--max-num-seqs` and `--max-model-len` first. If needed, reduce concurrency and load-testing pressure (e.g., `max-concurrency` / `num-prompts`).",
+    "zh": "常见环境、安装与通用参数问题请参阅[公共 FAQ](https://docs.vllm.ai/projects/ascend/zh-cn/latest/faqs.html);本章仅覆盖模型专属问题(教程 §10)。\n\n- **问:启动失败,HCCL 端口冲突(address already bound),怎么办?**\n\n  答:清理旧进程后重启:`pkill -f VLLM*`。\n\n- **问:出现 OOM 或启动不稳定怎么办?**\n\n  答:先调小 `--max-num-seqs` 与 `--max-model-len`;如有需要,进一步降低并发与压测压力(如 `max-concurrency` / `num-prompts`)。"
   },
   "references[0].title": {
-    "en": "vllm-ascend Documentation",
-    "zh": "vllm-ascend 文档"
+    "en": "GLM-4.x Tutorial (v0.23.0)",
+    "zh": "GLM-4.x 教程(v0.23.0)"
   },
   "references[1].title": {
-    "en": "Additional Configuration",
-    "zh": "附加配置"
+    "en": "ZhipuAI GLM-4.7 (BF16)",
+    "zh": "ZhipuAI GLM-4.7(BF16)"
   },
   "references[2].title": {
-    "en": "ModelScope Model Download (GLM-4.5 BF16)",
-    "zh": "ModelScope 模型下载（GLM-4.5 BF16）"
+    "en": "GLM-4.7 W8A8 float MTP Weights",
+    "zh": "GLM-4.7 W8A8 float MTP 权重"
   },
   "references[3].title": {
-    "en": "ModelScope Model Download (GLM-4.6 BF16)",
-    "zh": "ModelScope 模型下载（GLM-4.6 BF16）"
+    "en": "GLM-4.5-w8a8 Weights (Modelers)",
+    "zh": "GLM-4.5-w8a8 权重(Modelers)"
   },
   "references[4].title": {
-    "en": "ModelScope Model Download (GLM-4.7 BF16)",
-    "zh": "ModelScope 模型下载（GLM-4.7 BF16）"
+    "en": "GLM-4.6-w8a8 Weights (Modelers)",
+    "zh": "GLM-4.6-w8a8 权重(Modelers)"
   },
   "references[5].title": {
-    "en": "ModelScope Model Download (GLM-4.7 W8A8)",
-    "zh": "ModelScope 模型下载（GLM-4.7 W8A8）"
+    "en": "Quantization Scheme (GLM MTP weights)",
+    "zh": "GLM 量化方案(MTP 权重)"
   },
   "references[6].title": {
-    "en": "vllm-ascend GitHub",
-    "zh": "vllm-ascend GitHub"
+    "en": "launch_online_dp.py Example",
+    "zh": "launch_online_dp.py 示例"
+  },
+  "references[7].title": {
+    "en": "PD Load-balance Proxy Example",
+    "zh": "PD 负载均衡代理示例"
   }
 }

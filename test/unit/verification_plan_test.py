@@ -107,9 +107,10 @@ class VerificationPlanTests(unittest.TestCase):
         value["model"]["docker_image"] = {"ascend_950dt": "quay.io/ascend/vllm-ascend:v0.30.0rc2-a5"}
         self.write(path, value)
         jobs = build_plan(self.root, "pr", changed_files=[path])["include"]
-        self.assertEqual(jobs[0]["image"], "quay.nju.edu.cn/ascend/vllm-ascend:v0.30.0rc2-a5")
+        self.assertEqual(jobs[0]["image"],
+                         "swr.cn-southwest-2.myhuaweicloud.com/base_image/ascend-ci/vllm-ascend:v0.30.0rc2-a5")
 
-    def test_quay_mirror_preserves_tags_and_digests_for_every_hardware(self):
+    def test_swr_mirror_preserves_tags_and_digests_for_every_hardware(self):
         for family, key, npu, suffix in [
             ("a2", "atlas_800_a2", "Atlas 800I A2", ""),
             ("a3", "atlas_800_a3", "Atlas 800I A3", "-a3"),
@@ -125,38 +126,41 @@ class VerificationPlanTests(unittest.TestCase):
                     jobs = build_plan(self.root, "pr", changed_files=[path])["include"]
                     self.assertEqual(len(jobs), 1)
                     self.assertEqual(jobs[0]["hardware"], family)
-                    self.assertEqual(jobs[0]["image"], "quay.nju.edu.cn/ascend/vllm-ascend" + reference)
+                    self.assertEqual(jobs[0]["image"],
+                                     "swr.cn-southwest-2.myhuaweicloud.com/base_image/ascend-ci/vllm-ascend" + reference)
                     self.assertEqual(yaml.safe_load((self.root / path).read_text())["model"], value["model"])
 
-    def test_nightly_and_manual_image_overrides_use_the_same_quay_mirror(self):
+    def test_nightly_and_manual_image_overrides_use_the_same_swr_mirror(self):
         path = self.recipe()
-        upstream = "quay.io/other/project:v1"
+        upstream = "quay.io/ascend/vllm-ascend:v0.23.0-a5"
         self.write(".github/nightly-recipes.yaml", {"a5": [{"recipe": path, "image": upstream}]})
         for trigger, overrides in [("nightly", {}), ("manual", {"a5": upstream})]:
             with self.subTest(trigger=trigger):
                 jobs = build_plan(self.root, trigger, images=overrides)["include"]
-                self.assertEqual(jobs[0]["image"], "quay.nju.edu.cn/other/project:v1")
+                self.assertEqual(jobs[0]["image"],
+                                 "swr.cn-southwest-2.myhuaweicloud.com/base_image/ascend-ci/vllm-ascend:v0.23.0-a5")
 
     def test_non_quay_images_are_not_rewritten(self):
         path = self.recipe()
         for image in ("swr.example/ascend:v1", "ghcr.io/org/project:v1", "docker.io/org/project:v1",
-                      "quay.nju.edu.cn/org/project:v1", "quay.io.example/org/project:v1",
-                      "example.com/quay.io/project:v1"):
+                      "quay.nju.edu.cn/org/project:v1", "quay.io/other/project:v1",
+                      "quay.io.example/org/project:v1", "example.com/quay.io/project:v1"):
             with self.subTest(image=image):
                 self.write(".github/nightly-recipes.yaml", {"a5": [{"recipe": path, "image": image}]})
                 jobs = build_plan(self.root, "nightly")["include"]
                 self.assertEqual(jobs[0]["image"], image)
 
-    def test_quay_and_nju_references_group_into_the_same_hardware_image_job(self):
+    def test_quay_and_swr_references_group_into_the_same_hardware_image_job(self):
         a, b = self.recipe(), self.recipe("models/en/Other/model.yaml")
-        for path, registry in [(a, "quay.io"), (b, "quay.nju.edu.cn")]:
+        mirror = "swr.cn-southwest-2.myhuaweicloud.com/base_image/ascend-ci/vllm-ascend:v0.30.0rc2-a5"
+        for path, image in [(a, "quay.io/ascend/vllm-ascend:v0.30.0rc2-a5"), (b, mirror)]:
             value = yaml.safe_load((self.root / path).read_text(encoding="utf-8"))
-            value["model"]["docker_image"] = registry + "/ascend/vllm-ascend:v0.30.0rc2-a5"
+            value["model"]["docker_image"] = image
             self.write(path, value)
         jobs = build_plan(self.root, "pr", changed_files=[a, b])["include"]
         self.assertEqual(len(jobs), 1)
         self.assertEqual(json.loads(jobs[0]["recipe_files"]), [a, b])
-        self.assertEqual(jobs[0]["image"], "quay.nju.edu.cn/ascend/vllm-ascend:v0.30.0rc2-a5")
+        self.assertEqual(jobs[0]["image"], mirror)
 
     def test_different_recipe_images_on_same_hardware_have_independent_jobs(self):
         a, b = self.recipe(), self.recipe("models/en/Other/model.yaml")
@@ -221,6 +225,28 @@ class VerificationPlanTests(unittest.TestCase):
         self.assertEqual(jobs[0]["hardware_key"], "atlas_800_a3")
         self.assertEqual(json.loads(jobs[0]["recipe_files"]), [path])
 
+    def test_glm5_uses_its_own_checkpoints_and_only_a2_a3_runners(self):
+        path = "models/en/THUDM/GLM-5.yaml"
+        for language in ("en", "zh"):
+            with self.subTest(language=language):
+                translated = path.replace("/en/", f"/{language}/")
+                recipe = yaml.safe_load((ROOT / translated).read_text(encoding="utf-8"))
+                checkpoints = {recipe["model"]["model_id"]}
+                checkpoints.update(variant["model_id"] for variant in recipe["variants"].values())
+                self.assertEqual(checkpoints, {
+                    "zai-org/GLM-5", "ZhipuAI/GLM-5",
+                    "Eco-Tech/GLM-5-w4a8", "Eco-Tech/GLM-5-w8a8",
+                })
+                jobs = build_plan(ROOT, "pr", changed_files=[translated])["include"]
+                self.assertEqual({job["hardware_key"] for job in jobs}, {"atlas_800_a2", "atlas_800_a3"})
+                self.assertTrue(all(json.loads(job["recipe_files"]) == [path] for job in jobs))
+
+        # An obsolete A5 registration must not break the complete nightly plan.
+        nightly = build_plan(ROOT, "nightly")["include"]
+        a5_recipes = [recipe for job in nightly if job["hardware_key"] == "ascend_950dt"
+                      for recipe in json.loads(job["recipe_files"])]
+        self.assertNotIn(path, a5_recipes)
+
     def test_manual_full_run_discovers_yml_recipes_too(self):
         path = self.recipe("models/en/New/model.yml")
         jobs = build_plan(self.root, "manual", full_run=True)["include"]
@@ -273,14 +299,23 @@ class VerificationPlanTests(unittest.TestCase):
 
 
 class RecipeParserTests(unittest.TestCase):
-    def parse(self, scenarios, hardware="ascend_950dt", missing_weights=False, *, alias=True, standard_cache=False,
-              verification="", tasks=None):
+    def parse_file(self, recipe, hardware, aliases, cache):
         script = (ROOT / "scripts/verify-recipe.sh").read_text(encoding="utf-8")
         parser = script.split("<<'PYEOF'\n", 1)[1].split("\nPYEOF", 1)[0]
+        env = {**os.environ, "PYTHONUTF8": "1", "RECIPE_REPO_ROOT": str(ROOT),
+               "RECIPE_CACHE_BASE": str(cache)}
+        env.pop("RECIPE_TARGET_ID", None)
+        result = subprocess.run([sys.executable, "-", str(recipe), hardware, str(aliases)],
+                                input=parser, capture_output=True, text=True, encoding="utf-8", env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout)
+
+    def parse(self, scenarios, hardware="ascend_950dt", missing_weights=False, *, alias=True, standard_cache=False,
+              verification="", tasks=None, model_id="Example/model", staged=()):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             recipe = root / "recipe.yaml"
-            recipe.write_text(yaml.safe_dump({"model": {"model_id": "Example/model"},
+            recipe.write_text(yaml.safe_dump({"model": {"model_id": model_id},
                                              "meta": {"tasks": tasks or ["text-generation"]},
                                              "verification": verification, "scenarios": scenarios}), encoding="utf-8")
             cache = root / "weights"
@@ -289,15 +324,12 @@ class RecipeParserTests(unittest.TestCase):
                 weights = cache / ("Example/model" if standard_cache else "model")
                 weights.mkdir(parents=True)
                 (weights / "config.json").write_text('{}', encoding="utf-8")
+            for name in staged:
+                (cache / name).mkdir(parents=True)
+                (cache / name / "config.json").write_text('{}', encoding="utf-8")
             aliases = root / "aliases.yaml"
             aliases.write_text(yaml.safe_dump({"aliases": [{"model_id": "Example/model", "cache_dir": "model"}] if alias else []}), encoding="utf-8")
-            env = {**os.environ, "PYTHONUTF8": "1", "RECIPE_REPO_ROOT": str(ROOT),
-                   "RECIPE_CACHE_BASE": str(cache)}
-            env.pop("RECIPE_TARGET_ID", None)
-            result = subprocess.run([sys.executable, "-", str(recipe), hardware, str(aliases)],
-                                    input=parser, capture_output=True, text=True, encoding="utf-8", env=env)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            return json.loads(result.stdout)
+            return self.parse_file(recipe, hardware, aliases, cache)
 
     def test_parser_keeps_single_node_and_excludes_same_hardware_multi_node(self):
         result = self.parse([scenario(), scenario(deployment="Multi-Node")])
@@ -368,19 +400,43 @@ class RecipeParserTests(unittest.TestCase):
             self.assertNotIn('"model":"qwen3.5"', command.replace(" ", ""))
         self.assertTrue(result["scenarios"][0]["benchmark_chat"])
 
-    def test_glm_a5_uses_dtype_flags_instead_of_removed_sparse_c8_option(self):
-        for language in ("en", "zh"):
-            with self.subTest(language=language):
-                recipe = yaml.safe_load((ROOT / f"models/{language}/THUDM/GLM-5.yaml").read_text(encoding="utf-8"))
-                selected = [dict(item, deployment="Single-Node") for item in recipe["scenarios"]
-                            if item.get("strategy") == "single_node_A5"]
-                result = self.parse(selected)
-                self.assertEqual(len(result["scenarios"]), 1)
-                args = shlex.split(result["scenarios"][0]["serve_cmd"].replace("\\\n", " "))
-                config = json.loads(args[args.index("--additional-config") + 1])
-                self.assertNotIn("enable_sparse_c8", config)
-                self.assertEqual(args[args.index("--kv-cache-dtype") + 1], "fp8")
-                self.assertEqual(args[args.index("--attention_config.indexer_kv_dtype") + 1], "fp8")
+    def test_glm5_mixed_precision_recipe_does_not_reuse_model_wide_cached_weights(self):
+        # Mixed-precision scenarios need separate cached checkpoints.
+        with tempfile.TemporaryDirectory() as directory:
+            cache = Path(directory)
+            for checkpoint in (
+                "zai-org/GLM-5", "ZhipuAI/GLM-5", "GLM-5-w4a8", "GLM-5-w8a8",
+                "Eco-Tech/GLM-5-w4a8", "Eco-Tech/GLM-5-w8a8",
+                "GLM-5.1-w4a4c8-mxfp4", "Eco-Tech/GLM-5.1-w4a4c8-mxfp4",
+            ):
+                weights = cache / checkpoint
+                weights.mkdir(parents=True)
+                (weights / "config.json").write_text("{}", encoding="utf-8")
+            for language in ("en", "zh"):
+                for hardware in ("atlas_800_a2", "atlas_800_a3", "ascend_950dt"):
+                    with self.subTest(language=language, hardware=hardware):
+                        recipe = ROOT / f"models/{language}/THUDM/GLM-5.yaml"
+                        result = self.parse_file(recipe, hardware, ROOT / "models/_cache_paths.yaml", cache)
+                        self.assertEqual(result["action"], "skip")
+                        self.assertFalse(result.get("scenarios"))
+
+    def test_scenario_checkpoint_binds_its_own_cached_weights(self):
+        pinned = scenario()
+        pinned["checkpoint_model_id"] = "Example/large"
+        result = self.parse([pinned, scenario()], model_id="Example/family", staged=("Example/large",))
+        self.assertEqual(result["action"], "verify")
+        first, second = result["scenarios"]
+        self.assertIn("Example/large", first["cache_path"].replace("\\", "/"))
+        self.assertIn(shlex.quote(first["cache_path"]), first["serve_cmd"])
+        self.assertEqual(second["cache_path"], "")
+        self.assertIn("not staged", second["skip_reason"])
+
+    def test_unstaged_scenario_checkpoint_is_skipped_not_failed(self):
+        pinned = scenario()
+        pinned["checkpoint_model_id"] = "Example/missing"
+        result = self.parse([pinned], model_id="Example/family", staged=("Example/family",))
+        self.assertEqual(result["action"], "verify")
+        self.assertIn("not staged", result["scenarios"][0]["skip_reason"])
 
     def test_python_reranker_check_is_not_reduced_to_server_readiness(self):
         text = "```python\nimport requests\nrequests.post('http://<server_ip>:<port>/score', json={})\n```"

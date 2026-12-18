@@ -43,6 +43,9 @@
       "slug": "Kimi-K2.6"
     },
     {
+      "slug": "Kimi-K3"
+    },
+    {
       "slug": "MiniMax-M2.7"
     },
     {
@@ -118,6 +121,9 @@
       "slug": "Qwen3.5-397B-A17B"
     },
     {
+      "slug": "Qwen3.5-Dense"
+    },
+    {
       "slug": "Qwen3.6-27B"
     },
     {
@@ -128,6 +134,12 @@
     },
     {
       "slug": "Qwen3.8-Flash-Next"
+    },
+    {
+      "slug": "deepseek-v4-pro"
+    },
+    {
+      "slug": "gpt-oss-120b"
     },
     {
       "slug": "template2_non_pd"

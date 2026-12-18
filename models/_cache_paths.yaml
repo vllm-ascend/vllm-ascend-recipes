@@ -49,8 +49,9 @@ aliases:
       default: DeepSeek-V4-Flash-w8a8-mtp
       ascend_950dt: deepseek-ai/DeepSeek-V4-Flash
 
+  # GLM-5 mixes W8A8/W4A8/BF16; the verifier currently uses one cache per model.
   - model_id: zai-org/GLM-5
-    cache_dir: GLM-5.1-w4a4c8-mxfp4
+    cache_dir: {}
 
   - model_id: PaddlePaddle/PaddleOCR-VL
     cache_dir: PaddlePaddle/PaddleOCR-VL
@@ -98,8 +99,16 @@ aliases:
   - model_id: mistralai/Mixtral-8x7B-Instruct-v0.1
     cache_dir: mistralai/Mixtral-8x7B-Instruct-v0.1
 
+  # Single-node A3 uses W8A8C8; the 950DT scenario requires MXFP4 weights.
+  - model_id: Eco-Tech/GLM-5.2-w8a8c8
+    cache_dir:
+      atlas_800_a3: Eco-Tech/GLM-5.2-w8a8c8
+
   - model_id: Tencent-Hunyuan/Hunyuan-A13B-Instruct
     cache_dir: Tencent-Hunyuan/Hunyuan-A13B-Instruct
+
+  - model_id: Eco-Tech/Qwen3.8-Flash-Next-w8a8-mtp
+    cache_dir: Eco-Tech/Qwen3.8-Flash-Next-w8a8-mtp
 
   # Qwen3.5-Dense 310P (PR #131) — CI resolves your_model_path from these aliases.
   # Standard ModelScope layout uses org/name; Eco-Tech W8A8-310P is the quantized checkpoint.

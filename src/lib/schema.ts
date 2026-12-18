@@ -18,6 +18,7 @@ export const metaSchema = z.object({
       atlas_800_a2: z.enum(['verified', 'unsupported', 'experimental']).optional(),
       ascend_950dt: z.enum(['verified', 'unsupported', 'experimental']).optional(),
       atlas_300i_duo: z.enum(['verified', 'unsupported', 'experimental']).optional(),
+      atlas_200i_pro: z.enum(['verified', 'unsupported', 'experimental']).optional(),
       mi300x: z.enum(['verified', 'unsupported', 'experimental']).optional(),
       mi325x: z.enum(['verified', 'unsupported', 'experimental']).optional(),
       mi355x: z.enum(['verified', 'unsupported', 'experimental']).optional(),
@@ -145,6 +146,16 @@ export const scenarioSchema = z
     tags: z.array(z.string()).optional(),
     strategy: z.string().optional(),
     npu_per_node: z.number().int().positive().optional(),
+    // Public hub identity for an offline CI cache lookup.
+    checkpoint_model_id: z
+      .string()
+      .regex(/^[\w][\w.-]*\/[\w][\w.-]*$/)
+      .optional(),
+    checkpoint_subdir: z
+      .string()
+      .regex(/^[\w-]+(?:\/[\w.-]+)*$/)
+      .refine((path) => !path.split('/').includes('..'))
+      .optional(),
     aisbench: z.array(aisbenchTestSchema).optional(),
     scripts: z.record(z.string(), scenarioScriptSchema).optional(),
     steps: z.array(scenarioStepSchema),
