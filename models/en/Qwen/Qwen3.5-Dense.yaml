@@ -232,6 +232,10 @@ weight_download:
 # NOTE: The upstream tutorial does not document serving commands for the W8A8-310P
 # checkpoints; serving guidance will be added after on-device validation.
 
+# PR #131 on-device measurement: measured `vllm serve` commands for
+# `Eco-Tech/Qwen3.5-9B-W8A8-310P` on ~21GB 310P3 are in the W8A8 scenarios below
+# (TP1 text-only without MTP, and TP2 + MTP).
+
 prerequisites:
 - title: Hardware
   content: |-
@@ -446,6 +450,99 @@ scenarios:
     content: |-
       Same as the Atlas 300I DUO scenario — verify via the logs and a real request as described in the verification section below.
 
+# ===== Atlas 300I DUO single-node 9B W8A8-310P (measured on ~21GB 310P3, PR #131) =====
+- npu: Atlas 300I DUO
+  precision: W8A8
+  deployment: Single-Node
+  case: 310P TP1 (9B W8A8 text-only on ~21GB — measured)
+  tags: [310p-single, w8a8]
+  strategy: single_node_310p
+  checkpoint_model_id: Eco-Tech/Qwen3.5-9B-W8A8-310P
+  steps:
+    - title: Start the server (W8A8-310P, measured floor)
+      content: |-
+        Measured PASS on single ~21GB 310P3 (`v0.30.0rc1-310p` and earlier `v0.23.0-310p`): **no MTP**,
+        text-only MM limits, `max-model-len=8192`, `max-num-seqs=8`, `gpu-memory-utilization=0.90`,
+        cudagraph capture `[1,8]`. Quant method auto=`ascend`.
+        **v0.30:** do **not** pass `fuse_norm_quant` (ValidationError). **v0.23:** `fuse_norm_quant=false` was OK.
+        MTP + seqs=16 + multimodal profile_run **OOM** on this SKU.
+
+        Replace `your_model_path` with local `Eco-Tech/Qwen3.5-9B-W8A8-310P` weights (or Hub/ModelScope id).
+
+        ```bash
+        export VLLM_USE_MODELSCOPE=True
+        export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+
+        vllm serve your_model_path \
+          --host 127.0.0.1 \
+          --port 8080 \
+          --tensor-parallel-size 1 \
+          --served-model-name qwen3.5 \
+          --max-num-seqs 8 \
+          --max-model-len 8192 \
+          --trust-remote-code \
+          --gpu-memory-utilization 0.90 \
+          --mamba-ssm-cache-dtype float16 \
+          --dtype float16 \
+          --limit-mm-per-prompt '{"image":0,"video":0}' \
+          --mm-processor-cache-gb 0 \
+          --compilation-config '{"cudagraph_mode":"FULL_DECODE_ONLY","cudagraph_capture_sizes":[1,8]}' \
+          --additional-config '{"ascend_compilation_config":{"enable_npugraph_ex":false}}'
+        ```
+
+        Notes:
+        - Do **not** pass `{{spec_decoding}}` / MTP on this footprint.
+        - Do **not** pass `fuse_norm_quant` on v0.30 (add `"fuse_norm_quant": false` only if on v0.23 and needed).
+        - `--quantization ascend` optional if ModelSlim auto-detect works.
+        - Observed HBM after load ≈ 19800–19905/21525 MB; weights ≈ 15.66 GiB; KV ≈ 0.78–0.81 GiB.
+- npu: Atlas 300I DUO
+  precision: W8A8
+  deployment: Single-Node
+  case: 310P TP2 (9B W8A8 + MTP on two ~21GB chips — measured)
+  tags: [310p-tp2, w8a8, mtp]
+  strategy: single_node_310p
+  checkpoint_model_id: Eco-Tech/Qwen3.5-9B-W8A8-310P
+  steps:
+    - title: Start the server (W8A8-310P TP2 + MTP, measured)
+      content: |-
+        Measured PASS on two ~21GB 310P3 chips (`v0.30.0rc1-310p`, 2026-10-30 Asia/Shanghai): **TP=2** +
+        `qwen3_5_mtp` (`num_speculative_tokens=1`), `max-model-len=8192`, `max-num-seqs=8`,
+        `gpu-memory-utilization=0.90`, `--mm-processor-cache-gb 0`, cudagraph `[1,8]`.
+        Omit `--limit-mm-per-prompt` zeroing on this path (still **generate-only** for this W8A8 checkpoint).
+        **Do not** pass `fuse_norm_quant` on v0.30. Single ~21GB chip + MTP still **OOM** — TP2 is what enables MTP.
+        When two host devices are remapped into the container, set `ASCEND_RT_VISIBLE_DEVICES=0,1` inside the
+        container (logical indices). Purge broken `triton` / `triton-ascend` in site-packages before serve if needed.
+
+        Replace `your_model_path` with local `Eco-Tech/Qwen3.5-9B-W8A8-310P` weights (or Hub/ModelScope id).
+
+        ```bash
+        export VLLM_USE_MODELSCOPE=True
+        export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+        export ASCEND_RT_VISIBLE_DEVICES=0,1
+
+        vllm serve your_model_path \
+          --host 127.0.0.1 \
+          --port 8080 \
+          --tensor-parallel-size 2 \
+          --served-model-name qwen3.5 \
+          --max-num-seqs 8 \
+          --max-model-len 8192 \
+          --trust-remote-code \
+          --gpu-memory-utilization 0.90 \
+          --mamba-ssm-cache-dtype float16 \
+          --dtype float16 \
+          --mm-processor-cache-gb 0 \
+          --speculative-config '{"method":"qwen3_5_mtp","num_speculative_tokens":1}' \
+          --compilation-config '{"cudagraph_mode":"FULL_DECODE_ONLY","cudagraph_capture_sizes":[1,8]}' \
+          --additional-config '{"ascend_compilation_config":{"enable_npugraph_ex":false}}'
+        ```
+
+        Notes:
+        - Keep the TP1 W8A8 scenario as the **default floor** on a single ~21GB chip (no MTP).
+        - Method may log as deprecated → resolved as `mtp`; chat smoke PASS; fingerprint example `vllm-0.30.0-tp2-4d8a990a`.
+        - Observed HBM after MTP load ≈ **17287/21525** and **17248/21525** MB (~17.3G/chip); workers ≈ 15461 MB each.
+        - gsm8k / perf not re-run for TP2 — accuracy table remains TP1 numbers.
+
 verification: |-
   After the service is started, the model can be invoked by sending a prompt. Two API interfaces are supported: `completions` and `chat.completions`. Use the `--served-model-name` you configured (`qwen3.5`). If you used `--port 8080` or `-p 8080:8080`, adjust the URL accordingly.
 
@@ -521,11 +618,37 @@ performance:
     | Qwen3.5-4B | textvqa | - | accuracy | gen | 79.08 |
     | Qwen3.5-9B | gsm8k | - | accuracy | gen | 95.30 |
     | Qwen3.5-9B | textvqa | - | accuracy | gen | 82.33 |
+
+    ### PR #131 on-device measurement (separate from the tutorial reference above)
+
+    Local AISBench gsm8k (Atlas 310P3 ~21GB, image `v0.30.0rc1-310p`, 2026-10-29 Asia/Shanghai):
+
+    | Model | dataset | metric | score | notes |
+    |-------|---------|--------|-------|-------|
+    | 2B FP16 | gsm8k | accuracy | 80.06 | FAIL=0; tutorial ref 77.71 |
+    | 4B FP16 | gsm8k | accuracy | 93.56 | FAIL=0 (clean rerun 2026-10-29 16:50 CST); tutorial ref 93.18 |
+    | 9B W8A8 | gsm8k | accuracy | 95.15 | FAIL=0; tutorial ref 95.30 |
+
+    TP2 + MTP function smoke for 9B W8A8 on two ~21GB chips: **PASS** (2026-10-30 Asia/Shanghai; chat OK). The gsm8k numbers above are unchanged (TP1). textvqa was not run on this host.
   performance: |-
     ### Using AISBench
 
     Refer to the vllm-ascend AISBench performance-evaluation guide for details.
 
+
+    ### PR #131 on-device measurement
+
+    Local AISBench gsm8k **perf** (Atlas 310P3 ~21GB, image `v0.30.0rc1-310p`, 2026-11-02 Asia/Shanghai).
+    Dataset `gsm8k_gen_0_shot_cot_str_perf` via `ais_bench --models vllm_api_stream_chat --mode perf`; N=1319, FAIL=0.
+    Concurrency = the measured floor `max-num-seqs` (32 / 16 / 8).
+
+    | Model | Conc (max) | Req/s | Out tok/s | Total tok/s | TTFT avg | TPOT avg | Serve notes |
+    |-------|-----------:|------:|----------:|------------:|---------:|---------:|-------------|
+    | 2B FP16+MTP | 31.82 (32) | 1.5978 | 384.15 | 501.14 | 623.1 ms | 80.6 ms | TP1, len=16384, seqs=32, MTP×1, cudagraph [2,16] |
+    | 4B FP16+MTP | 15.98 (16) | 0.84 | 214.51 | 274.34 | 765.3 ms | 71.7 ms | TP1, len=8192, seqs=16, MTP×1, mm-cache=0 |
+    | 9B W8A8 TP1 | 7.99 (8) | 0.3768 | 96.45 | 123.29 | 1099.8 ms | 78.9 ms | TP1 no-MTP, len=8192, seqs=8, cudagraph [1,8] |
+
+    textvqa was not run on this host.
 tuning: |-
   ### Recommended configurations
 
@@ -548,10 +671,25 @@ tuning: |-
 
   Refer to the vllm-ascend performance tuning documentation and feature matrix for detailed feature descriptions.
 
+
+  ### PR #131 on-device notes (~21GB 310P3, image `v0.30.0rc1-310p`)
+
+  - Some 310P3 SKUs report ~21 GB HBM. On v0.30 ~21GB: 4B FP16 uses len=8192 seqs=16 (the tutorial 16384/32 failed); 2B can keep 16384/32.
+  - MTP `num_speculative_tokens: 1` is OK for FP16 2B/4B; **disable MTP** for 9B W8A8 on a **single** ~21GB chip (OOM); optional **TP=2 + MTP** measured OK on two ~21GB chips (2026-10-30).
+  - 9B W8A8 TP1 on ~21GB: text-only MM limits; **omit** `fuse_norm_quant` on v0.30 (v0.23 may set false). TP2 path: `--mm-processor-cache-gb 0`, omit limit-mm zeroing, cudagraph `[1,8]`, `ASCEND_RT_VISIBLE_DEVICES=0,1` when devices are remapped.
+  - Keep `enable_npugraph_ex: false`. Lower `--max-model-len` / `--max-num-seqs` before raising them.
 faq: |-
   For common environment, installation, and general parameter issues, please refer to the vLLM-Ascend Public FAQs:
   https://docs.vllm.ai/projects/ascend/en/latest/faqs.html
 
+
+  **PR #131 measured notes (~21 GB HBM 310P3):**
+
+  **OOM on 9B (single ~21 GB HBM):** Eco-Tech W8A8-310P + no MTP + `--limit-mm-per-prompt '{"image":0,"video":0}'` + `--mm-processor-cache-gb 0` + max-model-len 8192 + max-num-seqs 8 + util 0.90 (measured). MTP on a single chip still OOMs. For MTP, use **TP=2** on two ~21GB chips (measured PASS 2026-10-30).
+
+  **Image:** must be `*-310p` ≥ v0.23.0rc1 (not the A2 default image). Smoke-verified image in PR #131: `v0.30.0rc1-310p` (also OK: `v0.23.0-310p`).
+
+  **v0.30 ValidationError on fuse_norm_quant:** omit that key from `--additional-config`.
 references:
 - title: Qwen3.5-Dense tutorial (vllm-ascend v0.23.0)
   url: https://github.com/vllm-project/vllm-ascend/blob/v0.23.0/docs/source/tutorials/models/Qwen3.5-Dense.md

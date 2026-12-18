@@ -232,6 +232,9 @@ weight_download:
 # 注意：官方 tutorial 未给出 W8A8-310P 权重的服务化启动命令；
 # 服务化指导将在真机验证后补充。
 
+# PR #131 真机实测：`Eco-Tech/Qwen3.5-9B-W8A8-310P` 在约 21GB 310P3 上的实测
+# `vllm serve` 启动命令见下方 W8A8 场景（TP1 text-only 不开 MTP，以及 TP2 + MTP）。
+
 prerequisites:
 - title: Hardware
   content: |-
@@ -446,6 +449,95 @@ scenarios:
     content: |-
       与 Atlas 300I DUO 场景相同——按下方功能验证部分的说明，通过日志和真实请求进行验证。
 
+# ===== Atlas 300I DUO 单节点 9B W8A8-310P（约 21GB 310P3 实测，PR #131）=====
+- npu: Atlas 300I DUO
+  precision: W8A8
+  deployment: 单节点
+  case: 310P TP1（约 21GB 9B W8A8 text-only — 实测）
+  tags: [310p-single, w8a8]
+  strategy: single_node_310p
+  checkpoint_model_id: Eco-Tech/Qwen3.5-9B-W8A8-310P
+  steps:
+    - title: 启动服务（W8A8-310P，实测可跑配置）
+      content: |-
+        约 21GB 310P3（`v0.30.0rc1-310p` 与早先 `v0.23.0-310p`）实测 PASS：**关 MTP**、text-only、
+        `max-model-len=8192`、`max-num-seqs=8`、`gpu-memory-utilization=0.90`、
+        cudagraph `[1,8]`；quant 自动=`ascend`。
+        **v0.30：勿传 `fuse_norm_quant`**（ValidationError）。**v0.23：** 可设 `fuse_norm_quant=false`。
+        MTP + seqs=16 + 多模态 profile_run 会 OOM。
+
+        将 `your_model_path` 换成本地 `Eco-Tech/Qwen3.5-9B-W8A8-310P` 权重（或 Hub/ModelScope id）。
+
+        ```bash
+        export VLLM_USE_MODELSCOPE=True
+        export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+
+        vllm serve your_model_path \
+          --host 127.0.0.1 \
+          --port 8080 \
+          --tensor-parallel-size 1 \
+          --served-model-name qwen3.5 \
+          --max-num-seqs 8 \
+          --max-model-len 8192 \
+          --trust-remote-code \
+          --gpu-memory-utilization 0.90 \
+          --mamba-ssm-cache-dtype float16 \
+          --dtype float16 \
+          --limit-mm-per-prompt '{"image":0,"video":0}' \
+          --mm-processor-cache-gb 0 \
+          --compilation-config '{"cudagraph_mode":"FULL_DECODE_ONLY","cudagraph_capture_sizes":[1,8]}' \
+          --additional-config '{"ascend_compilation_config":{"enable_npugraph_ex":false}}'
+        ```
+
+        说明：不要套 `{{spec_decoding}}`；v0.30 勿传 `fuse_norm_quant`（仅 v0.23 需要时可加 false）；
+        `--quantization ascend` 在自动识别成功时可省略；
+        加载后约 19800–19905/21525 MB；weights ≈ 15.66 GiB；KV ≈ 0.78–0.81 GiB。
+- npu: Atlas 300I DUO
+  precision: W8A8
+  deployment: 单节点
+  case: 310P TP2（双卡约 21GB 9B W8A8 + MTP — 实测）
+  tags: [310p-tp2, w8a8, mtp]
+  strategy: single_node_310p
+  checkpoint_model_id: Eco-Tech/Qwen3.5-9B-W8A8-310P
+  steps:
+    - title: 启动服务（W8A8-310P TP2 + MTP，实测）
+      content: |-
+        两张约 21GB 310P3（`v0.30.0rc1-310p`，2026-10-30 Asia/Shanghai）实测 PASS：**TP=2** +
+        `qwen3_5_mtp`（`num_speculative_tokens=1`），`max-model-len=8192`，`max-num-seqs=8`，
+        `gpu-memory-utilization=0.90`，`--mm-processor-cache-gb 0`，cudagraph `[1,8]`。
+        本路径**不**传 `--limit-mm-per-prompt` 清零（该 W8A8 权重仍为 **generate-only**）。
+        v0.30 **勿传** `fuse_norm_quant`。单卡约 21GB + MTP 仍会 **OOM**——TP2 才能开 MTP。
+        宿主机两张卡映射进容器后，容器内设 `ASCEND_RT_VISIBLE_DEVICES=0,1`（逻辑编号）。
+        如有损坏的 `triton` / `triton-ascend` site-packages，启动前请清理。
+
+        将 `your_model_path` 换成本地 `Eco-Tech/Qwen3.5-9B-W8A8-310P` 权重（或 Hub/ModelScope id）。
+
+        ```bash
+        export VLLM_USE_MODELSCOPE=True
+        export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+        export ASCEND_RT_VISIBLE_DEVICES=0,1
+
+        vllm serve your_model_path \
+          --host 127.0.0.1 \
+          --port 8080 \
+          --tensor-parallel-size 2 \
+          --served-model-name qwen3.5 \
+          --max-num-seqs 8 \
+          --max-model-len 8192 \
+          --trust-remote-code \
+          --gpu-memory-utilization 0.90 \
+          --mamba-ssm-cache-dtype float16 \
+          --dtype float16 \
+          --mm-processor-cache-gb 0 \
+          --speculative-config '{"method":"qwen3_5_mtp","num_speculative_tokens":1}' \
+          --compilation-config '{"cudagraph_mode":"FULL_DECODE_ONLY","cudagraph_capture_sizes":[1,8]}' \
+          --additional-config '{"ascend_compilation_config":{"enable_npugraph_ex":false}}'
+        ```
+
+        说明：单卡约 21GB 仍以 TP1 W8A8（无 MTP）为**默认地板**；method 可能提示 deprecated 并解析为 `mtp`；
+        chat 冒烟 PASS；fingerprint 例 `vllm-0.30.0-tp2-4d8a990a`；加载后约 **17287/21525** 与 **17248/21525** MB；
+        TP2 未重跑 gsm8k/perf，精度表仍为 TP1 数字。
+
 verification: |-
   服务启动后，可以通过发送 prompt 调用模型。支持 `completions` 和 `chat.completions` 两种 API。使用配置的 `--served-model-name`（即 `qwen3.5`）。如使用了 `--port 8080` 或 `-p 8080:8080`，请相应调整 URL。
 
@@ -521,11 +613,37 @@ performance:
     | Qwen3.5-4B | textvqa | - | accuracy | gen | 79.08 |
     | Qwen3.5-9B | gsm8k | - | accuracy | gen | 95.30 |
     | Qwen3.5-9B | textvqa | - | accuracy | gen | 82.33 |
+
+    ### PR #131 真机实测（与上方 tutorial 参考数据分开列出）
+
+    本地 AISBench gsm8k（310P3 约 21GB，镜像 `v0.30.0rc1-310p`，2026-10-29 Asia/Shanghai）：
+
+    | 模型 | dataset | metric | score | 说明 |
+    |------|---------|--------|-------|------|
+    | 2B FP16 | gsm8k | accuracy | 80.06 | FAIL=0；tutorial 参考 77.71 |
+    | 4B FP16 | gsm8k | accuracy | 93.56 | FAIL=0（2026-10-29 16:50 CST 干净重跑；tutorial 参考 93.18）|
+    | 9B W8A8 | gsm8k | accuracy | 95.15 | FAIL=0；tutorial 参考 95.30 |
+
+    9B W8A8 TP2+MTP 功能冒烟（双卡约 21GB）：**PASS**（2026-10-30 Asia/Shanghai；chat OK）。上表 gsm8k 数字未改（仍为 TP1）。本机未跑 textvqa。
   performance: |-
     ### 使用 AISBench
 
     参见 vllm-ascend AISBench 性能评测指南。
 
+
+    ### PR #131 真机实测
+
+    本地 AISBench gsm8k **perf**（310P3 约 21GB，镜像 `v0.30.0rc1-310p`，2026-11-02 Asia/Shanghai）。
+    数据集 `gsm8k_gen_0_shot_cot_str_perf`（`ais_bench --models vllm_api_stream_chat --mode perf`）；N=1319，FAIL=0。
+    并发取实测地板 `max-num-seqs`（32 / 16 / 8）。
+
+    | 模型 | Conc (max) | Req/s | Out tok/s | Total tok/s | TTFT avg | TPOT avg | 起服要点 |
+    |------|-----------:|------:|----------:|------------:|---------:|---------:|----------|
+    | 2B FP16+MTP | 31.82 (32) | 1.5978 | 384.15 | 501.14 | 623.1 ms | 80.6 ms | TP1，len=16384，seqs=32，MTP×1，cudagraph [2,16] |
+    | 4B FP16+MTP | 15.98 (16) | 0.84 | 214.51 | 274.34 | 765.3 ms | 71.7 ms | TP1，len=8192，seqs=16，MTP×1，mm-cache=0 |
+    | 9B W8A8 TP1 | 7.99 (8) | 0.3768 | 96.45 | 123.29 | 1099.8 ms | 78.9 ms | TP1 无 MTP，len=8192，seqs=8，cudagraph [1,8] |
+
+    本机未跑 textvqa。
 tuning: |-
   ### 推荐配置
 
@@ -548,10 +666,25 @@ tuning: |-
 
   参见 vllm-ascend 性能调优文档与功能矩阵，获取更详细的功能说明。
 
+
+  ### PR #131 真机实测说明（约 21GB 310P3，镜像 `v0.30.0rc1-310p`）
+
+  - 部分 310P3 规格上报约 21 GB HBM。v0.30 约 21GB 上：4B FP16 用 len=8192 seqs=16（tutorial 的 16384/32 失败）；2B 可保持 16384/32。
+  - FP16 2B/4B 可开 MTP（tokens=1）；**单卡**约 21GB 上 9B W8A8 **关 MTP**（会 OOM）；可选 **TP=2 + MTP**（双卡约 21GB 实测 OK，2026-10-30）。
+  - 9B W8A8 TP1 约 21GB：text-only 多模态限制；v0.30 **勿传** `fuse_norm_quant`（v0.23 可设 false）。TP2 路径：`--mm-processor-cache-gb 0`、不传 limit-mm 清零、cudagraph `[1,8]`、设备重映射时 `ASCEND_RT_VISIBLE_DEVICES=0,1`。
+  - 保持 `enable_npugraph_ex: false`。OOM 时先降 `--max-model-len` / `--max-num-seqs`。
 faq: |-
   常见环境、安装及通用参数问题，请参考 vLLM-Ascend 公共 FAQ：
   https://docs.vllm.ai/projects/ascend/en/latest/faqs.html
 
+
+  **PR #131 实测说明（约 21 GB HBM 的 310P3）：**
+
+  9B **单卡**约 21GB OOM → Eco-Tech W8A8-310P + 无 MTP + limit-mm image/video=0 + mm-cache=0 + len=8192 + seqs=8 + util=0.90（实测）。单卡 MTP 仍 OOM；开 MTP 用双卡约 21GB **TP=2**（2026-10-30 实测 PASS）。
+
+  镜像必须 `*-310p` ≥ v0.23.0rc1（不是 A2 默认镜像）；PR #131 冒烟验证镜像 `v0.30.0rc1-310p`（`v0.23.0-310p` 亦可）。
+
+  v0.30 传 fuse_norm_quant 会 ValidationError → 从 additional-config 去掉该键。
 references:
 - title: Qwen3.5-Dense tutorial（vllm-ascend v0.23.0）
   url: https://github.com/vllm-project/vllm-ascend/blob/v0.23.0/docs/source/tutorials/models/Qwen3.5-Dense.md
