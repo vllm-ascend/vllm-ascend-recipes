@@ -311,11 +311,11 @@ class RecipeParserTests(unittest.TestCase):
         return json.loads(result.stdout)
 
     def parse(self, scenarios, hardware="ascend_950dt", missing_weights=False, *, alias=True, standard_cache=False,
-              verification="", tasks=None):
+              verification="", tasks=None, model_id="Example/model", staged=()):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             recipe = root / "recipe.yaml"
-            recipe.write_text(yaml.safe_dump({"model": {"model_id": "Example/model"},
+            recipe.write_text(yaml.safe_dump({"model": {"model_id": model_id},
                                              "meta": {"tasks": tasks or ["text-generation"]},
                                              "verification": verification, "scenarios": scenarios}), encoding="utf-8")
             cache = root / "weights"
@@ -324,6 +324,9 @@ class RecipeParserTests(unittest.TestCase):
                 weights = cache / ("Example/model" if standard_cache else "model")
                 weights.mkdir(parents=True)
                 (weights / "config.json").write_text('{}', encoding="utf-8")
+            for name in staged:
+                (cache / name).mkdir(parents=True)
+                (cache / name / "config.json").write_text('{}', encoding="utf-8")
             aliases = root / "aliases.yaml"
             aliases.write_text(yaml.safe_dump({"aliases": [{"model_id": "Example/model", "cache_dir": "model"}] if alias else []}), encoding="utf-8")
             return self.parse_file(recipe, hardware, aliases, cache)
@@ -416,6 +419,24 @@ class RecipeParserTests(unittest.TestCase):
                         result = self.parse_file(recipe, hardware, ROOT / "models/_cache_paths.yaml", cache)
                         self.assertEqual(result["action"], "skip")
                         self.assertFalse(result.get("scenarios"))
+
+    def test_scenario_checkpoint_binds_its_own_cached_weights(self):
+        pinned = scenario()
+        pinned["checkpoint_model_id"] = "Example/large"
+        result = self.parse([pinned, scenario()], model_id="Example/family", staged=("Example/large",))
+        self.assertEqual(result["action"], "verify")
+        first, second = result["scenarios"]
+        self.assertIn("Example/large", first["cache_path"].replace("\\", "/"))
+        self.assertIn(shlex.quote(first["cache_path"]), first["serve_cmd"])
+        self.assertEqual(second["cache_path"], "")
+        self.assertIn("not staged", second["skip_reason"])
+
+    def test_unstaged_scenario_checkpoint_is_skipped_not_failed(self):
+        pinned = scenario()
+        pinned["checkpoint_model_id"] = "Example/missing"
+        result = self.parse([pinned], model_id="Example/family", staged=("Example/family",))
+        self.assertEqual(result["action"], "verify")
+        self.assertIn("not staged", result["scenarios"][0]["skip_reason"])
 
     def test_python_reranker_check_is_not_reduced_to_server_readiness(self):
         text = "```python\nimport requests\nrequests.post('http://<server_ip>:<port>/score', json={})\n```"
