@@ -574,7 +574,7 @@ performance:
   accuracy: |-
     ### 使用 AISBench
 
-    参见 vllm-ascend AISBench 使用指南。执行后可获得精度结果。以下为 `Qwen3.5-2B`、`Qwen3.5-4B`、`Qwen3.5-9B` 在 Atlas 300I DUO 上的精度结果，仅供参考。
+    详情请参考 vllm-ascend 的 AISBench 指南。执行后可获得精度结果。以下为 `Qwen3.5-2B`、`Qwen3.5-4B` 和 `Qwen3.5-9B` 在 Atlas 300I DUO 上的精度结果，仅供参考。
 
     配置文件：`benchmarks/ais_bench/benchmark/configs/models/vllm_api/vllm_api_general_chat.py`
     ```python
@@ -605,7 +605,7 @@ performance:
     ]
     ```
 
-    | 模型 | dataset | version | metric | mode | vllm-api-general-chat |
+    | Model | dataset | version | metric | mode | vllm-api-general-chat |
     |-------|---------|---------|--------|------|------------------------|
     | Qwen3.5-2B | gsm8k | - | accuracy | gen | 77.71 |
     | Qwen3.5-2B | textvqa | - | accuracy | gen | 76.09 |
@@ -614,17 +614,17 @@ performance:
     | Qwen3.5-9B | gsm8k | - | accuracy | gen | 95.30 |
     | Qwen3.5-9B | textvqa | - | accuracy | gen | 82.33 |
 
-    ### PR #131 真机实测（与上方 tutorial 参考数据分开列出）
+    ### PR #131 实机测量（与上述教程参考值相互独立）
 
-    本地 AISBench gsm8k（310P3 约 21GB，镜像 `v0.30.0rc1-310p`，2026-10-29 Asia/Shanghai）：
+    本地 AISBench gsm8k（Atlas 310P3 ~21GB，镜像 `v0.30.0rc1-310p`，2026-10-29 Asia/Shanghai）：
 
-    | 模型 | dataset | metric | score | 说明 |
-    |------|---------|--------|-------|------|
-    | 2B FP16 | gsm8k | accuracy | 80.06 | FAIL=0；tutorial 参考 77.71 |
-    | 4B FP16 | gsm8k | accuracy | 93.56 | FAIL=0（2026-10-29 16:50 CST 干净重跑；tutorial 参考 93.18）|
-    | 9B W8A8 | gsm8k | accuracy | 95.15 | FAIL=0；tutorial 参考 95.30 |
+    | Model | dataset | metric | score | notes |
+    |-------|---------|--------|-------|-------|
+    | 2B FP16 | gsm8k | accuracy | 80.06 | FAIL=0；教程参考值 77.71 |
+    | 4B FP16 | gsm8k | accuracy | 93.56 | FAIL=0（2026-10-29 16:50 CST 干净重跑）；教程参考值 93.18 |
+    | 9B W8A8 | gsm8k | accuracy | 95.15 | FAIL=0；教程参考值 95.30 |
 
-    9B W8A8 TP2+MTP 功能冒烟（双卡约 21GB）：**PASS**（2026-10-30 Asia/Shanghai；chat OK）。上表 gsm8k 数字未改（仍为 TP1）。本机未跑 textvqa。
+    9B W8A8 在两块 ~21GB 芯片上的 TP2 + MTP 功能冒烟测试：**PASS**（2026-10-30 Asia/Shanghai；对话正常）。上述 gsm8k 数值保持不变（TP1）。本主机未运行 textvqa。
   performance: |-
     ### 使用 AISBench
 
@@ -647,44 +647,44 @@ performance:
 tuning: |-
   ### 推荐配置
 
-  > 以下配置仅供参考。最优配置取决于模型规格、最大输入/输出长度和实际显存大小。
+  > 以下配置仅供参考。最优配置取决于模型大小、最大输入/输出长度以及实际设备显存。
   >
-  > **Atlas 300I DUO / Atlas 200I Pro**：当前仅支持 TP 场景。Atlas 200I Pro 建议 **TP=1**；Atlas 300I DUO 支持 **TP=1** 和 **TP=2**，按可用设备选择。`--max-model-len`、`--max-num-seqs`、`--gpu-memory-utilization` 按实际显存配置，设置过高可能导致 OOM。
+  > **Atlas 300I DUO / Atlas 200I Pro**：目前仅支持 TP 场景。在 Atlas 200I Pro 上优先使用 **TP=1**。在 Atlas 300I DUO 上，**TP=1** 和 **TP=2** 均受支持，请根据可用设备选择。请根据实际设备显存配置 `--max-model-len`、`--max-num-seqs` 和 `--gpu-memory-utilization`；设置过高可能导致 OOM。
 
   ### 关键参数说明
 
-  - `--tensor-parallel-size`：Atlas 200I Pro 建议 **TP=1**；Atlas 300I DUO 支持 **TP=1** 和 **TP=2**，按可用设备选择。
-  - `--max-model-len`：上下文长度（单请求输入+输出之和）；按实际显存配置，过高可能导致 OOM。
-  - `--max-num-seqs`：可并发处理的最大请求数；按实际显存配置。
-  - `--gpu-memory-utilization`：vLLM 实际推理使用的 HBM 显存比例（默认 `0.9`）。
-  - `--dtype float16` 和 `--mamba-ssm-cache-dtype float16`：Atlas 300I DUO 与 Atlas 200I Pro 仅支持 FP16。
-  - `--speculative-config` 使用 `qwen3_5_mtp`：面向带 MTP 头的 Qwen3.5 Dense 模型；推荐 `num_speculative_tokens: 1`（1~5 之间在时延与吞吐/接受率之间权衡）。
-  - `--compilation-config`：推荐 `cudagraph_mode: FULL_DECODE_ONLY`；开启 TP 时最多允许两个 capture sizes（硬件 event-id 约束）；带 MTP 时按 `n * (num_speculative_tokens + 1)` 推导。
-  - `--additional-config '{"ascend_compilation_config": {"enable_npugraph_ex": false}}'`：必须设置——这些平台不支持 `enable_npugraph_ex`。
+  - `--tensor-parallel-size`：在 Atlas 200I Pro 上优先使用 **TP=1**；在 Atlas 300I DUO 上，**TP=1** 和 **TP=2** 均受支持——请根据可用设备选择。
+  - `--max-model-len`：上下文长度（单个请求的输入加输出）；请根据实际设备显存设置——过高可能导致 OOM。
+  - `--max-num-seqs`：并发处理的最大请求数；请根据实际设备显存设置。
+  - `--gpu-memory-utilization`：用于实际推理的 HBM 比例（默认 `0.9`）。
+  - `--dtype float16` 和 `--mamba-ssm-cache-dtype float16`：Atlas 300I DUO 和 Atlas 200I Pro 仅支持 FP16。
+  - `--speculative-config` 配合 `qwen3_5_mtp`：适用于带 MTP 头的 Qwen3.5 Dense 模型；推荐 `num_speculative_tokens: 1`（取值 1~5 可在延迟与吞吐/接受率之间权衡）。
+  - `--compilation-config`：推荐 `cudagraph_mode: FULL_DECODE_ONLY`；启用 TP 时最多允许两个捕获尺寸（受硬件 event-id 约束）；启用 MTP 时，计算尺寸为 `n * (num_speculative_tokens + 1)`。
+  - `--additional-config '{"ascend_compilation_config": {"enable_npugraph_ex": false}}'`：必需——这些平台不支持 `enable_npugraph_ex`。
 
   ### 调优指南
 
-  参见 vllm-ascend 性能调优文档与功能矩阵，获取更详细的功能说明。
+  详细的功能说明请参考 vllm-ascend 性能调优文档和特性矩阵。
 
 
-  ### PR #131 真机实测说明（约 21GB 310P3，镜像 `v0.30.0rc1-310p`）
+  ### PR #131 实机说明（~21GB 310P3，镜像 `v0.30.0rc1-310p`）
 
-  - 部分 310P3 规格上报约 21 GB HBM。v0.30 约 21GB 上：4B FP16 用 len=8192 seqs=16（tutorial 的 16384/32 失败）；2B 可保持 16384/32。
-  - FP16 2B/4B 可开 MTP（tokens=1）；**单卡**约 21GB 上 9B W8A8 **关 MTP**（会 OOM）；可选 **TP=2 + MTP**（双卡约 21GB 实测 OK，2026-10-30）。
-  - 9B W8A8 TP1 约 21GB：text-only 多模态限制；v0.30 **勿传** `fuse_norm_quant`（v0.23 可设 false）。TP2 路径：`--mm-processor-cache-gb 0`、不传 limit-mm 清零、cudagraph `[1,8]`、设备重映射时 `ASCEND_RT_VISIBLE_DEVICES=0,1`。
-  - 保持 `enable_npugraph_ex: false`。OOM 时先降 `--max-model-len` / `--max-num-seqs`。
+  - 部分 310P3 SKU 报告的 HBM 约为 21 GB。在 v0.30 ~21GB 上：4B FP16 使用 len=8192 seqs=16（教程中的 16384/32 失败）；2B 可保持 16384/32。
+  - MTP `num_speculative_tokens: 1` 对 FP16 2B/4B 可用；在**单块** ~21GB 芯片上运行 9B W8A8 时**禁用 MTP**（OOM）；可选 **TP=2 + MTP** 已在两块 ~21GB 芯片上测得可用（2026-10-30）。
+  - 9B W8A8 TP1 在 ~21GB 上：纯文本 MM 限制；在 v0.30 上**省略** `fuse_norm_quant`（v0.23 可设为 false）。TP2 路径：`--mm-processor-cache-gb 0`，省略 limit-mm 置零，cudagraph `[1,8]`，设备重映射时使用 `ASCEND_RT_VISIBLE_DEVICES=0,1`。
+  - 保持 `enable_npugraph_ex: false`。在调高 `--max-model-len` / `--max-num-seqs` 之前先将其调低。
 faq: |-
-  常见环境、安装及通用参数问题，请参考 vLLM-Ascend 公共 FAQ：
+  有关常见的环境、安装和通用参数问题，请参考 vLLM-Ascend 公共 FAQ：
   https://docs.vllm.ai/projects/ascend/en/latest/faqs.html
 
 
-  **PR #131 实测说明（约 21 GB HBM 的 310P3）：**
+  **PR #131 实测说明（~21 GB HBM 310P3）：**
 
-  9B **单卡**约 21GB OOM → Eco-Tech W8A8-310P + 无 MTP + limit-mm image/video=0 + mm-cache=0 + len=8192 + seqs=8 + util=0.90（实测）。单卡 MTP 仍 OOM；开 MTP 用双卡约 21GB **TP=2**（2026-10-30 实测 PASS）。
+  **9B 上的 OOM（单块 ~21 GB HBM）：** Eco-Tech W8A8-310P + 无 MTP + `--limit-mm-per-prompt '{"image":0,"video":0}'` + `--mm-processor-cache-gb 0` + max-model-len 8192 + max-num-seqs 8 + util 0.90（实测）。在单块芯片上启用 MTP 仍会 OOM。如需 MTP，请在两块 ~21GB 芯片上使用 **TP=2**（2026-10-30 实测 PASS）。
 
-  镜像必须 `*-310p` ≥ v0.23.0rc1（不是 A2 默认镜像）；PR #131 冒烟验证镜像 `v0.30.0rc1-310p`（`v0.23.0-310p` 亦可）。
+  **镜像：** 必须为 `*-310p` ≥ v0.23.0rc1（而非 A2 默认镜像）。PR #131 中冒烟验证过的镜像：`v0.30.0rc1-310p`（`v0.23.0-310p` 也可）。
 
-  v0.30 传 fuse_norm_quant 会 ValidationError → 从 additional-config 去掉该键。
+  **v0.30 中 fuse_norm_quant 的 ValidationError：** 从 `--additional-config` 中省略该键。
 references:
 - title: Qwen3.5-Dense tutorial（vllm-ascend v0.23.0）
   url: https://github.com/vllm-project/vllm-ascend/blob/v0.23.0/docs/source/tutorials/models/Qwen3.5-Dense.md
